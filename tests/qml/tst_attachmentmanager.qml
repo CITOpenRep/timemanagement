@@ -263,6 +263,16 @@ MainView {
             compare(strExtracted.length, 2);
             compare(strExtracted[0], "/doc/a.txt");
             compare(strExtracted[1], "/doc/b.txt");
+
+            // Test single string path
+            var singleStrExtracted = testManager._extractFilePaths("file:///doc/single.pdf");
+            compare(singleStrExtracted.length, 1);
+            compare(singleStrExtracted[0], "/doc/single.pdf");
+
+            // Test single item object
+            var singleObjExtracted = testManager._extractFilePaths({ url: "file:///doc/item.png" });
+            compare(singleObjExtracted.length, 1);
+            compare(singleObjExtracted[0], "/doc/item.png");
         }
 
         function test_uploadFilesIgnoresWhenBusy() {
@@ -272,6 +282,43 @@ MainView {
             // Should not start a new upload when busy
             compare(uploadStartedSpy.count, 0);
             testManager._busy = false;
+        }
+
+        function test_syncEventSuppressedDuringBatchUpload() {
+            uploadCompletedSpy.clear();
+            uploadFailedSpy.clear();
+
+            // When a batch upload is active, sync events from ondemand_upload_completed are suppressed
+            testManager._isBatchUploading = true;
+            testManager._pendingUploadCount = 2;
+
+            testManager._handleSyncEvent({
+                event: "ondemand_upload_completed",
+                payload: true
+            });
+            compare(uploadCompletedSpy.count, 0);
+
+            testManager._handleSyncEvent({
+                event: "ondemand_upload_completed",
+                payload: false
+            });
+            compare(uploadFailedSpy.count, 0);
+
+            // Once batch finishes, standalone sync events are processed normally
+            testManager._isBatchUploading = false;
+            testManager._pendingUploadCount = 0;
+
+            testManager._handleSyncEvent({
+                event: "ondemand_upload_completed",
+                payload: true
+            });
+            compare(uploadCompletedSpy.count, 1);
+
+            testManager._handleSyncEvent({
+                event: "ondemand_upload_completed",
+                payload: false
+            });
+            compare(uploadFailedSpy.count, 1);
         }
     }
 }

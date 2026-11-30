@@ -25,6 +25,7 @@ MultiAssigneeSelector 1.0 selectors/MultiAssigneeSelector.qml
 NavigationMenuList 1.0 navigation/NavigationMenuList.qml
 NotificationBell 1.0 feedback/NotificationBell.qml
 NotificationPopup 1.0 feedback/NotificationPopup.qml
+OptionPickerDialog 1.0 dialogs/OptionPickerDialog.qml
 OutlinedTextField 1.0 base/OutlinedTextField.qml
 ProjectDetailsCard 1.0 cards/ProjectDetailsCard.qml
 ProjectList 1.0 visualization/ProjectList.qml
@@ -34,6 +35,7 @@ SaveDiscardDialog 1.0 dialogs/SaveDiscardDialog.qml
 SelectionButton 1.0 selectors/SelectionButton.qml
 StageFilterMenu 1.0 selectors/StageFilterMenu.qml
 StatusSelector 1.0 selectors/StatusSelector.qml
+SyncStatusBadge 1.0 feedback/SyncStatusBadge.qml
 TSButton 1.0 base/TSButton.qml
 TSIconButton 1.0 base/TSIconButton.qml
 TSLabel 1.0 base/TSLabel.qml

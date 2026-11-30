@@ -49,6 +49,7 @@ Item {
     property bool _busy: false
     property string _statusMessage: ""
     property int _pendingUploadCount: 0
+    property bool _isBatchUploading: false
 
     onUploadStarted: {
         _statusMessage = i18n.dtr("ubtms", "Starting upload...");
@@ -370,13 +371,19 @@ Item {
 
     // ----------- Path extraction helper -----------
     function _extractFilePaths(files) {
+        if (!files)
+            return [];
+
+        if (typeof files === "string") {
+            var cleanPath = files.replace(/^file:\/\//, "");
+            return cleanPath.length > 0 ? [cleanPath] : [];
+        }
+
         var count = 0;
-        if (files) {
-            if (typeof files.length === "number") {
-                count = files.length;
-            } else if (typeof files.count === "number") {
-                count = files.count;
-            }
+        if (typeof files.length === "number") {
+            count = files.length;
+        } else if (typeof files.count === "number") {
+            count = files.count;
         }
 
         var filePaths = [];
@@ -393,10 +400,10 @@ Item {
             filePaths.push(filePath);
         }
 
-        if (count === 0 && files) {
+        if (count === 0 && !Array.isArray(files)) {
             var singleUrl = (files.url !== undefined) ? files.url : files;
             var singlePath = (singleUrl || "").toString().replace(/^file:\/\//, "");
-            if (singlePath && singlePath.length > 0 && typeof singlePath === "string" && !seenPaths[singlePath]) {
+            if (singlePath.length > 0 && !seenPaths[singlePath]) {
                 filePaths.push(singlePath);
             }
         }
@@ -422,11 +429,13 @@ Item {
         }
 
         attachmentManager._pendingUploadCount = filePaths.length;
+        attachmentManager._isBatchUploading = true;
         attachmentManager.uploadStarted();
 
         python.call("backend.resolve_qml_db_path", ["ubtms"], function (path) {
             if (!path) {
                 attachmentManager._pendingUploadCount = 0;
+                attachmentManager._isBatchUploading = false;
                 attachmentManager._notify(i18n.dtr("ubtms", "Failed to upload: Database path unresolved"), 3000);
                 attachmentManager.uploadFailed();
                 return;
@@ -441,6 +450,10 @@ Item {
                     attachmentManager._pendingUploadCount = 0;
                     attachmentManager._busy = false;
                     attachmentManager._statusMessage = "";
+                    Qt.callLater(function () {
+                        attachmentManager._isBatchUploading = false;
+                    });
+
                     if (failCount > 0 && successCount === 0) {
                         attachmentManager._notify(i18n.dtr("ubtms", "Failed to upload attachments"), 4000);
                         attachmentManager.uploadFailed();
@@ -450,6 +463,8 @@ Item {
                     } else {
                         if (filePaths.length > 1) {
                             attachmentManager._notify(i18n.dtr("ubtms", "All attachments processed"), 3000);
+                        } else {
+                            attachmentManager._notify(i18n.dtr("ubtms", "Attachment has been processed"), 3000);
                         }
                         attachmentManager.uploadCompleted();
                     }
@@ -472,17 +487,16 @@ Item {
                     attachmentManager.resource_type,
                     attachmentManager.resource_id
                 ], function (res) {
+                    attachmentManager._pendingUploadCount = filePaths.length - currentIndex;
+
                     if (res && res > 0) {
                         successCount++;
+                        if (currentIndex < filePaths.length) {
+                            attachmentManager.uploadCompleted();
+                        }
                     } else {
                         failCount++;
                         console.warn("[AttachmentManager] No response or failed attachment_upload for:", currentFilePath);
-                    }
-
-                    attachmentManager._pendingUploadCount = filePaths.length - currentIndex;
-                    attachmentManager.uploadCompleted();
-                    if (currentIndex < filePaths.length) {
-                        attachmentManager._busy = true;
                     }
 
                     uploadNext();
@@ -570,10 +584,12 @@ Item {
             attachmentManager._notify(data.payload, 2500);
             break;
         case "ondemand_upload_completed":
+            if (attachmentManager._isBatchUploading || attachmentManager._pendingUploadCount > 0) {
+                // Batch upload lifecycle is handled directly by uploadFiles() callbacks
+                break;
+            }
             if (data.payload === true) {
-                if (attachmentManager._pendingUploadCount <= 1) {
-                    attachmentManager._notify(i18n.dtr("ubtms", "Attachment has been processed"), 3000);
-                }
+                attachmentManager._notify(i18n.dtr("ubtms", "Attachment has been processed"), 3000);
                 attachmentManager.uploadCompleted();
             } else {
                 var errMsg = attachmentManager._statusMessage ? attachmentManager._statusMessage : i18n.dtr("ubtms", "Failed to upload");

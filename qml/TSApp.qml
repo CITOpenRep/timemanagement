@@ -43,6 +43,8 @@ MainView {
     property alias infobar: globalWidgets.infobar
     property alias startupStatusIndicator: globalWidgets.startupStatusIndicator
     property alias startupManager: startupManager
+    property alias syncStateStore: syncStateStore
+    property alias optionPicker: globalWidgets.optionPicker
 
     property int currentAccountId: -1
     property string currentAccountName: ""
@@ -68,6 +70,10 @@ MainView {
         notifPopup: globalWidgets.notifPopup
         notificationSystem: systemIntegration.notificationSystem
         handleDeepLinkCallback: handleDeepLink
+    }
+
+    SyncStateStore {
+        id: syncStateStore
     }
     width: units.gu(50)
     //  width: Screen.desktopAvailableWidth < units.gu(130) ? units.gu(40) : units.gu(130)
@@ -123,6 +129,7 @@ MainView {
         onReadyChanged: {
             if (backend_bridge && backend_bridge.ready) {
                 startupManager.connectToBridge(backend_bridge);
+                syncStateStore.connectToBridge(backend_bridge);
                 startupManager.initializePushNotifications(backend_bridge);
                 triggerAutoSync();
             }
@@ -139,9 +146,9 @@ MainView {
         onStateChanged: {
             if (Qt.application.state === Qt.ApplicationActive) {
                 var now = Date.now();
-                if (now - lastResumeSyncTime > 3 * 60 * 1000) {
+                if (now - lastResumeSyncTime > 15 * 1000) {
                     lastResumeSyncTime = now;
-                    triggerAutoSync();
+                    triggerAutoSync(true);
                 }
             }
         }
@@ -186,7 +193,7 @@ MainView {
             if (syncAccountId > 0 && backend_bridge && backend_bridge.ready) {
                 backend_bridge.call("backend.resolve_qml_db_path", ["ubtms"], function (dbPath) {
                     var targetDb = dbPath || "app_settings.db";
-                    backend_bridge.call("backend.start_sync_in_background", [targetDb, syncAccountId], function (res) {
+                    backend_bridge.call("backend.start_sync_in_background", [targetDb, syncAccountId, "auto"], function (res) {
                     });
                 });
             }
@@ -195,31 +202,32 @@ MainView {
 
     Timer {
         id: mutationSyncDebounceTimer
-        interval: 1500
+        interval: 150
         repeat: false
         onTriggered: {
             var targetAccId = _pendingMutationAccountId > 0 ? _pendingMutationAccountId : (currentAccountId > 0 ? currentAccountId : foregroundAutoSyncTimer.syncAccountId);
-            if (targetAccId > 0 && backend_bridge && backend_bridge.ready) {
+            if (backend_bridge && backend_bridge.ready) {
                 backend_bridge.call("backend.resolve_qml_db_path", ["ubtms"], function (dbPath) {
                     var targetDb = dbPath || "app_settings.db";
-                    backend_bridge.call("backend.start_sync_in_background", [targetDb, targetAccId], function (res) {
+                    backend_bridge.call("backend.wake_sync_queue", [targetDb, targetAccId], function (res) {
                     });
                 });
-            } else if (backend_bridge && backend_bridge.ready) {
-                triggerAutoSync();
             }
             _pendingMutationAccountId = -1;
         }
     }
 
-    function triggerDebouncedSync(accountId) {
+    function triggerDebouncedSync(accountId, modelName, localId) {
         if (accountId !== undefined && accountId !== null && accountId > 0) {
             _pendingMutationAccountId = accountId;
+            if (modelName && localId !== undefined && localId !== null && localId > 0) {
+                syncStateStore.markPending(accountId, modelName, localId);
+            }
         }
         mutationSyncDebounceTimer.restart();
     }
 
-    function triggerAutoSync() {
+    function triggerAutoSync(forceResumeSync) {
         if (backend_bridge && backend_bridge.ready) {
             startupManager.triggerAutoSync(backend_bridge, function(enabled, intervalMinutes, accountId) {
                 if (enabled && intervalMinutes > 0 && accountId > 0) {
@@ -229,7 +237,7 @@ MainView {
                 } else {
                     foregroundAutoSyncTimer.stop();
                 }
-            });
+            }, !!forceResumeSync);
         }
     }
 
