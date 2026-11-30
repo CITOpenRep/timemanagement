@@ -28,6 +28,12 @@ Item {
     property int startupSyncQueueIndex: 0
     property int startupSyncSuccessCount: 0
     property int startupSyncFailCount: 0
+    property bool _syncQueueActive: false
+    property int _activeQueueAccountId: -1
+    property bool _handledAccountFinishedEvent: false
+    property int preferredAccountId: -1
+    property var _lastAttemptMsByAccount: ({})
+    property var _lastFailedMsByAccount: ({})
 
     signal startupStarted()
     signal startupFinished()
@@ -131,19 +137,27 @@ Item {
         var currentAcc = startupSyncQueue[startupSyncQueueIndex];
         var total = startupSyncQueue.length;
         var currentNum = startupSyncQueueIndex + 1;
+        _syncQueueActive = true;
+        _activeQueueAccountId = currentAcc.id;
+        _handledAccountFinishedEvent = false;
+        var attempts = _lastAttemptMsByAccount || {};
+        attempts[currentAcc.id] = Date.now();
+        _lastAttemptMsByAccount = attempts;
 
-        if (total > 1) {
-            statusMessage = i18n.dtr("ubtms", "Syncing") + " " + currentAcc.name + " (" + currentNum + "/" + total + ")...";
-        } else {
-            statusMessage = i18n.dtr("ubtms", "Syncing...");
+        if (isStartingUp) {
+            if (total > 1) {
+                statusMessage = i18n.dtr("ubtms", "Syncing") + " " + currentAcc.name + " (" + currentNum + "/" + total + ")...";
+            } else {
+                statusMessage = i18n.dtr("ubtms", "Syncing...");
+            }
+            syncProgress = total > 1 ? (startupSyncQueueIndex / total) : 0.0;
         }
 
-        syncProgress = total > 1 ? (startupSyncQueueIndex / total) : 0.0;
-
+        var syncMode = currentAcc.syncMode || "fast";
         backendBridge.call("backend.resolve_qml_db_path", ["ubtms"], function (dbPath) {
             var targetDb = dbPath || "app_settings.db";
-            backendBridge.call("backend.start_sync_in_background", [targetDb, currentAcc.id], function (res) {
-                Logger.info("StartupManager", "Startup sync initiated for account " + currentAcc.id + " (" + currentAcc.name + "): " + res);
+            backendBridge.call("backend.start_sync_in_background", [targetDb, currentAcc.id, syncMode, false, true], function (res) {
+                Logger.info("StartupManager", "Queue sync initiated for account " + currentAcc.id + " (" + currentAcc.name + ", mode=" + syncMode + "): " + res);
                 if (res === false) {
                     onCurrentAccountSyncCompleted(false);
                 }
@@ -152,15 +166,26 @@ Item {
     }
 
     function onCurrentAccountSyncCompleted(success) {
-        if (!isStartingUp)
+        if (!isStartingUp && !_syncQueueActive)
             return;
 
         if (success) {
             startupSyncSuccessCount++;
+            if (_activeQueueAccountId > 0 && _lastFailedMsByAccount && _lastFailedMsByAccount[_activeQueueAccountId]) {
+                var cleared = Object.assign({}, _lastFailedMsByAccount);
+                delete cleared[_activeQueueAccountId];
+                _lastFailedMsByAccount = cleared;
+            }
         } else {
             startupSyncFailCount++;
+            if (_activeQueueAccountId > 0) {
+                var failedMap = Object.assign({}, _lastFailedMsByAccount || {});
+                failedMap[_activeQueueAccountId] = Date.now();
+                _lastFailedMsByAccount = failedMap;
+            }
         }
 
+        _activeQueueAccountId = -1;
         startupSyncQueueIndex++;
 
         if (startupSyncQueueIndex < startupSyncQueue.length) {
@@ -171,6 +196,13 @@ Item {
     }
 
     function finishStartupSyncQueue() {
+        _syncQueueActive = false;
+        _activeQueueAccountId = -1;
+
+        if (!isStartingUp) {
+            return;
+        }
+
         var total = startupSyncQueue.length;
         if (total === 0) {
             isStartupComplete = true;
@@ -205,11 +237,13 @@ Item {
     }
 
     function handleSyncMessage(data) {
-        if (!isStartingUp || !data || !data.event)
+        if ((!isStartingUp && !_syncQueueActive) || !data || !data.event)
             return;
 
         switch (data.event) {
         case "sync_progress":
+            if (!isStartingUp)
+                break;
             var progress = (data.payload || 0) / 100.0;
             if (startupSyncQueue.length > 1) {
                 var overallProgress = (startupSyncQueueIndex + Math.max(0.0, Math.min(1.0, progress))) / startupSyncQueue.length;
@@ -218,7 +252,20 @@ Item {
                 syncProgress = Math.max(0.0, Math.min(1.0, progress));
             }
             break;
+        case "sync_account_finished":
+            var payloadObj = data.payload || {};
+            var finishedId = payloadObj.account_id !== undefined ? Number(payloadObj.account_id) : -1;
+            if (_activeQueueAccountId > 0 && finishedId !== -1 && finishedId !== _activeQueueAccountId) {
+                break;
+            }
+            _handledAccountFinishedEvent = true;
+            onCurrentAccountSyncCompleted(payloadObj.success === true);
+            break;
         case "sync_completed":
+            if (_handledAccountFinishedEvent) {
+                _handledAccountFinishedEvent = false;
+                break;
+            }
             var isSuccess = (data.payload === true);
             onCurrentAccountSyncCompleted(isSuccess);
             break;
@@ -296,6 +343,244 @@ Item {
         }
     }
 
+    function _parseUtcTimestampMs(tsStr) {
+        if (!tsStr)
+            return 0;
+        var s = String(tsStr).trim();
+        if (!s)
+            return 0;
+        if (s.indexOf("T") === -1 && s.indexOf(" ") !== -1) {
+            s = s.replace(" ", "T") + "Z";
+        }
+        var ms = Date.parse(s);
+        return isNaN(ms) ? 0 : ms;
+    }
+
+    function _isAccountDue(lastSyncedAt, intervalMinutes, nowMs, accountId) {
+        var effectiveNow = nowMs !== undefined ? nowMs : Date.now();
+        var effectiveMin = Math.max(1, parseInt(intervalMinutes) || 15);
+        var intervalMs = effectiveMin * 60 * 1000;
+
+        if (accountId !== undefined && accountId > 0) {
+            if (_lastFailedMsByAccount && _lastFailedMsByAccount[accountId]) {
+                var failCooldownMs = Math.max(intervalMs, 5 * 60 * 1000);
+                if ((effectiveNow - _lastFailedMsByAccount[accountId]) < failCooldownMs) {
+                    return false;
+                }
+            }
+            if (_lastAttemptMsByAccount && _lastAttemptMsByAccount[accountId]) {
+                if ((effectiveNow - _lastAttemptMsByAccount[accountId]) < intervalMs) {
+                    return false;
+                }
+            }
+        }
+
+        var lastMs = _parseUtcTimestampMs(lastSyncedAt);
+        if (lastMs <= 0)
+            return true;
+        return (effectiveNow - lastMs) >= intervalMs;
+    }
+
+    function _collectSyncConfig(nowMs) {
+        var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
+        var autoSyncEnabled = "true";
+        var syncIntervalMinutes = 15;
+        var startupSyncScope = "all";
+        var fullSyncMap = {};
+        var accountsToSync = [];
+
+        db.transaction(function (tx) {
+            tx.executeSql("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)");
+            var res = tx.executeSql("SELECT value FROM app_settings WHERE key = ?", ["autosync_enabled"]);
+            if (res.rows.length > 0) {
+                autoSyncEnabled = res.rows.item(0).value;
+            }
+            var intRes = tx.executeSql("SELECT value FROM app_settings WHERE key = ?", ["sync_interval_minutes"]);
+            if (intRes.rows.length > 0 && parseInt(intRes.rows.item(0).value) > 0) {
+                syncIntervalMinutes = parseInt(intRes.rows.item(0).value);
+            }
+            var scopeRes = tx.executeSql("SELECT value FROM app_settings WHERE key = ?", ["startup_sync_scope"]);
+            if (scopeRes.rows.length > 0 && scopeRes.rows.item(0).value) {
+                startupSyncScope = scopeRes.rows.item(0).value;
+            }
+
+            var fullRes = tx.executeSql("SELECT key, value FROM app_settings WHERE key LIKE 'last_full_sync_%'");
+            for (var f = 0; f < fullRes.rows.length; f++) {
+                var fKey = String(fullRes.rows.item(f).key || "");
+                var accIdPart = fKey.replace("last_full_sync_", "");
+                if (accIdPart && fullRes.rows.item(f).value) {
+                    fullSyncMap[accIdPart] = true;
+                }
+            }
+
+            if (autoSyncEnabled !== "false") {
+                var accListRes = tx.executeSql(
+                    "SELECT id, name, is_default, autosync_enabled, sync_interval_minutes, last_synced_at " +
+                    "FROM users WHERE id > 0 ORDER BY is_default DESC, COALESCE(last_synced_at, '') ASC, id ASC"
+                );
+                for (var i = 0; i < accListRes.rows.length; i++) {
+                    var item = accListRes.rows.item(i);
+                    var isExplicitlyDisabled = (
+                        item.autosync_enabled === 0 ||
+                        item.autosync_enabled === "0" ||
+                        item.autosync_enabled === "false" ||
+                        item.autosync_enabled === false
+                    );
+                    if (!isExplicitlyDisabled) {
+                        var effectiveInterval = (
+                            item.sync_interval_minutes !== undefined &&
+                            item.sync_interval_minutes !== null &&
+                            parseInt(item.sync_interval_minutes) > 0
+                        ) ? parseInt(item.sync_interval_minutes) : syncIntervalMinutes;
+                        var hasFullSync = !!fullSyncMap[String(item.id)];
+                        accountsToSync.push({
+                            id: item.id,
+                            name: item.name || ("Account " + item.id),
+                            isDefault: item.is_default === 1,
+                            intervalMinutes: effectiveInterval,
+                            lastSyncedAt: item.last_synced_at || "",
+                            hasFullSync: hasFullSync,
+                            isDue: _isAccountDue(item.last_synced_at, effectiveInterval, nowMs, item.id)
+                        });
+                    }
+                }
+            }
+        });
+
+        // Prioritize currently selected remote account first if configured
+        if (preferredAccountId > 0 && accountsToSync.length > 1) {
+            for (var p = 0; p < accountsToSync.length; p++) {
+                if (accountsToSync[p].id === preferredAccountId) {
+                    if (p > 0) {
+                        var picked = accountsToSync.splice(p, 1)[0];
+                        accountsToSync.unshift(picked);
+                    }
+                    break;
+                }
+            }
+        }
+
+        return {
+            globalEnabled: autoSyncEnabled !== "false",
+            globalInterval: syncIntervalMinutes,
+            startupScope: startupSyncScope,
+            accounts: accountsToSync
+        };
+    }
+
+    function _enqueueAccounts(items, appendToActive) {
+        if (!items || items.length === 0)
+            return;
+
+        if (appendToActive && _syncQueueActive) {
+            var existingIds = {};
+            for (var i = startupSyncQueueIndex; i < startupSyncQueue.length; i++) {
+                existingIds[startupSyncQueue[i].id] = true;
+            }
+            var updated = startupSyncQueue.slice();
+            for (var j = 0; j < items.length; j++) {
+                if (!existingIds[items[j].id]) {
+                    updated.push(items[j]);
+                    existingIds[items[j].id] = true;
+                }
+            }
+            startupSyncQueue = updated;
+            return;
+        }
+
+        startupSyncQueue = items;
+        startupSyncQueueIndex = 0;
+        startupSyncSuccessCount = 0;
+        startupSyncFailCount = 0;
+        syncNextAccountInQueue();
+    }
+
+    function _buildStartupQueue(config) {
+        var accounts = config.accounts || [];
+        if (accounts.length === 0)
+            return [];
+
+        if (config.startupScope === "primary_only") {
+            var primary = accounts[0];
+            return [{
+                id: primary.id,
+                name: primary.name,
+                syncMode: primary.hasFullSync ? "fast" : "auto"
+            }];
+        }
+
+        var queue = [];
+        for (var i = 0; i < accounts.length; i++) {
+            var acc = accounts[i];
+            if (i === 0 || acc.isDue || !acc.hasFullSync) {
+                queue.push({
+                    id: acc.id,
+                    name: acc.name,
+                    syncMode: (i === 0) ? "auto" : "fast"
+                });
+            }
+        }
+        return queue;
+    }
+
+    function triggerDueAccountSyncs(bridge) {
+        var activeBridge = bridge || backendBridge;
+        if (!activeBridge)
+            return;
+        connectToBridge(activeBridge);
+
+        try {
+            var config = _collectSyncConfig();
+            if (!config.globalEnabled || config.accounts.length === 0)
+                return;
+
+            var dueQueue = [];
+            for (var i = 0; i < config.accounts.length; i++) {
+                var acc = config.accounts[i];
+                if (acc.isDue) {
+                    dueQueue.push({
+                        id: acc.id,
+                        name: acc.name,
+                        syncMode: acc.hasFullSync ? "fast" : "auto"
+                    });
+                }
+            }
+            if (dueQueue.length > 0) {
+                _enqueueAccounts(dueQueue, true);
+            }
+        } catch (e) {
+            Logger.warn("StartupManager", "Failed to schedule due account syncs:", e);
+        }
+    }
+
+    function syncAllEnabledAccounts(bridge) {
+        var activeBridge = bridge || backendBridge;
+        if (!activeBridge)
+            return false;
+        connectToBridge(activeBridge);
+
+        try {
+            var config = _collectSyncConfig();
+            if (config.accounts.length === 0)
+                return false;
+
+            var queue = [];
+            for (var i = 0; i < config.accounts.length; i++) {
+                var acc = config.accounts[i];
+                queue.push({
+                    id: acc.id,
+                    name: acc.name,
+                    syncMode: acc.hasFullSync ? "fast" : "auto"
+                });
+            }
+            _enqueueAccounts(queue, _syncQueueActive);
+            return true;
+        } catch (e) {
+            Logger.warn("StartupManager", "Failed to queue all enabled accounts:", e);
+            return false;
+        }
+    }
+
     function triggerAutoSync(backendBridge, onSyncConfiguredCallback, forceResumeSync) {
         if (!backendBridge)
             return;
@@ -303,39 +588,9 @@ Item {
         connectToBridge(backendBridge);
 
         try {
-            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-            var autoSyncEnabled = "true";
-            var syncIntervalMinutes = 15;
-            var accountsToSync = [];
+            var config = _collectSyncConfig();
 
-            db.transaction(function (tx) {
-                tx.executeSql("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)");
-                var res = tx.executeSql("SELECT value FROM app_settings WHERE key = ?", ["autosync_enabled"]);
-                if (res.rows.length > 0) {
-                    autoSyncEnabled = res.rows.item(0).value;
-                }
-                var intRes = tx.executeSql("SELECT value FROM app_settings WHERE key = ?", ["sync_interval_minutes"]);
-                if (intRes.rows.length > 0 && parseInt(intRes.rows.item(0).value) > 0) {
-                    syncIntervalMinutes = parseInt(intRes.rows.item(0).value);
-                }
-
-                if (autoSyncEnabled !== "false") {
-                    var accListRes = tx.executeSql("SELECT id, name, is_default, autosync_enabled FROM users WHERE id > 0 ORDER BY is_default DESC, id ASC");
-                    for (var i = 0; i < accListRes.rows.length; i++) {
-                        var item = accListRes.rows.item(i);
-                        var isExplicitlyDisabled = (item.autosync_enabled === 0 || item.autosync_enabled === "0" || item.autosync_enabled === "false" || item.autosync_enabled === false);
-                        if (!isExplicitlyDisabled) {
-                            accountsToSync.push({
-                                id: item.id,
-                                name: item.name || ("Account " + item.id),
-                                isDefault: item.is_default === 1
-                            });
-                        }
-                    }
-                }
-            });
-
-            if (autoSyncEnabled === "false" || accountsToSync.length === 0) {
+            if (!config.globalEnabled || config.accounts.length === 0) {
                 Logger.debug("StartupManager", "AutoSync disabled or no eligible accounts found");
                 if (typeof onSyncConfiguredCallback === "function") {
                     onSyncConfiguredCallback(false, 0, -1);
@@ -349,26 +604,27 @@ Item {
                 return;
             }
 
-            var primaryAccountId = accountsToSync[0].id;
-            Logger.info("StartupManager", "Configuring AutoSync for " + accountsToSync.length + " accounts (primary ID=" + primaryAccountId + ", interval=" + syncIntervalMinutes + "m)");
+            var primaryAccountId = config.accounts[0].id;
+            Logger.info("StartupManager", "Configuring AutoSync for " + config.accounts.length + " accounts (primary ID=" + primaryAccountId + ", defaultInterval=" + config.globalInterval + "m, scope=" + config.startupScope + ")");
             if (typeof onSyncConfiguredCallback === "function") {
-                onSyncConfiguredCallback(true, syncIntervalMinutes, primaryAccountId);
+                onSyncConfiguredCallback(true, config.globalInterval, primaryAccountId);
             }
 
-            startupSyncQueue = accountsToSync;
-            startupSyncQueueIndex = 0;
-            startupSyncSuccessCount = 0;
-            startupSyncFailCount = 0;
-
             if (isStartingUp) {
-                syncNextAccountInQueue();
-            } else if (forceResumeSync && primaryAccountId > 0) {
-                backendBridge.call("backend.resolve_qml_db_path", ["ubtms"], function (dbPath) {
-                    var targetDb = dbPath || "app_settings.db";
-                    backendBridge.call("backend.start_sync_in_background", [targetDb, primaryAccountId, "fast"], function (res) {
-                        Logger.debug("StartupManager", "Foreground resume fast delta sync initiated for account " + primaryAccountId + ": " + res);
-                    });
-                });
+                if (_syncQueueActive) {
+                    return;
+                }
+                var startupQueue = _buildStartupQueue(config);
+                if (startupQueue.length > 0) {
+                    _enqueueAccounts(startupQueue, false);
+                } else {
+                    isStartupComplete = true;
+                    syncFailed = false;
+                    statusMessage = i18n.dtr("ubtms", "Ready");
+                    scheduleStartupFinish(true, 2000);
+                }
+            } else if (forceResumeSync) {
+                triggerDueAccountSyncs(backendBridge);
             }
         } catch (e) {
             Logger.warn("StartupManager", "Failed to initialize startup sync queue:", e);

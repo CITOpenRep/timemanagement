@@ -70,6 +70,7 @@ MainView {
         notifPopup: globalWidgets.notifPopup
         notificationSystem: systemIntegration.notificationSystem
         handleDeepLinkCallback: handleDeepLink
+        preferredAccountId: mainView.currentAccountId
     }
 
     SyncStateStore {
@@ -185,17 +186,13 @@ MainView {
 
     Timer {
         id: foregroundAutoSyncTimer
-        interval: 15 * 60 * 1000
+        interval: 60 * 1000
         repeat: true
         running: false
         property int syncAccountId: -1
         onTriggered: {
-            if (syncAccountId > 0 && backend_bridge && backend_bridge.ready) {
-                backend_bridge.call("backend.resolve_qml_db_path", ["ubtms"], function (dbPath) {
-                    var targetDb = dbPath || "app_settings.db";
-                    backend_bridge.call("backend.start_sync_in_background", [targetDb, syncAccountId, "auto"], function (res) {
-                    });
-                });
+            if (backend_bridge && backend_bridge.ready) {
+                startupManager.triggerDueAccountSyncs(backend_bridge);
             }
         }
     }
@@ -232,7 +229,7 @@ MainView {
             startupManager.triggerAutoSync(backend_bridge, function(enabled, intervalMinutes, accountId) {
                 if (enabled && intervalMinutes > 0 && accountId > 0) {
                     foregroundAutoSyncTimer.syncAccountId = accountId;
-                    foregroundAutoSyncTimer.interval = intervalMinutes * 60 * 1000;
+                    foregroundAutoSyncTimer.interval = 60 * 1000;
                     foregroundAutoSyncTimer.restart();
                 } else {
                     foregroundAutoSyncTimer.stop();
