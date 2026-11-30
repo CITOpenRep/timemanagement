@@ -65,6 +65,16 @@ Page {
         }
 
         title: timeSheet.title + (draftHandler.hasUnsavedChanges ? " •" : "")
+        contents: SyncHeaderContents {
+            title: timeSheet.title + (draftHandler.hasUnsavedChanges ? " •" : "")
+            accountId: (currentTimesheet && currentTimesheet.instance_id !== undefined && currentTimesheet.instance_id !== null)
+                ? Number(currentTimesheet.instance_id)
+                : ((currentTimesheet && currentTimesheet.account_id !== undefined && currentTimesheet.account_id !== null) ? Number(currentTimesheet.account_id) : -1)
+            modelName: "account.analytic.line"
+            localId: (currentTimesheet && currentTimesheet.id) ? Number(currentTimesheet.id) : Number(recordid)
+            rawStatus: (currentTimesheet && currentTimesheet.status) ? String(currentTimesheet.status) : ""
+            hasDraft: draftHandler.hasUnsavedChanges
+        }
 
         // Custom back button with unsaved changes check
         leadingActionBar.actions: [
@@ -196,6 +206,9 @@ Page {
                     Model.markTimesheetAsReadyById(recordid);
                 }
             }
+            if (recordid > 0) {
+                currentTimesheet = Model.getTimeSheetDetails(recordid);
+            }
             notifPopup.open("Saved", "Timesheet has been saved successfully", "success");
             
             if (!isLocal && !isTimerActive && timesheet_data.instance_id > 0 && (ids.task_id !== null || ids.subtask_id !== null || determinedStatus === "updated") && typeof rootApp !== "undefined" && rootApp && typeof rootApp.triggerDebouncedSync === "function") {
@@ -294,6 +307,9 @@ Page {
         if (!markResult.success) {
             notifPopup.open("Error", markResult.error || "Finalize failed", "error");
             return false;
+        }
+        if (recordid > 0) {
+            currentTimesheet = Model.getTimeSheetDetails(recordid);
         }
 
         draftHandler.clearDraft();

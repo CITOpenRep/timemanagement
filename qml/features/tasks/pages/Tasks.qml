@@ -50,6 +50,14 @@ Page {
     title: i18n.dtr("ubtms", "Task")
     header: PageHeader {
         title: taskCreate.title + (draftHandler.hasUnsavedChanges ? " •" : "")
+        contents: SyncHeaderContents {
+            title: taskCreate.title + (draftHandler.hasUnsavedChanges ? " •" : "")
+            accountId: (currentTask && currentTask.account_id !== undefined && currentTask.account_id !== null) ? Number(currentTask.account_id) : Number(accountid)
+            modelName: "project.task"
+            localId: (currentTask && currentTask.id) ? Number(currentTask.id) : Number(recordid)
+            rawStatus: (currentTask && currentTask.status) ? String(currentTask.status) : ""
+            hasDraft: draftHandler.hasUnsavedChanges
+        }
         StyleHints {
             foregroundColor: "white"
             backgroundColor: LomiriColors.orange

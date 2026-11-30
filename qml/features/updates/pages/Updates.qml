@@ -112,6 +112,14 @@ Page {
     header: PageHeader {
         id: header
         title: updateDetailsPage.title + (draftHandler.hasUnsavedChanges ? " •" : "")
+        contents: SyncHeaderContents {
+            title: updateDetailsPage.title + (draftHandler.hasUnsavedChanges ? " •" : "")
+            accountId: (currentUpdate && currentUpdate.account_id !== undefined && currentUpdate.account_id !== null) ? Number(currentUpdate.account_id) : Number(accountid)
+            modelName: "project.update"
+            localId: (currentUpdate && currentUpdate.id) ? Number(currentUpdate.id) : Number(recordid)
+            rawStatus: (currentUpdate && currentUpdate.status) ? String(currentUpdate.status) : ""
+            hasDraft: draftHandler.hasUnsavedChanges
+        }
         StyleHints {
             foregroundColor: "white"
             backgroundColor: LomiriColors.orange

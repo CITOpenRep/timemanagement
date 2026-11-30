@@ -33,6 +33,21 @@ Item {
         hasDraft: false
     }
 
+    Item {
+        width: units.gu(30)
+        height: units.gu(6)
+
+        SyncHeaderContents {
+            id: headerContents
+            title: "Task"
+            accountId: 10
+            modelName: "project.task"
+            localId: 42
+            rawStatus: "updated"
+            hasDraft: false
+        }
+    }
+
     TestCase {
         name: "SyncStatusBadgeTests"
         when: windowShown
@@ -150,6 +165,31 @@ Item {
             fallbackBadge.rawStatus = "";
             compare(fallbackBadge.badgeState, "none");
             compare(fallbackBadge.visible, false);
+        }
+
+        function test_syncHeaderContentsRendersBadgeForPendingRecord() {
+            var badge = null;
+            var label = null;
+            function walk(item) {
+                if (!item) return;
+                if (item.objectName === "pendingSyncIndicator") badge = item;
+                if (item.hasOwnProperty("text") && item.text === "Task" && item.hasOwnProperty("elide")) label = item;
+                var kids = item.children || [];
+                for (var i = 0; i < kids.length; i++) walk(kids[i]);
+            }
+            walk(headerContents);
+            verify(badge !== null && label !== null);
+            compare(badge.visible, true);
+            compare(badge.badgeState, "pending");
+            verify(label.x + label.width <= badge.x);
+
+            headerContents.hasDraft = true;
+            compare(badge.visible, false);
+
+            headerContents.hasDraft = false;
+            headerContents.localId = 0;
+            headerContents.rawStatus = "";
+            compare(badge.visible, false);
         }
     }
 }

@@ -95,6 +95,14 @@ Page {
     header: PageHeader {
         id: header
         title: activityDetailsPage.title + (draftHandler.hasUnsavedChanges ? " •" : "")
+        contents: SyncHeaderContents {
+            title: activityDetailsPage.title + (draftHandler.hasUnsavedChanges ? " •" : "")
+            accountId: (currentActivity && currentActivity.account_id !== undefined && currentActivity.account_id !== null) ? Number(currentActivity.account_id) : Number(accountid)
+            modelName: "mail.activity"
+            localId: (currentActivity && currentActivity.id) ? Number(currentActivity.id) : Number(recordid)
+            rawStatus: (currentActivity && currentActivity.status) ? String(currentActivity.status) : ""
+            hasDraft: draftHandler.hasUnsavedChanges
+        }
         StyleHints {
             foregroundColor: "white"
             backgroundColor: LomiriColors.orange
