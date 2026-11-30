@@ -839,5 +839,99 @@ class TestProjectUpdateSyncToOdoo:
         assert cleared == [(":memory:", 10, "project.update")]
 
 
+class TestMultiAccountBackgroundQueue:
+    def test_sync_background_queues_manual_sync_when_busy(self, monkeypatch):
+        import threading
+        import time
+
+        started_first = threading.Event()
+        release_first = threading.Event()
+        synced_accounts = []
+        emitted_events = []
+
+        monkeypatch.setattr(sync_module, "sync_in_progress", False)
+        monkeypatch.setattr(sync_module, "_pending_manual_sync", None)
+        monkeypatch.setattr(sync_module, "send", lambda ev, payload=None: emitted_events.append((ev, payload)))
+        monkeypatch.setattr(sync_module, "write_sync_report_to_db", lambda *args, **kwargs: None)
+        monkeypatch.setattr(sync_module, "update_last_synced_at", lambda *args, **kwargs: True)
+        monkeypatch.setattr(sync_module, "get_setting", lambda *args, **kwargs: "")
+        monkeypatch.setattr(sync_module, "get_account_sync_settings", lambda *args, **kwargs: {"sync_direction": "both"})
+        monkeypatch.setattr(sync_module, "flush_sync_queue", lambda *args, **kwargs: None)
+        monkeypatch.setattr(sync_module, "sync_all_to_odoo", lambda *args, **kwargs: None)
+        monkeypatch.setattr(
+            sync_module,
+            "get_all_accounts",
+            lambda db: [
+                {"id": 1, "name": "Acc1", "link": "https://one.example.com", "database": "db1", "username": "u1", "api_key": "k1"},
+                {"id": 2, "name": "Acc2", "link": "https://two.example.com", "database": "db2", "username": "u2", "api_key": "k2"},
+            ],
+        )
+
+        class MockClient:
+            def __init__(self, link, db, user, key):
+                self.link = link
+
+        def fake_pull(client, account_id, *args, **kwargs):
+            synced_accounts.append(account_id)
+            if account_id == 1:
+                started_first.set()
+                release_first.wait(timeout=2.0)
+
+        monkeypatch.setattr(sync_module, "OdooClient", MockClient)
+        monkeypatch.setattr(sync_module, "sync_all_from_odoo", fake_pull)
+
+        assert sync_module.sync_background("test.sqlite", 1, sync_mode="fast") is True
+        assert started_first.wait(timeout=1.0)
+
+        # Manual sync while busy queues account 2 instead of dropping it
+        assert sync_module.start_sync_in_background("test.sqlite", 2, sync_mode="full", queue_if_busy=True) is True
+        release_first.set()
+
+        for _ in range(50):
+            if len(synced_accounts) >= 2 and not sync_module.sync_in_progress:
+                break
+            time.sleep(0.02)
+
+        assert synced_accounts == [1, 2]
+        assert ("sync_account_finished", {"account_id": 1, "success": True}) in emitted_events
+        assert ("sync_account_finished", {"account_id": 2, "success": True}) in emitted_events
+
+    def test_sync_background_fast_fails_when_server_unreachable(self, monkeypatch):
+        import time
+
+        emitted_events = []
+        reports = []
+        client_constructed = []
+
+        monkeypatch.setattr(sync_module, "sync_in_progress", False)
+        monkeypatch.setattr(sync_module, "_pending_manual_sync", None)
+        monkeypatch.setattr(sync_module, "send", lambda ev, payload=None: emitted_events.append((ev, payload)))
+        monkeypatch.setattr(sync_module, "write_sync_report_to_db", lambda db, acc, st, msg: reports.append((acc, st, msg)))
+        monkeypatch.setattr(
+            sync_module,
+            "get_all_accounts",
+            lambda db: [
+                {"id": 5, "name": "Offline", "link": "https://offline.example.com", "database": "db", "username": "u", "api_key": "k"},
+            ],
+        )
+        monkeypatch.setattr(sync_module, "OdooClient", lambda *args, **kwargs: client_constructed.append(True))
+
+        import backend.auth as auth_mod
+        monkeypatch.setattr(auth_mod, "check_server_reachability", lambda url, timeout=3: False)
+
+        assert sync_module.start_sync_in_background("test.sqlite", 5, sync_mode="fast", check_reachability=True) is True
+
+        for _ in range(40):
+            if not sync_module.sync_in_progress and ("sync_completed", False) in emitted_events:
+                break
+            time.sleep(0.02)
+
+        assert client_constructed == []
+        assert ("sync_account_finished", {"account_id": 5, "success": False}) in emitted_events
+        assert ("sync_completed", False) in emitted_events
+        assert any(r[0] == 5 and r[1] == "Failed" and "unreachable" in r[2].lower() for r in reports)
+
+
+
 
 

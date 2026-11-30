@@ -749,7 +749,8 @@ function initializeAutoSyncSettings() {
             var defaults = {
                 "autosync_enabled": "true",
                 "sync_interval_minutes": "15",
-                "sync_direction": "both"  // "both", "download_only", "upload_only"
+                "sync_direction": "both",  // "both", "download_only", "upload_only"
+                "startup_sync_scope": "all"  // "all", "primary_only"
             };
 
             for (var key in defaults) {

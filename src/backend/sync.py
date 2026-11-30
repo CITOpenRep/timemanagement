@@ -38,6 +38,7 @@ log = setup_logger()
 
 sync_lock = threading.Lock()
 sync_in_progress = False
+_pending_manual_sync = None
 _push_reg_lock = threading.Lock()
 _push_reg_in_progress = False
 _current_push_token = None
@@ -106,33 +107,46 @@ def sync(settings_db, account_id, sync_mode="auto"):
     return True
 
 
-def sync_background(settings_db, account_id, sync_mode="auto"):
+def sync_background(
+    settings_db,
+    account_id,
+    sync_mode="auto",
+    queue_if_busy=False,
+    check_reachability=False,
+):
     """
     Perform asynchronous bidirectional sync in a background thread.
     Pushes queued local changes first so local edits reach Odoo immediately,
     then pulls delta or full updates depending on sync_mode.
     """
-    global sync_in_progress
+    global sync_in_progress, _pending_manual_sync
 
     with sync_lock:
         if sync_in_progress:
-            # ponytail: active sync is already in flight; return True so UI tracks progress
-            log.debug(f"[SYNC] Already in progress. Attaching to existing sync for account {account_id}.")
+            if queue_if_busy:
+                _pending_manual_sync = (settings_db, account_id, sync_mode, check_reachability)
+                log.debug(f"[SYNC] Sync in progress; queued manual sync for account {account_id}.")
+            else:
+                # ponytail: active sync is already in flight; return True so UI tracks progress
+                log.debug(f"[SYNC] Already in progress. Attaching to existing sync for account {account_id}.")
             return True
         sync_in_progress = True
 
     def do_sync():
-        global sync_in_progress
+        global sync_in_progress, _pending_manual_sync
+        target_acc_id = account_id
         try:
+            target_acc_id = int(account_id)
+        except (ValueError, TypeError):
+            target_acc_id = account_id
+
+        try:
+            send("sync_account_started", {"account_id": target_acc_id})
             send("sync_progress", 0)
             log.debug(f"[SYNC] Starting background sync (mode={sync_mode}) to {settings_db}...")
             write_sync_report_to_db(
                 settings_db, account_id, "In Progress", "Sync job triggered"
             )
-            try:
-                target_acc_id = int(account_id)
-            except (ValueError, TypeError):
-                target_acc_id = account_id
             accounts = get_all_accounts(settings_db)
             selected = next(
                 (acc for acc in accounts if acc["id"] == target_acc_id or str(acc["id"]) == str(account_id)),
@@ -142,10 +156,21 @@ def sync_background(settings_db, account_id, sync_mode="auto"):
 
             if not selected:
                 write_sync_report_to_db(settings_db, account_id, "Failed", "Account not found")
+                send("sync_account_finished", {"account_id": target_acc_id, "success": False})
                 send("sync_completed", False)
                 return
 
             log.debug(f"[SYNC] Found account: {selected['name']} (ID: {selected['id']})")
+
+            if check_reachability and selected.get("link") and not str(selected.get("link", "")).startswith("local"):
+                from .auth import check_server_reachability
+                if not check_server_reachability(selected["link"], timeout=3):
+                    msg = f"Server unreachable: {selected['link']}"
+                    log.warning(f"[SYNC] {msg}")
+                    write_sync_report_to_db(settings_db, account_id, "Failed", msg)
+                    send("sync_account_finished", {"account_id": target_acc_id, "success": False})
+                    send("sync_completed", False)
+                    return
 
             send("sync_progress", 25)
             client = OdooClient(
@@ -197,27 +222,47 @@ def sync_background(settings_db, account_id, sync_mode="auto"):
             )
             update_last_synced_at(settings_db, account_id)
             send("sync_progress", 100)
+            send("sync_account_finished", {"account_id": target_acc_id, "success": True})
             send("sync_completed", True)
         except Exception as e:
             log.exception(f"[SYNC] Error during background sync: {e}")
             write_sync_report_to_db(settings_db, account_id, "Failed", str(e))
+            send("sync_account_finished", {"account_id": target_acc_id, "success": False})
             send("sync_completed", False)
         finally:
+            next_sync = None
             with sync_lock:
                 sync_in_progress = False
+                if _pending_manual_sync is not None:
+                    next_sync = _pending_manual_sync
+                    _pending_manual_sync = None
+            if next_sync is not None:
+                sync_background(*next_sync)
 
     thread = threading.Thread(target=do_sync)
     thread.start()
     return True
 
 
-def start_sync_in_background(settings_db, account_id, sync_mode=None):
+def start_sync_in_background(
+    settings_db,
+    account_id,
+    sync_mode=None,
+    queue_if_busy=False,
+    check_reachability=False,
+):
     """
     Start a background synchronization process.
     """
-    if sync_mode is None:
+    if sync_mode is None and not queue_if_busy and not check_reachability:
         return sync_background(settings_db, account_id)
-    return sync_background(settings_db, account_id, sync_mode=sync_mode)
+    return sync_background(
+        settings_db,
+        account_id,
+        sync_mode=sync_mode or "auto",
+        queue_if_busy=queue_if_busy,
+        check_reachability=check_reachability,
+    )
 
 
 def cleanup_legacy_daemon():

@@ -49,6 +49,7 @@ DEFAULT_SETTINGS = {
     "autosync_enabled": "true",
     "sync_interval_minutes": "15",
     "sync_direction": "both",  # "both", "download_only", "upload_only"
+    "startup_sync_scope": "all",  # "all", "primary_only"
     # Notification settings
     "notifications_enabled": "true",  # Master notification toggle
     # Notification Schedule settings
