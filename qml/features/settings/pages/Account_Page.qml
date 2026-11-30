@@ -32,6 +32,7 @@ import io.thp.pyotherside 1.4
 import "../../../../models/accounts.js" as Accounts
 import "../../../../models/utils.js" as Utils
 import "../../../components"
+import "../components"
 
 Page {
     id: createAccountPage
@@ -151,6 +152,11 @@ Page {
                             notifPopup.open("Error", accountResult.message || "Unable to update account.", "error");
                         }
                     } else {
+                        var syncVals = accountSyncFields.getSelectedValues();
+                        Accounts.updateAccountSyncSettings(accountId, syncVals.sync_interval_minutes, syncVals.sync_direction, syncVals.autosync_enabled);
+                        if (typeof mainView !== "undefined" && mainView && typeof mainView.triggerAutoSync === "function") {
+                            mainView.triggerAutoSync(false);
+                        }
                         notifPopup.open("Saved", i18n.dtr("ubtms","Your account has been updated successfully!"), "success");
                         isReadOnly = true;
                         if (typeof mainView !== "undefined" && mainView.startupManager && bridge) {
@@ -182,6 +188,8 @@ Page {
                         var newAccountId = accountResult.accountId;
                         if (newAccountId > 0) {
                             accountId = newAccountId;
+                            var newSyncVals = accountSyncFields.getSelectedValues();
+                            Accounts.updateAccountSyncSettings(newAccountId, newSyncVals.sync_interval_minutes, newSyncVals.sync_direction, newSyncVals.autosync_enabled);
                         }
                         notifPopup.open("Saved", i18n.dtr("ubtms","Your account has been saved, Enjoy using the app !"), "success");
                         isReadOnly = true;
@@ -261,6 +269,7 @@ Page {
                 
                 // Restore connect-with selection
                 connectWithSelector.applyDeferredSelection(selectedconnectwithId, false);
+                accountSyncFields.loadFromSettings(Accounts.getAccountSyncSettings(accId));
                 
                 // Existing accounts default to read-only unless caller requests direct edit mode.
                 isReadOnly = !openInEditMode;
@@ -289,6 +298,7 @@ Page {
         activeBackendAccount = false;
         accountId = -1;
         isManualDbMode = false;
+        accountSyncFields.loadFromSettings(null);
     }
 
     Python {
@@ -525,6 +535,39 @@ Page {
                                 onClicked: isPasswordVisible = !isPasswordVisible
                             }
                         }
+                    }
+                }
+            }
+
+            // =============================================================
+            // SECTION 4: SYNC SETTINGS
+            // =============================================================
+            Rectangle {
+                width: parent.width
+                height: syncSettingsCol.height + units.gu(3)
+                visible: activeBackendAccount && accountId !== 0
+                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#1a1a1a" : "white"
+                radius: units.gu(1)
+
+                Column {
+                    id: syncSettingsCol
+                    width: parent.width - units.gu(3)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.top
+                    anchors.topMargin: units.gu(1.5)
+                    spacing: units.gu(1.5)
+
+                    Text {
+                        text: i18n.dtr("ubtms", "Sync Settings")
+                        font.pixelSize: units.gu(1.8)
+                        font.bold: true
+                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "black"
+                    }
+
+                    AccountSyncSettingsFields {
+                        id: accountSyncFields
+                        width: parent.width
+                        readOnly: isReadOnly
                     }
                 }
             }

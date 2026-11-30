@@ -44,8 +44,25 @@ Page {
         trailingActions: [
             Action {
                 iconName: "add"
+                text: i18n.dtr("ubtms", "Add Account")
                 onTriggered: {
                     apLayout.addPageToNextColumn(accountsSettingsPage, Qt.resolvedUrl('Account_Page.qml'));
+                }
+            },
+            Action {
+                iconName: "sync"
+                text: i18n.dtr("ubtms", "Sync All")
+                onTriggered: {
+                    if (typeof mainView !== "undefined" && mainView && mainView.startupManager && backendBridge) {
+                        mainView.startupManager.syncAllEnabledAccounts(backendBridge);
+                    }
+                }
+            },
+            Action {
+                iconName: "settings"
+                text: i18n.dtr("ubtms", "Sync Settings")
+                onTriggered: {
+                    apLayout.addPageToNextColumn(accountsSettingsPage, Qt.resolvedUrl('Settings_Sync.qml'));
                 }
             }
         ]
@@ -73,7 +90,25 @@ Page {
         target: backendBridge
 
         onMessageReceived: function (data) {
-            if (data && data.event === "sync_completed") {
+            if (!data || !data.event)
+                return;
+
+            if (data.event === "sync_account_started") {
+                var startedId = (data.payload && data.payload.account_id !== undefined) ? Number(data.payload.account_id) : -1;
+                if (startedId > 0) {
+                    syncingAccountId = startedId;
+                }
+                fetch_accounts();
+            } else if (data.event === "sync_account_finished") {
+                var finishedId = (data.payload && data.payload.account_id !== undefined) ? Number(data.payload.account_id) : -1;
+                if (syncingAccountId === finishedId || finishedId === -1) {
+                    syncingAccountId = -1;
+                    syncTimeoutTimer.stop();
+                    syncStatusChecker.stop();
+                    accountDisplayRefreshTimer.stop();
+                }
+                fetch_accounts();
+            } else if (data.event === "sync_completed") {
                 fetch_accounts();
             }
         }
@@ -81,9 +116,65 @@ Page {
 
     property int syncingAccountId: -1
     property var lastSyncStatuses: ({})
+    property bool globalAutoSyncEnabled: true
+    property string globalSyncIntervalMinutes: "15"
+    property var accountSyncSettingsMap: ({})
 
     property int accountToDelete: -1
     property int accountIndexToDelete: -1
+    property int accountToConfigureId: -1
+    property string accountToConfigureName: ""
+
+    Component {
+        id: syncSettingsDialogComponent
+        Dialog {
+            id: syncSettingsDialog
+            title: i18n.dtr("ubtms", "Sync Settings") + (accountToConfigureName ? (": " + accountToConfigureName) : "")
+
+            AccountSyncSettingsFields {
+                id: dialogSyncFields
+                width: parent.width
+                useModalPicker: false
+                Component.onCompleted: {
+                    if (accountToConfigureId > 0) {
+                        loadFromSettings(Accounts.getAccountSyncSettings(accountToConfigureId));
+                    }
+                }
+            }
+
+            Button {
+                text: i18n.dtr("ubtms", "Save")
+                color: LomiriColors.orange
+                onClicked: {
+                    if (accountToConfigureId > 0) {
+                        var vals = dialogSyncFields.getSelectedValues();
+                        Accounts.updateAccountSyncSettings(
+                            accountToConfigureId,
+                            vals.sync_interval_minutes,
+                            vals.sync_direction,
+                            vals.autosync_enabled
+                        );
+                        fetch_accounts();
+                        if (typeof mainView !== "undefined" && mainView && typeof mainView.triggerAutoSync === "function") {
+                            mainView.triggerAutoSync(false);
+                        }
+                    }
+                    PopupUtils.close(syncSettingsDialog);
+                    accountToConfigureId = -1;
+                    accountToConfigureName = "";
+                }
+            }
+
+            Button {
+                text: i18n.dtr("ubtms", "Cancel")
+                onClicked: {
+                    PopupUtils.close(syncSettingsDialog);
+                    accountToConfigureId = -1;
+                    accountToConfigureName = "";
+                }
+            }
+        }
+    }
 
     // Confirmation Dialog for Account Deletion
     Component {
@@ -264,12 +355,49 @@ Page {
     function fetch_accounts() {
         accountListModel.clear();
         lastSyncStatuses = {}; // Clear previous sync statuses
+        var nextSyncMap = {};
+
+        try {
+            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
+            var gEnabled = "true";
+            var gInterval = "15";
+            db.readTransaction(function (tx) {
+                var r1 = tx.executeSql('SELECT value FROM app_settings WHERE key = ?', ["autosync_enabled"]);
+                if (r1.rows.length > 0 && r1.rows.item(0).value !== null) {
+                    gEnabled = String(r1.rows.item(0).value);
+                }
+                var r2 = tx.executeSql('SELECT value FROM app_settings WHERE key = ?', ["sync_interval_minutes"]);
+                if (r2.rows.length > 0 && r2.rows.item(0).value !== null) {
+                    gInterval = String(r2.rows.item(0).value);
+                }
+            });
+            globalAutoSyncEnabled = (gEnabled !== "false");
+            globalSyncIntervalMinutes = gInterval;
+        } catch (e) {
+            globalAutoSyncEnabled = true;
+            globalSyncIntervalMinutes = "15";
+        }
+
         var accountsList = Accounts.getAccountsList();
         for (var account = 0; account < accountsList.length; account++) {
-            accountListModel.append(accountsList[account]);
-            // Initialize last sync status for each account
             var accountData = accountsList[account];
+            nextSyncMap[accountData.id] = {
+                autosync_enabled: accountData.autosync_enabled,
+                sync_interval_minutes: accountData.sync_interval_minutes,
+                sync_direction: accountData.sync_direction
+            };
+            // Normalize nullable sync columns before appending to ListModel to avoid role type warnings
+            accountData.sync_interval_minutes = (accountData.sync_interval_minutes !== null && accountData.sync_interval_minutes !== undefined) ? Number(accountData.sync_interval_minutes) : 0;
+            accountData.autosync_enabled = (accountData.autosync_enabled !== null && accountData.autosync_enabled !== undefined) ? Number(accountData.autosync_enabled) : -1;
+            accountData.sync_direction = accountData.sync_direction ? String(accountData.sync_direction) : "";
+            accountListModel.append(accountData);
             lastSyncStatuses[accountData.id] = Utils.getLastSyncStatus(accountData.id);
+        }
+        accountSyncSettingsMap = nextSyncMap;
+
+        var appObj = (typeof mainView !== "undefined" && mainView) ? mainView : ((typeof rootApp !== "undefined" && rootApp) ? rootApp : null);
+        if (syncingAccountId === -1 && appObj && appObj.startupManager && appObj.startupManager._syncQueueActive && appObj.startupManager._activeQueueAccountId > 0) {
+            syncingAccountId = appObj.startupManager._activeQueueAccountId;
         }
     }
 
@@ -351,6 +479,15 @@ Page {
                 ListItemActions {
                     id: accountTrailingActions
                     actions: [
+                        Action {
+                            iconName: "settings"
+                            text: i18n.dtr("ubtms", "Sync Settings")
+                            onTriggered: {
+                                accountToConfigureId = model.id;
+                                accountToConfigureName = model.name || "";
+                                PopupUtils.open(syncSettingsDialogComponent);
+                            }
+                        },
                         Action {
                             iconName: "note"
                             text: i18n.dtr("ubtms", "Log")
@@ -468,34 +605,34 @@ Page {
                                     font.pixelSize: units.gu(1.1)
                                     elide: Text.ElideRight
                                     color: {
-                                        var s = Utils.getLastSyncStatus(model.id);
+                                        if (syncingAccountId === model.id) return LomiriColors.orange;
+                                        var s = lastSyncStatuses[model.id] || "";
                                         if (s.indexOf("Successful") !== -1) return theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#66bb6a" : "#43a047";
                                         if (s.indexOf("Failed") !== -1) return theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#ef5350" : "#e53935";
                                         return theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#888" : "#999";
                                     }
                                     text: {
-                                        var s = Utils.getLastSyncStatus(model.id);
-                                        // Extract just the date/time part for brevity
-                                        var interval = "";
-                                        if (model.sync_interval_minutes !== undefined && model.sync_interval_minutes !== null && model.sync_interval_minutes !== "" && model.sync_interval_minutes !== 0) {
-                                            interval = formatSyncInterval(model.sync_interval_minutes);
+                                        var cfg = accountSyncSettingsMap[model.id] || {};
+                                        var acctAutoSyncOff = (cfg.autosync_enabled === 0 || cfg.autosync_enabled === "0" || cfg.autosync_enabled === false);
+                                        var syncMeta = "";
+                                        if (!globalAutoSyncEnabled) {
+                                            syncMeta = i18n.dtr("ubtms", "AutoSync Off (Global)");
+                                        } else if (acctAutoSyncOff) {
+                                            syncMeta = i18n.dtr("ubtms", "AutoSync Off");
+                                        } else if (cfg.sync_interval_minutes !== undefined && cfg.sync_interval_minutes !== null && cfg.sync_interval_minutes !== "" && cfg.sync_interval_minutes !== 0) {
+                                            syncMeta = formatSyncInterval(cfg.sync_interval_minutes);
                                         } else {
-                                            var gi = "15";
-                                            try {
-                                                var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-                                                db.readTransaction(function (tx) {
-                                                    var rs = tx.executeSql('SELECT value FROM app_settings WHERE key = ?', ["sync_interval_minutes"]);
-                                                    if (rs.rows.length > 0) gi = rs.rows.item(0).value;
-                                                });
-                                            } catch (e) {}
-                                            interval = formatSyncInterval(gi);
+                                            syncMeta = formatSyncInterval(globalSyncIntervalMinutes);
                                         }
+                                        if (syncingAccountId === model.id) {
+                                            return i18n.dtr("ubtms", "Syncing...") + "  ·  " + syncMeta;
+                                        }
+                                        var s = lastSyncStatuses[model.id] || "";
                                         if (s && s.length > 0) {
-                                            // Shorten long status text
                                             var shortStatus = s.length > 35 ? s.substring(0, 32) + "…" : s;
-                                            return shortStatus + "  ·  " + interval;
+                                            return shortStatus + "  ·  " + syncMeta;
                                         }
-                                        return "⟳ " + interval;
+                                        return "⟳ " + syncMeta;
                                     }
                                 }
                             }
@@ -504,103 +641,136 @@ Page {
                             Column {
                                 id: actionCol
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: model.id !== 0 ? units.gu(5) : units.gu(4)
+                                width: model.id !== 0 ? units.gu(9.5) : units.gu(4)
                                 spacing: units.gu(0.5)
 
-                                // Sync icon button (non-local only)
-                                Item {
+                                Row {
                                     visible: model.id !== 0
-                                    width: units.gu(4.5)
-                                    height: units.gu(4.5)
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    spacing: units.gu(0.5)
 
-                                    property bool syncing: syncingAccountId === model.id
-
-                                    // Sync button
+                                    // Per-account AutoSync settings button
                                     Rectangle {
-                                        id: syncCircle
-                                        anchors.centerIn: parent
                                         width: units.gu(4)
                                         height: units.gu(4)
                                         radius: width / 2
-                                        visible: !parent.syncing
+                                        anchors.verticalCenter: parent.verticalCenter
                                         color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#252525" : "#f0f0f0"
                                         border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#444" : "#ddd"
                                         border.width: units.dp(1)
 
                                         Icon {
                                             anchors.centerIn: parent
-                                            width: units.gu(2.2)
-                                            height: units.gu(2.2)
-                                            name: "sync"
+                                            width: units.gu(2.1)
+                                            height: units.gu(2.1)
+                                            name: "settings"
                                             color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#ccc" : "#555"
                                         }
 
                                         MouseArea {
                                             anchors.fill: parent
                                             onClicked: {
-                                                syncingAccountId = model.id;
-                                                syncTimeoutTimer.start();
-                                                syncStatusChecker.start();
-                                                accountDisplayRefreshTimer.start();
-
-                                                if (typeof globalTimerWidget !== 'undefined') {
-                                                    globalTimerWidget.startSync(model.id, model.name);
-                                                }
-
-                                                if (!backendBridge) {
-                                                    console.warn("Backend bridge not available for sync");
-                                                    syncingAccountId = -1;
-                                                    syncTimeoutTimer.stop();
-                                                    syncStatusChecker.stop();
-                                                    accountDisplayRefreshTimer.stop();
-                                                    if (typeof globalTimerWidget !== 'undefined') {
-                                                        globalTimerWidget.stopSync();
-                                                    }
-                                                    return;
-                                                }
-
-                                                backendBridge.call("backend.resolve_qml_db_path", ["ubtms"], function (path) {
-                                                    var targetDb = path || "app_settings.db";
-                                                    backendBridge.call("backend.start_sync_in_background", [targetDb, model.id, "full"], function (result) {
-                                                        if (!result) {
-                                                            console.warn("Failed to start sync for account:", model.id);
-                                                            syncingAccountId = -1;
-                                                            syncTimeoutTimer.stop();
-                                                            syncStatusChecker.stop();
-                                                            accountDisplayRefreshTimer.stop();
-                                                            if (typeof globalTimerWidget !== 'undefined') {
-                                                                globalTimerWidget.stopSync();
-                                                            }
-                                                        }
-                                                    });
-                                                });
+                                                accountToConfigureId = model.id;
+                                                accountToConfigureName = model.name || "";
+                                                PopupUtils.open(syncSettingsDialogComponent);
                                             }
                                         }
                                     }
 
-                                    // Syncing spinner
-                                    Rectangle {
-                                        id: syncingIndicator
-                                        anchors.centerIn: parent
-                                        width: units.gu(4)
-                                        height: units.gu(4)
-                                        radius: width / 2
-                                        visible: parent.syncing
-                                        color: LomiriColors.orange
+                                    // Sync icon button (non-local only)
+                                    Item {
+                                        width: units.gu(4.5)
+                                        height: units.gu(4.5)
 
-                                        SequentialAnimation {
-                                            running: syncingIndicator.visible
-                                            loops: Animation.Infinite
-                                            PropertyAnimation { target: syncingIndicator; property: "opacity"; from: 1.0; to: 0.4; duration: 600 }
-                                            PropertyAnimation { target: syncingIndicator; property: "opacity"; from: 0.4; to: 1.0; duration: 600 }
+                                        property bool syncing: syncingAccountId === model.id
+
+                                        // Sync button
+                                        Rectangle {
+                                            id: syncCircle
+                                            anchors.centerIn: parent
+                                            width: units.gu(4)
+                                            height: units.gu(4)
+                                            radius: width / 2
+                                            visible: !parent.syncing
+                                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#252525" : "#f0f0f0"
+                                            border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#444" : "#ddd"
+                                            border.width: units.dp(1)
+
+                                            Icon {
+                                                anchors.centerIn: parent
+                                                width: units.gu(2.2)
+                                                height: units.gu(2.2)
+                                                name: "sync"
+                                                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#ccc" : "#555"
+                                            }
+
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                onClicked: {
+                                                    syncingAccountId = model.id;
+                                                    syncTimeoutTimer.start();
+                                                    syncStatusChecker.start();
+                                                    accountDisplayRefreshTimer.start();
+
+                                                    if (typeof globalTimerWidget !== 'undefined') {
+                                                        globalTimerWidget.startSync(model.id, model.name);
+                                                    }
+
+                                                    if (!backendBridge) {
+                                                        console.warn("Backend bridge not available for sync");
+                                                        syncingAccountId = -1;
+                                                        syncTimeoutTimer.stop();
+                                                        syncStatusChecker.stop();
+                                                        accountDisplayRefreshTimer.stop();
+                                                        if (typeof globalTimerWidget !== 'undefined') {
+                                                            globalTimerWidget.stopSync();
+                                                        }
+                                                        return;
+                                                    }
+
+                                                    backendBridge.call("backend.resolve_qml_db_path", ["ubtms"], function (path) {
+                                                        var targetDb = path || "app_settings.db";
+                                                        backendBridge.call("backend.start_sync_in_background", [targetDb, model.id, "full", true, false], function (result) {
+                                                            if (!result) {
+                                                                console.warn("Failed to start sync for account:", model.id);
+                                                                syncingAccountId = -1;
+                                                                syncTimeoutTimer.stop();
+                                                                syncStatusChecker.stop();
+                                                                accountDisplayRefreshTimer.stop();
+                                                                if (typeof globalTimerWidget !== 'undefined') {
+                                                                    globalTimerWidget.stopSync();
+                                                                }
+                                                            }
+                                                        });
+                                                    });
+                                                }
+                                            }
                                         }
 
-                                        Icon {
+                                        // Syncing spinner
+                                        Rectangle {
+                                            id: syncingIndicator
                                             anchors.centerIn: parent
-                                            width: units.gu(2.2)
-                                            height: units.gu(2.2)
-                                            name: "sync"
-                                            color: "#ffffff"
+                                            width: units.gu(4)
+                                            height: units.gu(4)
+                                            radius: width / 2
+                                            visible: parent.syncing
+                                            color: LomiriColors.orange
+
+                                            SequentialAnimation {
+                                                running: syncingIndicator.visible
+                                                loops: Animation.Infinite
+                                                PropertyAnimation { target: syncingIndicator; property: "opacity"; from: 1.0; to: 0.4; duration: 600 }
+                                                PropertyAnimation { target: syncingIndicator; property: "opacity"; from: 0.4; to: 1.0; duration: 600 }
+                                            }
+
+                                            Icon {
+                                                anchors.centerIn: parent
+                                                width: units.gu(2.2)
+                                                height: units.gu(2.2)
+                                                name: "sync"
+                                                color: "#ffffff"
+                                            }
                                         }
                                     }
                                 }

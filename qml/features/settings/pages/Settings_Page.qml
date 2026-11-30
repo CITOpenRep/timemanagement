@@ -75,6 +75,17 @@ Page {
         }
 
         SettingsListItem {
+            iconName: "sync"
+            iconColor: "#16a085"
+            text: i18n.dtr("ubtms", "Sync & AutoSync")
+            active: settings.selectedSettingsPageUrl === "Settings_Sync.qml"
+            onClicked: {
+                settings.selectedSettingsPageUrl = "Settings_Sync.qml";
+                apLayout.addPageToNextColumn(settings, Qt.resolvedUrl('Settings_Sync.qml'));
+            }
+        }
+
+        SettingsListItem {
             iconName: "notification"
             iconColor: "#e74c3c"
             text: i18n.dtr("ubtms", "Notifications")

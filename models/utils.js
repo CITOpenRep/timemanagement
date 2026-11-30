@@ -9,14 +9,21 @@ function getLastSyncStatus(accountId) {
     db.transaction(function (tx) {
         // 1. Fetch the latest sync status for display
         var rs = tx.executeSql(
-                    "SELECT status, timestamp FROM sync_report WHERE account_id = ? ORDER BY timestamp DESC LIMIT 1",
+                    "SELECT status, timestamp FROM sync_report WHERE account_id = ? ORDER BY id DESC LIMIT 1",
                     [accountId]
                     );
         if (rs.rows.length > 0) {
-            var status = rs.rows.item(0).status;
-            var timestamp = rs.rows.item(0).timestamp;
-            var date = new Date(timestamp);
-            var readableTime = date.toLocaleString();
+            var status = rs.rows.item(0).status || "";
+            var timestamp = String(rs.rows.item(0).timestamp || "").trim();
+            // Qt 5.12 JS Date rejects >3 fractional second digits from Python isoformat()
+            var normalizedTs = timestamp.replace(/(\.\d{3})\d+/, "$1");
+            if (normalizedTs.indexOf("T") === -1 && normalizedTs.indexOf(" ") !== -1) {
+                normalizedTs = normalizedTs.replace(" ", "T") + "Z";
+            }
+            var date = new Date(normalizedTs);
+            var readableTime = !isNaN(date.getTime())
+                ? Qt.formatDateTime(date, "MMM d, HH:mm")
+                : timestamp;
             result = status + " @ " + readableTime;
         }
         /*

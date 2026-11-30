@@ -111,6 +111,11 @@ Page {
     }
 
     Component.onCompleted: reloadSettings()
+    onVisibleChanged: {
+        if (visible) {
+            reloadSettings();
+        }
+    }
 
     // ── Working-day helpers  (day indices: 0=Sun, 1=Mon … 6=Sat) ──
     function getWorkingDays() {
