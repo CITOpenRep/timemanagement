@@ -1053,3 +1053,168 @@ def test_queue_item_state_events_and_active_item_hydration(tmp_path, monkeypatch
     conflict_evts = [p for e, p in emitted if e == "queue_item_state" and p["local_id"] == 1]
     assert [p["state"] for p in conflict_evts] == ["in_flight", "conflict"]
     assert sync_queue.get_sync_queue_items(db_path, account_id=10)[0]["state"] == "conflict"
+
+
+def test_activity_richtext_notes_push_and_followup_preservation(tmp_path):
+    """Verify edited rich-text activity notes push to Odoo and follow-ups preserve HTML after re-sync."""
+    import sync_from_odoo
+    from backend.sync_queue import flush_sync_queue, invalidate_cached_client
+    from common import invalidate_cached_model_schema, save_cached_model_schema
+
+    db_path = str(tmp_path / "activity_richtext.db")
+    _setup_test_db(db_path, account_id=10)
+    invalidate_cached_model_schema(db_path)
+    sync_from_odoo.clear_table_columns_cache()
+    invalidate_cached_client()
+
+    save_cached_model_schema(db_path, 10, "mail.activity", {
+        "activity_type_id": {"type": "many2one"},
+        "summary": {"type": "char"},
+        "date_deadline": {"type": "date"},
+        "user_id": {"type": "many2one"},
+        "note": {"type": "html"},
+        "res_id": {"type": "integer"},
+        "res_model": {"type": "char"},
+        "res_model_id": {"type": "many2one"},
+        "state": {"type": "selection"},
+        "id": {"type": "integer"},
+        "write_date": {"type": "datetime"},
+    })
+
+    conn = sqlite3.connect(db_path)
+    conn.execute(
+        "INSERT INTO project_task_app (id, name, account_id, project_id, status, mutation_seq, odoo_record_id) "
+        "VALUES (10, 'Linked Task', 10, 1, '', 0, 500)"
+    )
+    conn.commit()
+    conn.close()
+
+    initial_html = "<p>Original note from Odoo</p>"
+    edited_html = '<p>Edited <b>bold</b> and <span class="colour" style="color:#ff0000;">red</span> note</p>'
+
+    # 1. Initial pull of Odoo activity (#385 step 3)
+    sync_from_odoo.process_odoo_records(
+        [{
+            "id": 601,
+            "activity_type_id": [1, "Email"],
+            "summary": "Check spec",
+            "date_deadline": "2026-12-02",
+            "user_id": [5, "Suraj"],
+            "create_uid": [5, "Suraj"],
+            "note": initial_html,
+            "write_date": "2026-12-01 09:00:00",
+            "res_id": 500,
+            "res_model": "project.task",
+            "res_model_id": [101, "Task"],
+            "state": "today",
+        }],
+        "mail_activity_app",
+        "mail.activity",
+        10,
+        "field_config.json",
+        db_path,
+    )
+
+    conn = sqlite3.connect(db_path)
+    local_id = conn.execute("SELECT id FROM mail_activity_app WHERE odoo_record_id = 601").fetchone()[0]
+    conn.execute(
+        "UPDATE mail_activity_app SET notes = ?, last_modified = ?, status = 'updated', mutation_seq = 1 WHERE id = ?",
+        (edited_html, "2026-12-01 09:05:00", local_id),
+    )
+    conn.execute(
+        "INSERT INTO sync_queue (account_id, model_name, table_name, local_id, odoo_record_id, operation, dirty_fields, base_write_date, queued_seq, status) "
+        "VALUES (10, 'mail.activity', 'mail_activity_app', ?, 601, 'upsert', ?, '2026-12-01 09:00:00', 1, 'pending')",
+        (local_id, json.dumps({"fields": ["notes"], "base": {"notes": initial_html}})),
+    )
+    conn.commit()
+    conn.close()
+
+    write_calls = []
+    create_calls = []
+
+    def fake_call(model, method, args, kwargs=None):
+        if model == "mail.activity":
+            if method == "read":
+                rec_id = args[0][0]
+                if rec_id == 601:
+                    return [{
+                        "id": 601,
+                        "activity_type_id": [1, "Email"],
+                        "summary": "Check spec",
+                        "date_deadline": "2026-12-02",
+                        "user_id": [5, "Suraj"],
+                        "create_uid": [5, "Suraj"],
+                        "note": edited_html if write_calls else initial_html,
+                        "write_date": "2026-12-01 09:06:00" if write_calls else "2026-12-01 09:00:00",
+                        "res_id": 500,
+                        "res_model": "project.task",
+                        "res_model_id": [101, "Task"],
+                        "state": "today",
+                    }]
+                return [{"id": rec_id, "write_date": "2026-12-01 10:00:00"}]
+            if method == "write":
+                write_calls.append((args[0], args[1]))
+                return True
+            if method == "create":
+                create_calls.append(args[0])
+                return 602
+        return True
+
+    client = MagicMock()
+    client.uid = 5
+    client.call.side_effect = fake_call
+
+    stats = flush_sync_queue(db_path, account_id=10, client=client)
+    assert stats["pushed"] == 1
+    assert write_calls == [([601], {"note": edited_html})]
+
+    # 2. Follow-up activity created locally cloning rich HTML (#391 steps 4-7)
+    conn = sqlite3.connect(db_path)
+    conn.execute(
+        "INSERT INTO mail_activity_app (id, account_id, activity_type_id, summary, due_date, user_id, notes, resModel, resId, task_id, link_id, state, last_modified, status, mutation_seq) "
+        "VALUES (99, 10, 1, 'Followup: Check spec', '2026-12-01', 5, ?, 'project.task', 101, 500, 500, 'planned', '2026-12-01 09:59:00', 'updated', 1)",
+        (edited_html,),
+    )
+    conn.execute(
+        "INSERT INTO sync_queue (account_id, model_name, table_name, local_id, operation, queued_seq, status) "
+        "VALUES (10, 'mail.activity', 'mail_activity_app', 99, 'upsert', 1, 'pending')"
+    )
+    conn.commit()
+    conn.close()
+
+    followup_stats = flush_sync_queue(db_path, account_id=10, client=client)
+    assert followup_stats["pushed"] == 1
+    assert len(create_calls) == 1
+    assert create_calls[0]["note"] == edited_html
+
+    # Pull back follow-up from Odoo after server sanitization and confirm rich formatting remains
+    odoo_sanitized_followup_html = '<p>Edited <b>bold</b> and <span style="color:#ff0000;">red</span> note</p>'
+    sync_from_odoo.process_odoo_records(
+        [{
+            "id": 602,
+            "activity_type_id": [1, "Email"],
+            "summary": "Followup: Check spec",
+            "date_deadline": "2026-12-01",
+            "user_id": [5, "Suraj"],
+            "create_uid": [5, "Suraj"],
+            "note": odoo_sanitized_followup_html,
+            "write_date": "2026-12-01 10:05:00",
+            "res_id": 500,
+            "res_model": "project.task",
+            "res_model_id": [101, "Task"],
+            "state": "planned",
+        }],
+        "mail_activity_app",
+        "mail.activity",
+        10,
+        "field_config.json",
+        db_path,
+    )
+
+    conn = sqlite3.connect(db_path)
+    followup_row = conn.execute(
+        "SELECT notes, status FROM mail_activity_app WHERE odoo_record_id = 602"
+    ).fetchone()
+    conn.close()
+
+    assert followup_row == (odoo_sanitized_followup_html, "")

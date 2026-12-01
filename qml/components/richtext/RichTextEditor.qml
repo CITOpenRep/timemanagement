@@ -488,11 +488,11 @@ Item {
         if (_isLoaded) {
             wv.runJavaScript("window.editor.getHTML();", function(result) {
                 if (callback) {
-                    callback(result || "");
+                    callback(stripScriptTags(result || ""));
                 }
             });
         } else if (callback) {
-            callback("");
+            callback(stripScriptTags(editor.text || _pendingText || ""));
         }
     }
 

@@ -770,10 +770,12 @@ Page {
                     //first mark this activity as Done and create a followup activity
                     Activity.markAsDone(accountid, recordid);
                     var result = Activity.createFollowupActivity(accountid, recordid);
+                    if (accountid > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
+                        mainView.triggerDebouncedSync(accountid, "mail.activity", recordid);
+                    }
                     if (result.success === true) {
-                        //console.log("Followup activity has been created");
                         if (accountid > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
-                            mainView.triggerDebouncedSync(accountid, "mail.activity", recordid);
+                            mainView.triggerDebouncedSync(accountid, "mail.activity", result.record_id);
                         }
                         apLayout.addPageToNextColumn(activity, Qt.resolvedUrl("Activities.qml"), {
                             "recordid": result.record_id,

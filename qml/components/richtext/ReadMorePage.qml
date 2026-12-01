@@ -24,6 +24,9 @@ Page {
     // Live sync: track the last content we wrote/read from Global to avoid feedback loops
     property string _lastKnownHolder: ""
     property bool _parentSaveCommitted: false
+    property bool _contentCommitted: false
+    property bool _draftSyncedOnHide: false
+    property string draftFieldName: "description"
 
     property bool listening: false
     property bool processing: false
@@ -192,10 +195,11 @@ Page {
 
     function commitContent(content) {
         Global.description_temporary_holder = content || "";
+        readmepage._lastKnownHolder = Global.description_temporary_holder;
         var saveWasExpected = parentFormPage || parentSaveHandler || Global.richTextSaveCallback;
 
         if (parentDraftHandler && !isReadOnly) {
-            parentDraftHandler.markFieldChanged("description", Global.description_temporary_holder);
+            parentDraftHandler.markFieldChanged(draftFieldName, Global.description_temporary_holder);
         }
 
         if (parentFormPage && parentFormPage.saveProjectDescriptionFromEditor) {
@@ -256,11 +260,12 @@ Page {
         
         if (useRichText) {
             // Finalize voice span in RichTextEditor if needed
-            if (editor.editor && editor.editor.listening || editor.editor && editor.editor.processing) {
+            if ((editor.editor && editor.editor.listening) || (editor.editor && editor.editor.processing)) {
                 editor.editor.stopAndFinalizeVoice();
             }
             editor.getText(function (content) {
                 if (commitContent(content)) {
+                    _contentCommitted = true;
                     closePage();
                 }
             });
@@ -268,6 +273,7 @@ Page {
             // For plain text, textBeforeRecording is already updated
             readmepage.textBeforeRecording = simpleEditor.text;
             if (commitContent(simpleEditor.text)) {
+                _contentCommitted = true;
                 closePage();
             }
         }
@@ -296,7 +302,7 @@ Page {
                 
                 // Track changes in parent form's draft handler
                 if (parentDraftHandler && !isReadOnly) {
-                    parentDraftHandler.markFieldChanged("description", newText);
+                    parentDraftHandler.markFieldChanged(draftFieldName, newText);
                 }
             }
 
@@ -332,7 +338,7 @@ Page {
                     
                     // Track changes in parent form's draft handler
                     if (parentDraftHandler) {
-                        parentDraftHandler.markFieldChanged("description", simpleEditor.text);
+                        parentDraftHandler.markFieldChanged(draftFieldName, simpleEditor.text);
                     }
                 }
             }
@@ -394,30 +400,39 @@ Page {
         }
     }
 
-    // Handle page visibility changes to ensure content is saved
-    onVisibleChanged: {
-        if (!visible && !isReadOnly && !_parentSaveCommitted) {
-            // Page is being hidden, ensure we save the current content
-            if (useRichText && editor) {
-                // Use cached text property which is kept in sync via contentChanged
-                var currentContent = editor.getFormattedText() || editor.text || "";
-                Global.description_temporary_holder = currentContent;
-                
-                // Save draft when leaving ReadMore page
-                if (parentDraftHandler) {
-                    parentDraftHandler.markFieldChanged("description", Global.description_temporary_holder);
-                    parentDraftHandler.saveDraft();
-                }
-            } else if (!useRichText && simpleEditor) {
-                Global.description_temporary_holder = simpleEditor.text || "";
-                // Save draft when leaving ReadMore page
-                if (parentDraftHandler) {
-                    parentDraftHandler.markFieldChanged("description", Global.description_temporary_holder);
-                    parentDraftHandler.saveDraft();
-                }
+    function persistContentForClose(saveDraftToDb) {
+        if (isReadOnly || _parentSaveCommitted || _contentCommitted) {
+            return;
+        }
+        var currentContent = "";
+        if (useRichText && editor) {
+            currentContent = (editor.editor && editor.editor.getFormattedText)
+                ? editor.editor.getFormattedText()
+                : (editor.getFormattedText() || editor.text || "");
+        } else if (!useRichText && simpleEditor) {
+            currentContent = simpleEditor.text || "";
+        }
+        Global.description_temporary_holder = currentContent;
+        readmepage._lastKnownHolder = currentContent;
+
+        if (parentDraftHandler) {
+            parentDraftHandler.markFieldChanged(draftFieldName, Global.description_temporary_holder);
+            if (saveDraftToDb) {
+                parentDraftHandler.saveDraft();
             }
         }
-        
+    }
+
+    // Handle page visibility changes to ensure content is saved
+    onVisibleChanged: {
+        if (visible) {
+            _draftSyncedOnHide = false;
+            _contentCommitted = false;
+        } else if (!_draftSyncedOnHide) {
+            persistContentForClose(true);
+            _draftSyncedOnHide = true;
+        }
+
         if (!visible && (listening || processing)) {
             console.log("[ReadMorePage] visibility changed: Stopping voice recognition...")
             mainView.backend_bridge.call("backend.stop_voice_recognition", [])
@@ -438,21 +453,9 @@ Page {
     }
 
     Component.onDestruction: {
-        // Save content when page is destroyed
-        if (!isReadOnly && !_parentSaveCommitted) {
-            if (useRichText && editor) {
-                // Use the cached text property which is kept in sync via contentChanged
-                var currentContent = editor.getFormattedText() || editor.text || "";
-                Global.description_temporary_holder = currentContent;
-            } else if (!useRichText && simpleEditor) {
-                Global.description_temporary_holder = simpleEditor.text || "";
-            }
-            
-            // Save draft one last time before page is destroyed
-            if (parentDraftHandler) {
-                parentDraftHandler.markFieldChanged("description", Global.description_temporary_holder);
-                parentDraftHandler.saveDraft();
-            }
+        if (!_draftSyncedOnHide) {
+            persistContentForClose(true);
+            _draftSyncedOnHide = true;
         }
         
         if (listening || processing) {

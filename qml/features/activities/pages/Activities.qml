@@ -843,8 +843,8 @@ Page {
                             notes.liveSyncActive = true;
                             apLayout.addPageToNextColumn(activityDetailsPage, Qt.resolvedUrl("../../../components/richtext/ReadMorePage.qml"), {
                                 isReadOnly: isReadOnly,
-                                parentDraftHandler: draftHandler
-                                //useRichText: false
+                                parentDraftHandler: draftHandler,
+                                draftFieldName: "notes"
                             });
                         }
                         onContentChanged: function(content) {
@@ -1053,7 +1053,7 @@ Page {
 
             // Update fields with loaded data
             summary.text = currentActivity.summary || "";
-            notes.setContent(currentActivity.notes || "");
+            notes.setContent((currentActivity.notes && currentActivity.notes !== "0") ? currentActivity.notes : "");
 
             // Update due date
             date_widget.setSelectedDate(currentActivity.due_date);
@@ -1249,7 +1249,8 @@ Page {
             } else if (ids.project_id && ids.project_id !== -1 && ids.project_id !== null) {
                 linkid = ids.project_id;
             }
-            resId = Accounts.getOdooModelId(ids.account_id, "project.project") || 0;
+            resId = Accounts.getOdooModelId(ids.account_id, "project.project") ||
+                ((currentActivity && currentActivity.resModel === "project.project" && currentActivity.resId) ? currentActivity.resId : 0);
             resModel = "project.project";
             
             // Validate that project connection is valid
@@ -1264,7 +1265,8 @@ Page {
             } else if (ids.task_id && ids.task_id !== -1 && ids.task_id !== null) {
                 linkid = ids.task_id;
             }
-            resId = Accounts.getOdooModelId(ids.account_id, "project.task") || 0;
+            resId = Accounts.getOdooModelId(ids.account_id, "project.task") ||
+                ((currentActivity && currentActivity.resModel === "project.task" && currentActivity.resId) ? currentActivity.resId : 0);
             resModel = "project.task";
             
             // Validate that task connection is valid
@@ -1304,11 +1306,27 @@ Page {
             return;
         }
 
-        if (activityTypeSelector.selectedId === -1 || summary.text === "" || notes.text === "") {
-            let message = activityTypeSelector.selectedId === -1 ? "You must specify the Activity type" : summary.text === "" ? "Please enter a summary" : "Please enter notes";
+        var rawNoteHtml = notes.getFormattedText ? notes.getFormattedText() : (notes.text || "");
+        var cleanNoteHtml = (notes.sanitizeHtml ? notes.sanitizeHtml(rawNoteHtml) : rawNoteHtml).trim();
+        var plainNoteText = Utils.cleanText(Utils.stripHtmlTags(cleanNoteHtml));
+        var isNotesEmpty = (plainNoteText === "" && cleanNoteHtml.indexOf("<img") === -1);
+
+        if (activityTypeSelector.selectedId === -1 || Utils.cleanText(summary.text) === "" || isNotesEmpty) {
+            let message = activityTypeSelector.selectedId === -1 ? "You must specify the Activity type" : Utils.cleanText(summary.text) === "" ? "Please enter a summary" : "Please enter notes";
             notifPopup.open("Error", message, "error");
             return;
         }
+
+        if (cleanNoteHtml !== rawNoteHtml) {
+            var wasNoteInitializing = isInitializing;
+            isInitializing = true;
+            notes.setContent(cleanNoteHtml);
+            isInitializing = wasNoteInitializing;
+        }
+
+        var preservedState = (recordid > 0 && currentActivity && currentActivity.state && currentActivity.state !== "done")
+            ? currentActivity.state
+            : "planned";
 
         const data = {
             updatedAccount: ids.account_id,
@@ -1316,12 +1334,12 @@ Page {
             updatedSummary: Utils.cleanText(summary.text),
             updatedUserId: user,
             updatedDate: date_widget.formattedDate(),
-            updatedNote: Utils.cleanText(notes.text),
+            updatedNote: cleanNoteHtml,
             resModel: resModel,
             resId: (resId || 0),
             link_id: linkid,
             task_id: (resModel === "project.task") ? linkid : ((currentActivity && typeof currentActivity.task_id !== "undefined" && currentActivity.task_id !== null) ? currentActivity.task_id : -1),
-            state: "planned",
+            state: preservedState,
             project_id: (resModel === "project.project") ? linkid : ((currentActivity && typeof currentActivity.project_id !== "undefined" && currentActivity.project_id !== null) ? currentActivity.project_id : -1),
             status: "updated"
         };
@@ -1336,19 +1354,25 @@ Page {
             if (result.recordId && result.recordId > 0) {
                 recordid = result.recordId;
             }
+            var refreshedActivity = Activity.getActivityById(recordid, data.updatedAccount);
+            if (refreshedActivity) {
+                refreshedActivity.user_name = Accounts.getUserNameByOdooId(refreshedActivity.user_id);
+                currentActivity = refreshedActivity;
+            }
             var newBaseline = getCurrentFormData();
             hasBeenSaved = true;  // Mark that this activity has been properly saved
             formModified = false; // Reset form modification flag after successful save
             
             // Clear draft after successful save
             draftHandler.clearDraft();
+            accountid = data.updatedAccount;
             
             // Update original data in draft handler to reset baseline
             draftHandler.updateOriginalData(newBaseline);
             
             notifPopup.open("Saved", "Activity has been saved successfully", "success");
-            if (data.account_id > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
-                mainView.triggerDebouncedSync(data.account_id);
+            if (data.updatedAccount > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
+                mainView.triggerDebouncedSync(data.updatedAccount, "mail.activity", recordid);
             }
             // No navigation - stay on the same page like Timesheet.qml
             // User can use back button to return to list page
@@ -1374,18 +1398,22 @@ Page {
             // Skip if initializing (handled in Component.onCompleted) to prevent overwriting draft restoration
             // Also skip if we have unsaved changes/draft to prevent overwriting user work
             if (recordid != 0 && !isInitializing && !draftHandler.hasUnsavedChanges) {
-                currentActivity = Activity.getActivityById(recordid, accountid);
+                var reloadAccountId = (currentActivity && currentActivity.account_id !== undefined && currentActivity.account_id !== null) ? currentActivity.account_id : accountid;
+                var reloadedActivity = Activity.getActivityById(recordid, reloadAccountId);
+                if (reloadedActivity) {
+                    currentActivity = reloadedActivity;
 
-                // Update all fields with the latest data
-                summary.text = currentActivity.summary || "";
-                notes.setContent(currentActivity.notes || "");
-                date_widget.setSelectedDate(currentActivity.due_date);
-                
-                // Reload Activity Type selector with the saved value
-                reloadActivityTypeSelector(currentActivity.account_id, currentActivity.activity_type_id);
+                    // Update all fields with the latest data
+                    summary.text = currentActivity.summary || "";
+                    notes.setContent((currentActivity.notes && currentActivity.notes !== "0") ? currentActivity.notes : "");
+                    date_widget.setSelectedDate(currentActivity.due_date);
 
-                // Reset form modification flag after loading data
-                formModified = false;
+                    // Reload Activity Type selector with the saved value
+                    reloadActivityTypeSelector(currentActivity.account_id, currentActivity.activity_type_id);
+
+                    // Reset form modification flag after loading data
+                    formModified = false;
+                }
             } else {
             }
 

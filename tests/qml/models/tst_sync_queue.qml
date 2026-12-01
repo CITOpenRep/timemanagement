@@ -240,5 +240,73 @@ Item {
                 compare(JSON.parse(projQ.rows.item(0).dirty_fields)[0], "favorites");
             });
         }
+
+        function test_activityRichTextSaveAndFollowupPreserveHtmlAndDirtyFields() {
+            seedRemoteAccount();
+            var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
+            var actId = 0;
+
+            db.transaction(function(tx) {
+                tx.executeSql(
+                    "INSERT INTO project_task_app (account_id, name, project_id, odoo_record_id, status) " +
+                    "VALUES (777, 'Linked Task', 10, 500, '')"
+                );
+                tx.executeSql(
+                    "INSERT INTO mail_activity_app (account_id, activity_type_id, summary, due_date, user_id, notes, resModel, resId, task_id, project_id, link_id, state, odoo_record_id, base_write_date, status, mutation_seq) " +
+                    "VALUES (777, 1, 'Spec review', '2026-12-01', 5, '<p>Original note</p>', 'project.task', 101, 500, -1, 500, 'today', 602, '2026-12-01 09:00:00', '', 0)"
+                );
+                actId = tx.executeSql("SELECT last_insert_rowid() as id").rows.item(0).id;
+            });
+
+            var richHtml = '<p>Updated <b>bold</b> and <span class="colour" style="color:#ff0000;">red</span> note</p>';
+            var saveRes = ActivityModel.saveActivityData({
+                updatedAccount: 777,
+                updatedActivity: 1,
+                updatedSummary: "Spec review",
+                updatedUserId: 5,
+                updatedDate: "2026-12-01",
+                updatedNote: richHtml,
+                resModel: "project.task",
+                resId: 101,
+                link_id: 500,
+                task_id: 500,
+                state: "today",
+                project_id: -1,
+                status: "updated"
+            }, actId);
+            verify(saveRes.success);
+
+            var updated = ActivityModel.getActivityById(actId, 777);
+            compare(updated.notes, richHtml);
+            compare(updated.state, "today");
+
+            db.transaction(function(tx) {
+                var actQ = tx.executeSql("SELECT operation, dirty_fields, base_write_date FROM sync_queue WHERE model_name = 'mail.activity' AND local_id = ?", [actId]);
+                compare(actQ.rows.length, 1);
+                compare(actQ.rows.item(0).operation, "upsert");
+                compare(actQ.rows.item(0).base_write_date, "2026-12-01 09:00:00");
+
+                var parsed = JSON.parse(actQ.rows.item(0).dirty_fields);
+                var dirty = Array.isArray(parsed) ? parsed : parsed.fields;
+                compare(dirty.length, 1);
+                compare(dirty[0], "notes");
+                compare(parsed.base.notes, "<p>Original note</p>");
+            });
+
+            var followupRes = ActivityModel.createFollowupActivity(777, actId);
+            verify(followupRes.success);
+            verify(followupRes.record_id > 0);
+
+            var followup = ActivityModel.getActivityById(followupRes.record_id, 777);
+            compare(followup.notes, richHtml);
+            compare(followup.status, "updated");
+
+            db.transaction(function(tx) {
+                var fq = tx.executeSql("SELECT operation, status FROM sync_queue WHERE model_name = 'mail.activity' AND local_id = ?", [followupRes.record_id]);
+                compare(fq.rows.length, 1);
+                compare(fq.rows.item(0).operation, "upsert");
+                compare(fq.rows.item(0).status, "pending");
+            });
+        }
     }
 }
