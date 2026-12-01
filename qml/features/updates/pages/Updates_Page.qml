@@ -174,41 +174,38 @@ Page {
         }
     }
 
-    Connections {
-        target: mainView
-        onAccountDataRefreshRequested: function (accountId) {
-            var acctNum = -1;
-            try {
-                if (typeof accountId !== "undefined" && accountId !== null) {
-                    var maybe = Number(accountId);
-                    acctNum = isNaN(maybe) ? -1 : maybe;
-                } else {
-                    acctNum = -1;
-                }
-            } catch (e) {
-                acctNum = -1;
-            }
-            if (!filterByProject) {
-                selectedAccountId = acctNum;
-            }
-            fetchupdates();
+    function normalizeAccountId(accountId) {
+        if (typeof accountId === "undefined" || accountId === null) {
+            return -1;
         }
+        var maybe = Number(accountId);
+        return isNaN(maybe) ? -1 : maybe;
+    }
+
+    Connections {
+        target: typeof mainView !== "undefined" ? mainView : null
+
+        onAccountDataRefreshRequested: function (accountId) {
+            if (!updates.visible) {
+                return;
+            }
+            var acctNum = normalizeAccountId(accountId);
+            var effectiveAccountId = (filterByProject && projectAccountId >= 0) ? projectAccountId : selectedAccountId;
+            if (acctNum === -1 || effectiveAccountId === -1 || acctNum === effectiveAccountId) {
+                fetchupdates();
+            }
+        }
+
         onGlobalAccountChanged: function (accountId, accountName) {
-            var acctNum = -1;
-            try {
-                if (typeof accountId !== "undefined" && accountId !== null) {
-                    var maybe = Number(accountId);
-                    acctNum = isNaN(maybe) ? -1 : maybe;
-                } else {
-                    acctNum = -1;
-                }
-            } catch (e) {
-                acctNum = -1;
+            if (filterByProject) {
+                return;
             }
-            if (!filterByProject) {
-                selectedAccountId = acctNum;
+            var acctNum = normalizeAccountId(accountId);
+            var accountChanged = (selectedAccountId !== acctNum);
+            selectedAccountId = acctNum;
+            if (updates.visible && accountChanged) {
+                fetchupdates();
             }
-            fetchupdates();
         }
     }
 

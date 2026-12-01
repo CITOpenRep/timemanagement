@@ -153,10 +153,9 @@ Item {
 
         onAccountDataRefreshRequested: function (id) {
             if (currentParentId === -1) {
-                if (currentAccountId !== id) {
-                    currentAccountId = id;
+                if (typeof id === "undefined" || id === null || id === -1 || currentAccountId === -1 || currentAccountId === id) {
+                    populateProjectChildrenMap();
                 }
-                populateProjectChildrenMap();
             }
         }
 

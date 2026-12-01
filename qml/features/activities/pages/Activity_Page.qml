@@ -113,8 +113,8 @@ Page {
     property int projectAccountId: -1
     property string projectName: ""
 
-    property bool filterByAccount: false
-    property int selectedAccountId: accountPicker.selectedAccountId
+    property bool filterByAccount: selectedAccountId >= 0
+    property int selectedAccountId: (typeof accountPicker !== "undefined" && accountPicker) ? accountPicker.selectedAccountId : -1
 
     // Properties for assignee filtering
     property bool filterByAssignees: false
@@ -145,45 +145,55 @@ Page {
     }
 
     Connections {
-        target: accountPicker
+        target: typeof accountPicker !== "undefined" ? accountPicker : null
 
         onAccepted: function (id, name) {
-            //console.log("Activity_Page: Account picker selection changed to", id, name);
-            handleAccountChange(id);
+            if (!filterByProject && !filterByTasks && normalizeAccountId(id) !== selectedAccountId) {
+                handleAccountChange(id);
+            }
+        }
+
+        onSelectedAccountIdChanged: {
+            if (!filterByProject && !filterByTasks && typeof accountPicker !== "undefined" && accountPicker) {
+                var activeId = normalizeAccountId(accountPicker.selectedAccountId);
+                if (activeId !== selectedAccountId) {
+                    handleAccountChange(activeId);
+                }
+            }
         }
     }
 
-    function handleAccountChange(accountId) {
-        //console.log("Activity_Page: Account changed to", accountId);
-
-        // Normalize account ID to number
-        var idNum = -1;
-        try {
-            if (typeof accountId !== "undefined" && accountId !== null) {
-                var maybeNum = Number(accountId);
-                idNum = isNaN(maybeNum) ? -1 : maybeNum;
-            }
-        } catch (e) {
-            idNum = -1;
+    function normalizeAccountId(accountId) {
+        if (typeof accountId === "undefined" || accountId === null) {
+            return -1;
         }
+        var maybeNum = Number(accountId);
+        return isNaN(maybeNum) ? -1 : maybeNum;
+    }
 
-        // -1 means "All Accounts" - don't fall back to default, keep it as -1
-        // This is consistent with how the Tasks page handles All Accounts
+    function shouldRefreshForAccount(accountId) {
+        var refreshId = normalizeAccountId(accountId);
+        var activeId = (filterByProject || filterByTasks) ? projectAccountId : selectedAccountId;
+        return refreshId === -1 || activeId === -1 || refreshId === activeId;
+    }
 
-        selectedAccountId = idNum;
-        filterByAccount = (idNum >= 0);
-
-        // Reload assignees for the new account
+    function applySelectedAccount(accountId) {
+        selectedAccountId = normalizeAccountId(accountId);
         loadAssignees();
         assigneeFilterMenu.expanded = false;
+    }
+
+    function handleAccountChange(accountId) {
+        // -1 means "All Accounts" - don't fall back to default, keep it as -1
+        applySelectedAccount(accountId);
 
         // Reset assignee selection for the new account so stale IDs from the
         // previous account do not make the refreshed list appear empty/stale.
         applyDefaultAssigneeFilter();
 
-        // Refresh the activity list
-        isLoading = true;
-        get_activity_list();
+        if (activity.visible) {
+            get_activity_list();
+        }
     }
 
     function shouldIncludeItem(item) {
@@ -804,25 +814,25 @@ Page {
 
     onVisibleChanged: {
         if (visible) {
-            // Note: Account is determined by accountPicker (same pattern as Task_Page)
-            // Do NOT sync with mainView.currentAccountId here - it causes "All Accounts" override
+            var accountChangedWhileHidden = false;
+            if (!filterByProject && !filterByTasks && typeof accountPicker !== "undefined" && accountPicker) {
+                var pickerAccountId = normalizeAccountId(accountPicker.selectedAccountId);
+                if (pickerAccountId !== selectedAccountId) {
+                    applySelectedAccount(pickerAccountId);
+                    accountChangedWhileHidden = true;
+                }
+            }
 
             // Check if we're coming from an activity-related page
             var previousPage = Global.getLastVisitedPage();
-            var shouldPreserve = Global.shouldPreserveAssigneeFilter("Activity_Page", previousPage);
-
-            //console.log("Activity_Page: Page became visible. Previous page:", previousPage, "Should preserve filter:", shouldPreserve);
+            var shouldPreserve = !accountChangedWhileHidden && Global.shouldPreserveAssigneeFilter("Activity_Page", previousPage);
 
             if (shouldPreserve) {
                 // Restore assignee filter from global state when returning from Activities detail page
                 restoreAssigneeFilterState();
-
-                //console.log("Activity_Page: Restored assignee filter - enabled:", activity.filterByAssignees);
             } else {
                 // Apply default assignee filter (current user) when coming from non-activity pages
                 applyDefaultAssigneeFilter();
-
-                //console.log("Activity_Page: Applied default assignee filter (coming from non-activity page)");
             }
 
             // Update navigation tracking
@@ -872,18 +882,17 @@ Page {
     // Account filtering is now handled through global mainView connections
 
     Connections {
-        target: mainView
+        target: typeof mainView !== "undefined" ? mainView : null
 
         onAccountDataRefreshRequested: function (accountId) {
-            //console.log("Activity_Page: Account data refresh requested for:", accountId);
-            if (activity.visible && accountId >= -1 && accountId !== selectedAccountId) {
-                handleAccountChange(accountId);
+            // Sync completion emits -1 to reload data; keep the selected account filter intact.
+            if (activity.visible && shouldRefreshForAccount(accountId)) {
+                get_activity_list();
             }
         }
 
         onGlobalAccountChanged: function (accountId, accountName) {
-            //console.log("Activity_Page: Global account changed to:", accountId, accountName);
-            if (activity.visible && accountId >= -1 && accountId !== selectedAccountId) {
+            if (!filterByProject && !filterByTasks && accountId >= -1 && normalizeAccountId(accountId) !== selectedAccountId) {
                 handleAccountChange(accountId);
             }
         }
@@ -891,10 +900,6 @@ Page {
 
 
     Component.onCompleted: {
-        // Simple single assignment - same pattern as Task_Page.qml
-        selectedAccountId = accountPicker.selectedAccountId;
-        filterByAccount = (selectedAccountId >= 0);
-
         // Load assignees for the assignee filter
         loadAssignees();
 

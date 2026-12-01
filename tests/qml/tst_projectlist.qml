@@ -9,6 +9,11 @@ MainView {
     width: units.gu(50)
     height: units.gu(80)
 
+    property var mainView: testRoot
+    signal globalAccountChanged(int accountId, string accountName)
+    signal accountDataRefreshRequested(int accountId)
+    signal projectDataChanged()
+
     Item {
         id: accountPicker
         property int selectedAccountId: 1
@@ -194,6 +199,17 @@ MainView {
             compare(testList.currentParentName, "");
             compare(testList.navigationStackModel.count, 0);
             compare(testList.searchQuery, "");
+        }
+
+        function test_accountDataRefreshPreservesSelectedAccount() {
+            testList.handleAccountChanged(2);
+            compare(testList.currentAccountId, 2);
+
+            testRoot.accountDataRefreshRequested(-1);
+            compare(testList.currentAccountId, 2);
+
+            testRoot.accountDataRefreshRequested(1);
+            compare(testList.currentAccountId, 2);
         }
     }
 }

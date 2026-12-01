@@ -247,18 +247,26 @@ Page {
         myTasksList.updateDisplayedTasks([], false);
     }
 
-    function handleAccountChange(accountId) {
-        var idNum = -1;
-        try {
-            if (typeof accountId !== "undefined" && accountId !== null) {
-                var maybeNum = Number(accountId);
-                idNum = isNaN(maybeNum) ? -1 : maybeNum;
-            }
-        } catch (e) {
-            idNum = -1;
+    function normalizeAccountId(accountId) {
+        if (typeof accountId === "undefined" || accountId === null) {
+            return -1;
         }
+        var maybeNum = Number(accountId);
+        return isNaN(maybeNum) ? -1 : maybeNum;
+    }
 
-        selectedAccountId = idNum;
+    function resolveActiveAccountId() {
+        if (typeof accountPicker !== "undefined" && accountPicker && typeof accountPicker.selectedAccountId !== "undefined") {
+            return normalizeAccountId(accountPicker.selectedAccountId);
+        }
+        if (typeof mainView !== "undefined" && mainView !== null && typeof mainView.currentAccountId !== "undefined" && mainView.currentAccountId >= 0) {
+            return normalizeAccountId(mainView.currentAccountId);
+        }
+        return Account.getDefaultAccountId();
+    }
+
+    function handleAccountChange(accountId) {
+        selectedAccountId = normalizeAccountId(accountId);
         currentPersonalStageId = undefined;
         updateCurrentUser();
 
@@ -279,12 +287,10 @@ Page {
     }
 
     function refreshData() {
-        if (typeof mainView !== "undefined" && mainView !== null && typeof mainView.currentAccountId !== "undefined") {
-            var acctId = mainView.currentAccountId;
-            if (acctId !== selectedAccountId && acctId >= -1) {
-                handleAccountChange(acctId);
-                return;
-            }
+        var acctId = resolveActiveAccountId();
+        if (acctId !== selectedAccountId && acctId >= -1) {
+            handleAccountChange(acctId);
+            return;
         }
 
         updateCurrentUser();
@@ -444,10 +450,12 @@ Page {
     }
 
     Connections {
-        target: accountPicker
+        target: typeof accountPicker !== "undefined" ? accountPicker : null
 
         onAccepted: function(id, name) {
-            handleAccountChange(id);
+            if (normalizeAccountId(id) !== selectedAccountId) {
+                handleAccountChange(id);
+            }
         }
     }
 
@@ -455,13 +463,18 @@ Page {
         target: typeof mainView !== "undefined" ? mainView : null
 
         function onAccountDataRefreshRequested(accountId) {
-            if (accountId >= -1 && accountId !== selectedAccountId) {
-                handleAccountChange(accountId);
+            if (!myTasksPage.visible) {
+                return;
+            }
+            var refreshId = normalizeAccountId(accountId);
+            var effectiveId = getEffectiveAccountId();
+            if (refreshId === -1 || selectedAccountId === -1 || refreshId === selectedAccountId || refreshId === effectiveId) {
+                refreshData();
             }
         }
 
         function onGlobalAccountChanged(accountId, accountName) {
-            if (accountId >= -1 && accountId !== selectedAccountId) {
+            if (accountId >= -1 && normalizeAccountId(accountId) !== selectedAccountId) {
                 handleAccountChange(accountId);
             }
         }
@@ -481,10 +494,7 @@ Page {
     }
 
     Component.onCompleted: {
-        if (typeof mainView !== "undefined" && mainView !== null && typeof mainView.currentAccountId !== "undefined") {
-            selectedAccountId = mainView.currentAccountId;
-        }
-
+        selectedAccountId = resolveActiveAccountId();
         if (selectedAccountId === -1) {
             selectedAccountId = Account.getDefaultAccountId();
         }
