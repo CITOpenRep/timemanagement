@@ -27,6 +27,7 @@ import Lomiri.Components 1.3
 import QtCharts 2.0
 import "../../../../models/Main.js" as Model
 import "../../../../models/global.js" as Global
+import "../js/chartUtils.js" as ChartUtils
 
 Item {
     id: root
@@ -218,7 +219,7 @@ Item {
                             // Avoid showing tooltip for the 0-value bars
                             if (val <= 0) return;
                             
-                            hoverText.text = cat.trim() + " — " + Number(val).toFixed(1) + i18n.dtr("ubtms", " hrs");
+                            hoverText.text = cat.trim() + " — " + ChartUtils.formatLogDuration(val);
 
                             var barCount = Math.max(1, mySeries.axisY.categories.length);
                             var barHeight = chart3.plotArea.height / barCount;

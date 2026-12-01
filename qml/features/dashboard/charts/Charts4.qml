@@ -128,6 +128,7 @@ Item {
                 id: entry.id,
                 date: toIsoDate(entry.date),
                 hours: parseHours(entry.spentHours),
+                spentHours: entry.spentHours || "",
                 note: entry.name || "",
                 user: entry.user || ""
             });

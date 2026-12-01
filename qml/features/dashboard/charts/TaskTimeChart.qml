@@ -50,13 +50,31 @@ Item {
     readonly property real selectedTaskSpentHours: {
         if (!selectedTask) return 0;
         if (selectedTaskLogs && selectedTaskLogs.length > 0) {
-            var sum = 0;
+            var sumMinutes = 0;
             for (var i = 0; i < selectedTaskLogs.length; i++) {
-                sum += Number(selectedTaskLogs[i].hours || 0);
+                var item = selectedTaskLogs[i];
+                if (item.spentHours && String(item.spentHours).indexOf(":") !== -1) {
+                    var parts = String(item.spentHours).split(":");
+                    sumMinutes += Number(parts[0] || 0) * 60 + Number(parts[1] || 0);
+                } else {
+                    sumMinutes += Math.round(Number(item.hours || 0) * 60);
+                }
             }
-            return sum;
+            return sumMinutes / 60;
         }
         return Number(selectedTask.totalHours || 0);
+    }
+
+    readonly property real selectedProjectSpentHours: {
+        if (!selectedProject) return 0;
+        if (selectedProjectTasks && selectedProjectTasks.length > 0) {
+            var sumMinutes = 0;
+            for (var i = 0; i < selectedProjectTasks.length; i++) {
+                sumMinutes += Math.round(Number(selectedProjectTasks[i].totalHours || 0) * 60);
+            }
+            return sumMinutes / 60;
+        }
+        return Number(selectedProject.totalHours || 0);
     }
 
     function openProject(projectData) {
@@ -73,8 +91,12 @@ Item {
     function openTask(taskData) {
         if (!selectedProject || !taskData) return;
         selectedTask = taskData;
-        selectedTask.projectTotalHours = Number(selectedProject.totalHours || 0);
+        selectedTask.projectTotalHours = root.selectedProjectSpentHours;
         selectedTaskLogs = taskLogsProvider ? (taskLogsProvider(selectedProject.id, taskData.id, taskData) || []) : [];
+        if (selectedTaskLogs && selectedTaskLogs.length > 0) {
+            taskData.totalHours = selectedTaskSpentHours;
+            selectedTask.totalHours = selectedTaskSpentHours;
+        }
         selectedTask.logs = selectedTaskLogs;
         currentView = "task";
         taskOpened(selectedProject.id, taskData.id);
@@ -142,14 +164,23 @@ Item {
                 selectedTaskLogs = taskLogsProvider ? (taskLogsProvider(selectedProject.id, selectedTask.id, selectedTask) || []) : [];
                 if (selectedTask) {
                     var updatedSelectedTask = Object.assign({}, selectedTask);
-                    updatedSelectedTask.projectTotalHours = Number(selectedProject.totalHours || 0);
+                    updatedSelectedTask.projectTotalHours = root.selectedProjectSpentHours;
                     updatedSelectedTask.logs = selectedTaskLogs;
                     if (selectedTaskLogs && selectedTaskLogs.length > 0) {
-                        var totalLogHours = 0;
+                        var totalLogMinutes = 0;
                         for (var l = 0; l < selectedTaskLogs.length; l++) {
-                            totalLogHours += Number(selectedTaskLogs[l].hours || 0);
+                            var logItem = selectedTaskLogs[l];
+                            if (logItem.spentHours && String(logItem.spentHours).indexOf(":") !== -1) {
+                                var logParts = String(logItem.spentHours).split(":");
+                                totalLogMinutes += Number(logParts[0] || 0) * 60 + Number(logParts[1] || 0);
+                            } else {
+                                totalLogMinutes += Math.round(Number(logItem.hours || 0) * 60);
+                            }
                         }
-                        updatedSelectedTask.totalHours = totalLogHours;
+                        updatedSelectedTask.totalHours = totalLogMinutes / 60;
+                        if (updatedTask) {
+                            updatedTask.totalHours = totalLogMinutes / 60;
+                        }
                     } else if (!updatedTask) {
                         updatedSelectedTask.totalHours = 0;
                     }
@@ -261,7 +292,7 @@ Item {
                     Label {
                         width: parent.width
                         text: root.currentView === "projects" ? ChartUtils.formatHours(root.portfolioTotalHours)
-                             : root.currentView === "project" ? ChartUtils.projectSubtitle(root.selectedProject, root.selectedProjectTasks.length)
+                             : root.currentView === "project" ? ChartUtils.projectSubtitle(root.selectedProject, root.selectedProjectTasks.length, root.selectedProjectSpentHours)
                              : (root.selectedProject ? root.selectedProject.name : "")
                         color: Theme.palette.normal.backgroundText
                         font.pixelSize: units.dp(12)
@@ -473,9 +504,9 @@ Item {
 
                         Repeater {
                             model: [
-                                { label: i18n.dtr("ubtms", "TOTAL"), value: ChartUtils.formatHours(root.selectedProject ? root.selectedProject.totalHours : 0), accent: true },
+                                { label: i18n.dtr("ubtms", "TOTAL"), value: ChartUtils.formatHours(root.selectedProjectSpentHours), accent: true },
                                 { label: i18n.dtr("ubtms", "TASKS"), value: String(root.selectedProjectTasks.length), accent: false },
-                                { label: i18n.dtr("ubtms", "AVERAGE"), value: ChartUtils.averageLabel(root.selectedProject ? root.selectedProject.totalHours : 0, root.selectedProjectTasks.length), accent: false },
+                                { label: i18n.dtr("ubtms", "AVERAGE"), value: ChartUtils.averageLabel(root.selectedProjectSpentHours, root.selectedProjectTasks.length), accent: false },
                                 { label: i18n.dtr("ubtms", "TOP TASK"), value: ChartUtils.topTaskName(root.selectedProjectTasks), accent: false }
                             ]
 
@@ -538,7 +569,7 @@ Item {
                     delegate: DashboardComponents.TaskRow {
                         width: ListView.view.width
                         taskData: modelData
-                        projectTotalHours: root.selectedProject ? root.selectedProject.totalHours : 0
+                        projectTotalHours: root.selectedProjectSpentHours
                         accentColour: root.activeAccent
                         onClicked: root.openTask(modelData)
                     }
@@ -639,7 +670,7 @@ Item {
                                 }
 
                                 Label {
-                                    text: ChartUtils.formatHours(root.selectedTaskSpentHours)
+                                    text: ChartUtils.formatLogDuration(root.selectedTaskSpentHours)
                                     color: root.summaryAccentTextColor
                                     font.bold: true
                                     font.pixelSize: units.dp(20)
@@ -665,7 +696,7 @@ Item {
                                 }
 
                                 Label {
-                                    text: ChartUtils.percentLabel(root.selectedTaskSpentHours, root.selectedProject ? root.selectedProject.totalHours : 0)
+                                    text: ChartUtils.percentLabel(root.selectedTaskSpentHours, root.selectedProjectSpentHours)
                                     color: root.summaryPrimaryTextColor
                                     font.bold: true
                                     font.pixelSize: units.dp(20)
@@ -826,7 +857,7 @@ Item {
                                 }
 
                                 Label {
-                                    text: ChartUtils.formatHours(modelData.hours || 0)
+                                    text: ChartUtils.formatLogDuration(modelData.hours, modelData.spentHours)
                                     color: root.activeAccent
                                     font.bold: true
                                     font.pixelSize: units.dp(15)
