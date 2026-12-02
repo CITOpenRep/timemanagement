@@ -5,7 +5,7 @@ function formatHours(hours) {
 
 function formatDurationHM(hours) {
     var h = Number(hours || 0);
-    if (isNaN(h)) {
+    if (isNaN(h) || h < 0) {
         h = 0;
     }
     var totalMinutes = Math.round(h * 60);
@@ -23,17 +23,7 @@ function formatWholeHours(hours) {
     return Math.floor(totalMinutes / 60).toString();
 }
 
-function formatLogDuration(hours, spentHours) {
-    var sourceStr = (spentHours !== undefined && spentHours !== null) ? String(spentHours).trim() : "";
-    if (sourceStr === "" && typeof hours === "string" && hours.indexOf(":") !== -1) {
-        sourceStr = hours.trim();
-    }
-    if (sourceStr !== "") {
-        if (sourceStr.toUpperCase().endsWith("H")) {
-            return sourceStr.slice(0, -1).trim() + " H";
-        }
-        return sourceStr + " H";
-    }
+function formatLogDuration(hours) {
     return formatDurationHM(hours) + " H";
 }
 

@@ -13,6 +13,8 @@ Item {
         function test_formatDurationHM() {
             compare(ChartUtils.formatDurationHM(2.5), "2:30");
             compare(ChartUtils.formatDurationHM(0), "0:00");
+            compare(ChartUtils.formatDurationHM(-1.5), "0:00");
+            compare(ChartUtils.formatDurationHM(NaN), "0:00");
             compare(ChartUtils.formatDurationHM(9 + 25 / 60), "9:25");
             compare(ChartUtils.formatDurationHM(1 + 25 / 60), "1:25");
             compare(ChartUtils.formatDurationHM(0.999999), "1:00");
@@ -24,6 +26,7 @@ Item {
             compare(ChartUtils.formatWholeHours(0 + 45 / 60), "0");
             compare(ChartUtils.formatWholeHours(8.999999), "9");
             compare(ChartUtils.formatWholeHours(0), "0");
+            compare(ChartUtils.formatWholeHours(-2), "0");
             compare(ChartUtils.formatWholeHours(null), "0");
         }
 
@@ -39,13 +42,11 @@ Item {
         }
 
         function test_formatLogDuration() {
-            compare(ChartUtils.formatLogDuration(0.0333, "0:02"), "0:02 H");
-            compare(ChartUtils.formatLogDuration(5.0, "5:00"), "5:00 H");
-            compare(ChartUtils.formatLogDuration(0.0333, null), "0:02 H");
-            compare(ChartUtils.formatLogDuration(5.0, undefined), "5:00 H");
-            compare(ChartUtils.formatLogDuration(0, null), "0:00 H");
-            compare(ChartUtils.formatLogDuration(0.0333, "0:02 H"), "0:02 H");
-            compare(ChartUtils.formatLogDuration(0.0333, "0:02 h"), "0:02 H");
+            compare(ChartUtils.formatLogDuration(0.0333), "0:02 H");
+            compare(ChartUtils.formatLogDuration(5.0), "5:00 H");
+            compare(ChartUtils.formatLogDuration(0), "0:00 H");
+            compare(ChartUtils.formatLogDuration(null), "0:00 H");
+            compare(ChartUtils.formatLogDuration(-0.5), "0:00 H");
             // Total log sum tests
             compare(ChartUtils.formatLogDuration(4.51666667), "4:31 H");
             compare(ChartUtils.formatLogDuration(271 / 60), "4:31 H");

@@ -47,20 +47,21 @@ Item {
         return "#E95420";
     }
 
+    function sumLogHours(logs) {
+        var totalMinutes = 0;
+        for (var i = 0; i < logs.length; i++) {
+            var h = Number(logs[i].hours || 0);
+            if (!isNaN(h) && h > 0) {
+                totalMinutes += Math.round(h * 60);
+            }
+        }
+        return totalMinutes / 60;
+    }
+
     readonly property real selectedTaskSpentHours: {
         if (!selectedTask) return 0;
         if (selectedTaskLogs && selectedTaskLogs.length > 0) {
-            var sumMinutes = 0;
-            for (var i = 0; i < selectedTaskLogs.length; i++) {
-                var item = selectedTaskLogs[i];
-                if (item.spentHours && String(item.spentHours).indexOf(":") !== -1) {
-                    var parts = String(item.spentHours).split(":");
-                    sumMinutes += Number(parts[0] || 0) * 60 + Number(parts[1] || 0);
-                } else {
-                    sumMinutes += Math.round(Number(item.hours || 0) * 60);
-                }
-            }
-            return sumMinutes / 60;
+            return sumLogHours(selectedTaskLogs);
         }
         return Number(selectedTask.totalHours || 0);
     }
@@ -167,19 +168,10 @@ Item {
                     updatedSelectedTask.projectTotalHours = root.selectedProjectSpentHours;
                     updatedSelectedTask.logs = selectedTaskLogs;
                     if (selectedTaskLogs && selectedTaskLogs.length > 0) {
-                        var totalLogMinutes = 0;
-                        for (var l = 0; l < selectedTaskLogs.length; l++) {
-                            var logItem = selectedTaskLogs[l];
-                            if (logItem.spentHours && String(logItem.spentHours).indexOf(":") !== -1) {
-                                var logParts = String(logItem.spentHours).split(":");
-                                totalLogMinutes += Number(logParts[0] || 0) * 60 + Number(logParts[1] || 0);
-                            } else {
-                                totalLogMinutes += Math.round(Number(logItem.hours || 0) * 60);
-                            }
-                        }
-                        updatedSelectedTask.totalHours = totalLogMinutes / 60;
+                        var exactLogHours = sumLogHours(selectedTaskLogs);
+                        updatedSelectedTask.totalHours = exactLogHours;
                         if (updatedTask) {
-                            updatedTask.totalHours = totalLogMinutes / 60;
+                            updatedTask.totalHours = exactLogHours;
                         }
                     } else if (!updatedTask) {
                         updatedSelectedTask.totalHours = 0;
@@ -857,7 +849,7 @@ Item {
                                 }
 
                                 Label {
-                                    text: ChartUtils.formatLogDuration(modelData.hours, modelData.spentHours)
+                                    text: ChartUtils.formatLogDuration(modelData.hours)
                                     color: root.activeAccent
                                     font.bold: true
                                     font.pixelSize: units.dp(15)

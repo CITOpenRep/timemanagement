@@ -128,7 +128,6 @@ Item {
                 id: entry.id,
                 date: toIsoDate(entry.date),
                 hours: parseHours(entry.spentHours),
-                spentHours: entry.spentHours || "",
                 note: entry.name || "",
                 user: entry.user || ""
             });
@@ -207,8 +206,8 @@ Item {
         var text = String(hoursValue);
         if (text.indexOf(":") !== -1) {
             var parts = text.split(":");
-            var hours = Number(parts[0] || 0);
-            var minutes = Number(parts[1] || 0);
+            var hours = Number(parts[0]) || 0;
+            var minutes = Number(parts[1]) || 0;
             return hours + (minutes / 60);
         }
 
