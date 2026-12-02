@@ -169,7 +169,7 @@ def test_legacy_lifecycle_and_polling():
             {"id": 101, "summary": "Initial Activity", "date_deadline": "2026-11-03", "res_name": "Project Alpha"}
         ]
         tasks_data = [
-            {"id": 202, "name": "New Legacy Task", "project_id": [1, "Alpha"], "stage_id": [1, "Todo"], "date_deadline": False, "description": ""},
+            {"id": 202, "name": "New Legacy Task", "project_id": [1, "Alpha"], "stage_id": [1, "Todo"], "user_ids": [99, 42], "create_uid": [99, "Teammate"], "date_deadline": False, "description": ""},
             {"id": 201, "name": "Initial Task", "project_id": [1, "Alpha"], "stage_id": [1, "Todo"], "date_deadline": False, "description": ""}
         ]
         projects_data = [
@@ -195,6 +195,14 @@ def test_legacy_lifecycle_and_polling():
         )
         assert act_call["notification"]["card"]["body"] == "Due: 2026-11-04 - Project Beta"
         assert act_call["record"]["notes"] == ""
+
+        task_call = next(
+            call.kwargs["json"]["data"]
+            for call in mock_ubports.call_args_list
+            if call.kwargs["json"]["data"].get("record", {}).get("model") == "project.task"
+        )
+        assert task_call["record"]["user_id"] == 42
+        assert task_call["record"]["user_ids"] == [99, 42]
 
     # 4. Unregister
     unreg_res = client.post("/v1/legacy/unregister", json={

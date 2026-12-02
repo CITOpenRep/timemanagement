@@ -143,6 +143,38 @@ def _extract_id(val):
     return val
 
 
+def _parse_task_assignee_ids(extra):
+    """Collect deduplicated positive assignee IDs from user_ids and user_id fields."""
+    if not isinstance(extra, dict):
+        return []
+    ids = []
+    seen = set()
+
+    def _add(raw_val):
+        if raw_val is None or isinstance(raw_val, bool):
+            return
+        if isinstance(raw_val, (list, tuple)):
+            # Treat [id, "Name"] pairs differently from lists of IDs/tuples
+            if len(raw_val) == 2 and isinstance(raw_val[0], int) and isinstance(raw_val[1], str):
+                _add(raw_val[0])
+                return
+            for item in raw_val:
+                _add(item)
+            return
+        if isinstance(raw_val, str) and "," in raw_val:
+            for part in raw_val.split(","):
+                _add(part.strip())
+            return
+        parsed = _parse_positive_int(_extract_id(raw_val))
+        if parsed and parsed not in seen:
+            seen.add(parsed)
+            ids.append(parsed)
+
+    _add(extra.get("user_ids"))
+    _add(extra.get("user_id"))
+    return ids
+
+
 def _is_svg_avatar(avatar_b64):
     """Return True when base64 image data is empty or Odoo's auto-generated SVG."""
     if not isinstance(avatar_b64, str):
@@ -553,9 +585,14 @@ def pre_populate_record(notif_type, record_id, summary, body, extra_data=None):
             if isinstance(personal_stage, (list, tuple)) and len(personal_stage) > 0:
                 personal_stage = personal_stage[0]
 
-            user_id = extra.get("user_id")
-            if isinstance(user_id, (list, tuple)) and len(user_id) > 0:
-                user_id = user_id[0]
+            assignee_ids = _parse_task_assignee_ids(extra)
+            user_id = _parse_positive_int(_extract_id(extra.get("user_id"))) or (assignee_ids[0] if assignee_ids else None)
+            if len(assignee_ids) > 1:
+                db_user_id = ",".join(str(x) for x in assignee_ids)
+            elif len(assignee_ids) == 1:
+                db_user_id = assignee_ids[0]
+            else:
+                db_user_id = None
             user_name = extra.get("assignee_name") or extra.get("user_name")
             if not user_name and isinstance(extra.get("user_id"), (list, tuple)) and len(extra.get("user_id")) > 1:
                 user_name = extra.get("user_id")[1]
@@ -667,9 +704,9 @@ def pre_populate_record(notif_type, record_id, summary, body, extra_data=None):
                 if personal_stage and "personal_stage" in task_cols:
                     update_fields.append("personal_stage = ?")
                     params.append(int(personal_stage))
-                if user_id and "user_id" in task_cols:
+                if db_user_id is not None and "user_id" in task_cols:
                     update_fields.append("user_id = ?")
-                    params.append(int(user_id))
+                    params.append(db_user_id)
                 if creator_id and "create_uid" in task_cols:
                     update_fields.append("create_uid = ?")
                     params.append(int(creator_id))
@@ -734,7 +771,7 @@ def pre_populate_record(notif_type, record_id, summary, body, extra_data=None):
                     ins_vals.append(task_desc)
                 if "user_id" in task_cols:
                     ins_cols.append("user_id")
-                    ins_vals.append(int(user_id) if user_id else None)
+                    ins_vals.append(db_user_id)
                 if "create_uid" in task_cols:
                     ins_cols.append("create_uid")
                     ins_vals.append(int(creator_id) if creator_id else None)

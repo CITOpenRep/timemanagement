@@ -3067,6 +3067,122 @@ def test_push_helper_resolves_avatar_for_banner_and_skips_svg():
                 os.remove(tmp_db_path)
 
 
+def test_push_helper_preserves_multiple_task_assignees_and_addon_write_notify():
+    """
+    Verify multi-assignee tasks store comma-separated user IDs in project_task_app
+    and addon write() includes user_ids while notifying creator when assigned by others.
+    """
+    mod_task = _load_addon_model("odoo-addon/ubtms_push/models/project_task.py", "test_project_task_multi")
+
+    creator = MagicMock(id=177, ubports_push_token="token_creator_177")
+    creator.name = "Suraj Yadav"
+    colleague = MagicMock(id=248, ubports_push_token="token_colleague_248")
+    colleague.name = "Parvathy Nair"
+
+    task = mod_task.ProjectTask()
+    task.id = 1620
+    task.name = "Test notify3"
+    task.description = ""
+    task.project_id = MagicMock(id=17)
+    task.project_id.name = "Test project"
+    task.stage_id = MagicMock(id=1)
+    task.stage_id.name = "Analysis"
+    task.date_deadline = False
+    task.priority = "1"
+    task.create_uid = creator
+    task.user_ids = [colleague, creator]
+    task.env = MagicMock()
+    task.env.uid = 248
+
+    with patch("requests.post") as mock_post:
+        mock_post.return_value = MagicMock(status_code=200)
+        task.write({"user_ids": [(6, 0, [248, 177])]})
+        assert mock_post.call_count == 1
+        sent_rec = mock_post.call_args.kwargs["json"]["data"]["record"]
+        assert mock_post.call_args.kwargs["json"]["token"] == "token_creator_177"
+        assert sent_rec["user_id"] == 177
+        assert sent_rec["user_ids"] == [248, 177]
+
+    with tempfile.NamedTemporaryFile(suffix=".sqlite", delete=False) as f:
+        tmp_db_path = f.name
+
+    try:
+        conn = sqlite3.connect(tmp_db_path)
+        cur = conn.cursor()
+        cur.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, is_default INTEGER)")
+        cur.execute("INSERT INTO users (id, is_default) VALUES (5, 1)")
+        cur.execute("""
+            CREATE TABLE project_task_app (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                account_id INTEGER,
+                name TEXT,
+                project_id INTEGER,
+                sub_project_id INTEGER,
+                parent_id INTEGER,
+                start_date date,
+                end_date date,
+                deadline date,
+                initial_planned_hours FLOAT,
+                priority TEXT,
+                state INTEGER,
+                personal_stage INTEGER,
+                description TEXT,
+                last_modified datetime,
+                user_id TEXT,
+                create_uid INTEGER,
+                status TEXT DEFAULT '',
+                has_draft INTEGER DEFAULT 0,
+                odoo_record_id INTEGER
+            )
+        """)
+        conn.commit()
+        conn.close()
+
+        payload = json.dumps({
+            "notification": {
+                "card": {
+                    "summary": "Assigned: Test notify3",
+                    "body": "Project: Test project",
+                    "actions": ["ubtms://notification?type=Task&id=1620&odoo_id=1"]
+                }
+            },
+            "data": {
+                "record": {
+                    "model": "project.task",
+                    "record_id": 1620,
+                    "name": "Test notify3",
+                    "project_id": 17,
+                    "project_name": "Test project",
+                    "user_id": 177,
+                    "user_ids": [248, 177],
+                    "assignee_name": "Suraj Yadav",
+                    "create_uid": 248,
+                    "assigner_id": 248,
+                    "assigner_name": "Parvathy Nair",
+                    "account_id": 5,
+                    "account_user_id": 177
+                }
+            }
+        })
+
+        with patch.object(push_helper_mod, "get_db_path", return_value=tmp_db_path), \
+             patch.object(push_helper_mod, "should_popup_notification", return_value=True), \
+             patch.object(push_helper_mod, "check_client_burst_flood", return_value=(False, False)):
+            push_helper_mod.process_notification(payload)
+
+        conn = sqlite3.connect(tmp_db_path)
+        cur = conn.cursor()
+        cur.execute("SELECT user_id FROM project_task_app WHERE odoo_record_id = 1620")
+        row = cur.fetchone()
+        conn.close()
+        assert row is not None
+        assert str(row[0]) == "248,177"
+    finally:
+        if os.path.exists(tmp_db_path):
+            os.remove(tmp_db_path)
+
+
+
 
 
 

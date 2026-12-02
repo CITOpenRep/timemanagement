@@ -23,10 +23,10 @@ class ProjectTask(models.Model):
         res = super().write(vals)
         if 'user_ids' in vals:
             for task in self:
-                self._send_task_assignment_push(task)
+                self._send_task_assignment_push(task, is_create=False)
         return res
 
-    def _send_task_assignment_push(self, task):
+    def _send_task_assignment_push(self, task, is_create=True):
         assigned_users = task.user_ids
         actor_ids = set()
         env = getattr(self, 'env', None)
@@ -34,8 +34,13 @@ class ProjectTask(models.Model):
             actor_ids.add(env.uid)
         create_uid_obj = getattr(task, 'create_uid', False)
         creator_id = create_uid_obj.id if create_uid_obj and getattr(create_uid_obj, 'id', None) else False
-        if creator_id:
+        if is_create and creator_id:
             actor_ids.add(creator_id)
+
+        user_ids = [
+            u.id for u in assigned_users
+            if isinstance(getattr(u, 'id', None), int) and not isinstance(getattr(u, 'id', None), bool) and u.id > 0
+        ]
 
         for user in assigned_users:
             if getattr(user, 'id', None) in actor_ids:
@@ -64,6 +69,7 @@ class ProjectTask(models.Model):
                 'deadline': str(getattr(task, 'date_deadline', '') or ''),
                 'priority': getattr(task, 'priority', '0') or '0',
                 'user_id': user.id if user else False,
+                'user_ids': user_ids or ([user.id] if isinstance(getattr(user, 'id', None), int) else []),
                 'create_uid': creator_id,
                 'assigner_id': creator_id,
                 'assigner_name': creator_name,

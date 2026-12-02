@@ -163,6 +163,7 @@ Page {
     property var currentTask: {}
     property bool isSyncingMissingRecord: false
     property bool syncFailedForRecord: false
+    property bool pendingQuietRefresh: false
     property string cachedNotifSummary: ""
     property string cachedNotifBody: ""
 
@@ -1074,9 +1075,12 @@ Page {
 
     function triggerQuietBackgroundSync() {
         if (typeof mainView !== "undefined" && mainView.backend_bridge) {
+            pendingQuietRefresh = true;
             mainView.backend_bridge.call("backend.resolve_qml_db_path", ["ubtms"], function (dbPath) {
                 var targetDb = dbPath || "app_settings.db";
-                var accountId = Accounts.getDefaultRemoteAccountId();
+                var accountId = (currentTask && currentTask.account_id > 0)
+                    ? currentTask.account_id
+                    : (accountid > 0 ? accountid : Accounts.getDefaultRemoteAccountId());
                 mainView.backend_bridge.call("backend.start_sync_in_background", [targetDb, accountId, "fast"], function (res) {
                     Logger.debug("Tasks", "Quiet background refresh initiated for task notification: " + res);
                 });
@@ -1085,17 +1089,24 @@ Page {
     }
 
     function onSyncFinished(success) {
-        if (!isSyncingMissingRecord)
+        if (isSyncingMissingRecord) {
+            var reloaded = Task.getTaskDetailsByOdooId(recordid, accountid > 0 ? accountid : undefined);
+            if (reloaded && reloaded.id) {
+                isSyncingMissingRecord = false;
+                syncFailedForRecord = false;
+                loadTask();
+            } else {
+                isSyncingMissingRecord = false;
+                syncFailedForRecord = true;
+            }
             return;
+        }
 
-        var reloaded = Task.getTaskDetailsByOdooId(recordid, accountid > 0 ? accountid : undefined);
-        if (reloaded && reloaded.id) {
-            isSyncingMissingRecord = false;
-            syncFailedForRecord = false;
-            loadTask();
-        } else {
-            isSyncingMissingRecord = false;
-            syncFailedForRecord = true;
+        if (pendingQuietRefresh) {
+            pendingQuietRefresh = false;
+            if (success === true && isReadOnly && !draftHandler.hasUnsavedChanges && currentTask && currentTask.id) {
+                loadTask();
+            }
         }
     }
 

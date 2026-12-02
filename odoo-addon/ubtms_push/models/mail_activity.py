@@ -24,10 +24,10 @@ class MailActivity(models.Model):
         res = super().write(vals)
         if 'user_id' in vals:
             for activity in self:
-                self._send_activity_push(activity)
+                self._send_activity_push(activity, is_create=False)
         return res
 
-    def _send_activity_push(self, activity):
+    def _send_activity_push(self, activity, is_create=True):
         user = activity.user_id
         actor_ids = set()
         env = getattr(self, 'env', None)
@@ -35,7 +35,7 @@ class MailActivity(models.Model):
             actor_ids.add(env.uid)
         create_uid_obj = getattr(activity, 'create_uid', False)
         creator_id = create_uid_obj.id if create_uid_obj and getattr(create_uid_obj, 'id', None) else False
-        if creator_id:
+        if is_create and creator_id:
             actor_ids.add(creator_id)
 
         if not user or getattr(user, 'id', None) in actor_ids:

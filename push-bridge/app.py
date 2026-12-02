@@ -502,7 +502,7 @@ async def relay_odoo_notification(ubports_token: str, request: Request):
     except Exception as e:
         logger.debug("Could not enrich relay record with subscription: %s", e)
 
-    if res_id and is_recent_duplicate(ubports_token, str(record_data.get("model", "unknown")), int(res_id)):
+    if res_id and is_recent_duplicate(ubports_token, str(record_data.get("model", "unknown")), int(res_id), source="relay"):
         logger.info("Deduplication: skipped already-dispatched %s #%s via relay to token %s...", record_data.get("model"), res_id, ubports_token[:8])
         return Response(status_code=status.HTTP_200_OK)
 
@@ -618,10 +618,10 @@ def check_relay_burst_flood(token: str, max_burst: int = 5, window_sec: float = 
     return is_silenced, should_drop
 
 
-def is_recent_duplicate(token: str, model: str, record_id: int, ttl_seconds: int = 3600) -> bool:
+def is_recent_duplicate(token: str, model: str, record_id: int, ttl_seconds: int = 3600, source: str = "") -> bool:
     """Check and record dispatch key in TTL cache to prevent duplicate dispatches."""
     import time
-    key = f"{token}:{model}:{record_id}"
+    key = f"{token}:{source}:{model}:{record_id}" if source else f"{token}:{model}:{record_id}"
     now = time.time()
     if len(_sent_cache) > 2000:
         expired = [k for k, ts in _sent_cache.items() if now - ts > ttl_seconds]
@@ -1071,6 +1071,7 @@ def poll_single_legacy_subscription(sub_id: int, sub_dict: Dict[str, Any]) -> in
                             "personal_stage": personal_stage_id,
                             "personal_stage_type_id": personal_stage_id,
                             "user_id": uid,
+                            "user_ids": task_uids or [uid],
                             "assignee_name": assignee_name,
                             "create_uid": creator_id,
                             "assigner_id": creator_id,
