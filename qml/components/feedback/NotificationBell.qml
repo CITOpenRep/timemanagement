@@ -529,7 +529,9 @@ Item {
                                     return {};
                                 }
                                 
-                                property bool hasAvatar: parsedPayload.assigner_avatar ? true : false
+                                property string avatarDataUri: Notifications.avatarDataUri(parsedPayload.assigner_avatar)
+                                property bool hasAvatar: avatarDataUri !== ""
+                                property bool hasLoadedAvatar: hasAvatar && assignerAvatar.status === Image.Ready
                                 property bool hasAssignerName: parsedPayload.assigner_name ? true : false
                                 property string assignerName: parsedPayload.assigner_name || ""
                                 
@@ -542,9 +544,9 @@ Item {
                                     return parts[0].substring(0, 2).toUpperCase();
                                 }
                                 
-                                radius: (hasAvatar || hasAssignerName) ? units.gu(2.5) : units.gu(1)
+                                radius: (hasLoadedAvatar || hasAssignerName) ? units.gu(2.5) : units.gu(1)
                                 color: {
-                                    if (hasAvatar) return "transparent";
+                                    if (hasLoadedAvatar) return "transparent";
                                     
                                     var notifType = modelData.type || "";
                                     switch(notifType) {
@@ -563,17 +565,15 @@ Item {
                                 Image {
                                     id: assignerAvatar
                                     anchors.fill: parent
-                                    visible: avatarContainer.hasAvatar
-                                    source: avatarContainer.hasAvatar 
-                                        ? "data:image/png;base64," + avatarContainer.parsedPayload.assigner_avatar 
-                                        : ""
+                                    visible: avatarContainer.hasLoadedAvatar
+                                    source: avatarContainer.avatarDataUri
                                     fillMode: Image.PreserveAspectCrop
                                 }
                                 
                                 // Initials fallback (shown when name but no avatar)
                                 Label {
                                     anchors.centerIn: parent
-                                    visible: !avatarContainer.hasAvatar && avatarContainer.hasAssignerName
+                                    visible: !avatarContainer.hasLoadedAvatar && avatarContainer.hasAssignerName
                                     text: avatarContainer.initials
                                     font.pixelSize: units.gu(1.8)
                                     font.bold: true
@@ -585,7 +585,7 @@ Item {
                                     anchors.centerIn: parent
                                     width: units.gu(3)
                                     height: units.gu(3)
-                                    visible: !avatarContainer.hasAvatar && !avatarContainer.hasAssignerName
+                                    visible: !avatarContainer.hasLoadedAvatar && !avatarContainer.hasAssignerName
                                     source: {
                                         var notifType = modelData.type || "";
                                         switch(notifType) {
@@ -602,7 +602,7 @@ Item {
                                 
                                 // Small type indicator badge (shown when avatar or initials present)
                                 Rectangle {
-                                    visible: avatarContainer.hasAvatar || avatarContainer.hasAssignerName
+                                    visible: avatarContainer.hasLoadedAvatar || avatarContainer.hasAssignerName
                                     width: units.gu(2)
                                     height: units.gu(2)
                                     radius: units.gu(1)

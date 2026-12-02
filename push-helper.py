@@ -9,6 +9,7 @@ import sys
 import json
 import os
 import re
+import base64
 import urllib.parse
 import sqlite3
 from pathlib import Path
@@ -133,6 +134,124 @@ def _parse_positive_int(val):
         return parsed if parsed > 0 else None
     except (TypeError, ValueError):
         return None
+
+
+def _extract_id(val):
+    """Extract numeric ID from scalar or Odoo [id, name] tuple/list."""
+    if isinstance(val, (list, tuple)) and len(val) > 0:
+        return val[0]
+    return val
+
+
+def _is_svg_avatar(avatar_b64):
+    """Return True when base64 image data is empty or Odoo's auto-generated SVG."""
+    if not isinstance(avatar_b64, str):
+        return True
+    cleaned = "".join(avatar_b64.split())
+    if not cleaned or cleaned.startswith(("PD94", "PHN2")):
+        return True
+    try:
+        padded = cleaned + "=" * (-len(cleaned) % 4)
+        raw_head = base64.b64decode(padded[:64]).lstrip().lower()
+        return raw_head.startswith((b"<svg", b"<?xml"))
+    except Exception:
+        return False
+
+
+def _detect_raster_ext(raw_bytes):
+    """Return image file extension from magic bytes, or None if unrecognized."""
+    if raw_bytes.startswith(b"\x89PNG"):
+        return "png"
+    if raw_bytes.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if raw_bytes.startswith(b"GIF8"):
+        return "gif"
+    if len(raw_bytes) >= 12 and raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
+def _cache_avatar_file(account_id, sender_id, avatar_b64):
+    """Write a custom raster avatar to the cache dir and return its file path."""
+    if _is_svg_avatar(avatar_b64):
+        return None
+    cleaned = "".join(avatar_b64.split())
+    try:
+        padded = cleaned + "=" * (-len(cleaned) % 4)
+        raw_bytes = base64.b64decode(padded)
+    except Exception:
+        return None
+    ext = _detect_raster_ext(raw_bytes)
+    if not ext:
+        return None
+    try:
+        xdg = os.environ.get("XDG_CACHE_HOME")
+        base_dir = Path(xdg) if xdg else (Path.home() / ".cache" / "ubtms")
+        if base_dir.name != "ubtms":
+            base_dir = base_dir / "ubtms"
+        avatar_dir = base_dir / "avatars"
+        avatar_dir.mkdir(parents=True, exist_ok=True)
+        filepath = avatar_dir / f"avatar_{account_id}_{sender_id or 'sender'}.{ext}"
+        if not filepath.exists() or filepath.read_bytes() != raw_bytes:
+            filepath.write_bytes(raw_bytes)
+        return str(filepath)
+    except Exception:
+        return None
+
+
+def resolve_sender_avatar(db_path, account_id, extra_record, notif_type=None):
+    """Resolve sender ID, name, custom base64 avatar, and cached file path from payload or res_users_app."""
+    if not isinstance(extra_record, dict):
+        return None, "", None, None
+
+    sender_id = (
+        _parse_positive_int(_extract_id(extra_record.get("assigner_id")))
+        or _parse_positive_int(_extract_id(extra_record.get("create_uid")))
+    )
+    if not sender_id and notif_type == "ProjectUpdate":
+        sender_id = _parse_positive_int(_extract_id(extra_record.get("user_id")))
+
+    sender_name = str(extra_record.get("assigner_name") or "").strip()
+    if not sender_name and notif_type == "ProjectUpdate":
+        sender_name = str(extra_record.get("user_name") or "").strip()
+
+    raw_avatar = extra_record.get("assigner_avatar")
+    avatar_b64 = None if _is_svg_avatar(raw_avatar) else "".join(str(raw_avatar).split())
+
+    if (not avatar_b64 or not sender_name or not sender_id) and db_path and Path(db_path).exists():
+        try:
+            conn = sqlite3.connect(db_path)
+            cur = conn.cursor()
+            cur.execute("PRAGMA table_info(res_users_app)")
+            cols = {r[1] for r in cur.fetchall()}
+            if cols:
+                avatar_col = "avatar_128" if "avatar_128" in cols else "NULL"
+                row = None
+                if sender_id and account_id:
+                    cur.execute(
+                        f"SELECT odoo_record_id, name, {avatar_col} FROM res_users_app WHERE account_id = ? AND odoo_record_id = ? LIMIT 1",
+                        (account_id, sender_id)
+                    )
+                    row = cur.fetchone()
+                elif sender_name and account_id:
+                    cur.execute(
+                        f"SELECT odoo_record_id, name, {avatar_col} FROM res_users_app WHERE account_id = ? AND LOWER(name) = LOWER(?) LIMIT 1",
+                        (account_id, sender_name)
+                    )
+                    row = cur.fetchone()
+                if row:
+                    if not sender_id and row[0]:
+                        sender_id = _parse_positive_int(row[0])
+                    if not sender_name and row[1]:
+                        sender_name = str(row[1]).strip()
+                    if not avatar_b64 and row[2] and not _is_svg_avatar(row[2]):
+                        avatar_b64 = "".join(str(row[2]).split())
+            conn.close()
+        except Exception:
+            pass
+
+    avatar_path = _cache_avatar_file(account_id, sender_id, avatar_b64) if avatar_b64 else None
+    return sender_id, sender_name, avatar_b64, avatar_path
 
 
 def extract_notification_record_id(payload):
@@ -885,7 +1004,8 @@ def pre_populate_record(notif_type, record_id, summary, body, extra_data=None):
             existing = cursor.fetchone()
 
             act_summary = extra.get("summary") or summary or "New Activity"
-            act_notes = extra.get("notes") or extra.get("note") or body or ""
+            raw_note = extra.get("notes") if extra.get("notes") is not None else extra.get("note")
+            act_notes = raw_note if isinstance(raw_note, str) else ""
             act_type_id = extra.get("activity_type_id")
             if isinstance(act_type_id, (list, tuple)) and len(act_type_id) > 0:
                 act_type_id = act_type_id[0]
@@ -1021,7 +1141,7 @@ def pre_populate_record(notif_type, record_id, summary, body, extra_data=None):
                 }
                 if not has_draft:
                     upd_dict["summary"] = act_summary
-                    if act_notes:
+                    if "notes" in extra or "note" in extra:
                         upd_dict["notes"] = act_notes
                 if due_date:
                     upd_dict["due_date"] = str(due_date)
@@ -1291,8 +1411,14 @@ def process_notification(input_data):
         except Exception:
             account_id = 1
 
-        # Ensure app logo avatar is present
-        if not card.get("icon"):
+        sender_id, resolved_sender_name, sender_avatar, sender_avatar_path = resolve_sender_avatar(
+            db_path, account_id, extra_record, notif_type
+        )
+
+        # Prefer sender profile photo on OS notification banner when cached locally
+        if sender_avatar_path and (not card.get("icon") or card.get("icon") == "assets/logo.png"):
+            card["icon"] = sender_avatar_path
+        elif not card.get("icon"):
             card["icon"] = "assets/logo.png"
 
         # Tag notification for Lomiri coalescing (replaces previous notification instead of stacking duplicates)
@@ -1302,10 +1428,6 @@ def process_notification(input_data):
         # Detect self-authored project updates or self-created records to prevent self-notification
         is_self_action = False
         if notif_type in ("ProjectUpdate", "Task", "Activity", "Project") and isinstance(extra_record, dict):
-            def _extract_id(val):
-                if isinstance(val, (list, tuple)) and len(val) > 0:
-                    return val[0]
-                return val
 
             if notif_type == "ProjectUpdate":
                 author_val = _extract_id(extra_record.get("user_id"))
@@ -1460,15 +1582,19 @@ def process_notification(input_data):
 
         if extra_record:
             if not extra_record.get("assigner_name"):
-                extra_record["assigner_name"] = extra_record.get("user_name") or extra_record.get("manager_name") or ""
+                extra_record["assigner_name"] = resolved_sender_name or extra_record.get("user_name") or extra_record.get("manager_name") or ""
             for k in (
-                "name", "project_name", "project_id", "assigner_name", "assigner_avatar",
+                "name", "project_name", "project_id", "assigner_id", "create_uid", "assigner_name",
                 "due_date", "deadline", "priority", "stage_name", "activity_type_name",
                 "user_name", "manager_name", "progress", "project_status", "unit_amount",
                 "hours", "date"
             ):
                 if k in extra_record and extra_record[k] is not None:
                     store_payload[k] = extra_record[k]
+            if sender_id and not store_payload.get("assigner_id"):
+                store_payload["assigner_id"] = sender_id
+            if sender_avatar:
+                store_payload["assigner_avatar"] = sender_avatar
 
         if not is_self_action and not should_suppress_storage:
             store_notification(notif_type, body, store_payload, account_id=account_id)

@@ -228,6 +228,117 @@ function hasSyncNotifications() {
 }
 
 /**
+ * Returns true when base64 image data is a real raster photo rather than an Odoo SVG placeholder.
+ *
+ * @param {string} value
+ * @returns {bool}
+ */
+function isCustomRasterAvatar(value) {
+    if (!value || typeof value !== "string") {
+        return false;
+    }
+    var clean = value.replace(/\s+/g, "");
+    if (!clean) {
+        return false;
+    }
+    // Skip Odoo auto-generated SVG avatars so UI falls back to colored initials.
+    if (clean.indexOf("PD94") === 0 || clean.indexOf("PHN2") === 0 ||
+        clean.indexOf("<svg") === 0 || clean.indexOf("<?xml") === 0) {
+        return false;
+    }
+    return true;
+}
+
+/**
+ * Builds an Image-compatible data URI for a custom base64 avatar, or "" if none/SVG.
+ *
+ * @param {string} avatarBase64
+ * @returns {string}
+ */
+function avatarDataUri(avatarBase64) {
+    if (!isCustomRasterAvatar(avatarBase64)) {
+        return "";
+    }
+    var clean = avatarBase64.replace(/\s+/g, "");
+    if (clean.indexOf("data:") === 0) {
+        return clean;
+    }
+    var mime = "image/png";
+    if (clean.indexOf("/9j/") === 0) {
+        mime = "image/jpeg";
+    } else if (clean.indexOf("R0lG") === 0) {
+        mime = "image/gif";
+    } else if (clean.indexOf("UklG") === 0) {
+        mime = "image/webp";
+    }
+    return "data:" + mime + ";base64," + clean;
+}
+
+function enrichPayloadAvatar(tx, rowObj) {
+    if (!rowObj || !rowObj.payload) {
+        return rowObj;
+    }
+    var payloadObj;
+    try {
+        payloadObj = typeof rowObj.payload === "string" ? JSON.parse(rowObj.payload) : rowObj.payload;
+    } catch (e) {
+        return rowObj;
+    }
+    if (!payloadObj || typeof payloadObj !== "object") {
+        return rowObj;
+    }
+
+    var hasCustomAvatar = isCustomRasterAvatar(payloadObj.assigner_avatar);
+    var needsName = !payloadObj.assigner_name || String(payloadObj.assigner_name).trim() === "";
+    if (hasCustomAvatar && !needsName) {
+        return rowObj;
+    }
+    if (payloadObj.assigner_avatar && !hasCustomAvatar) {
+        delete payloadObj.assigner_avatar;
+    }
+
+    var accountId = rowObj.account_id || payloadObj.account_id || 0;
+    var senderId = parseInt(payloadObj.assigner_id || payloadObj.create_uid || 0, 10);
+    if ((!senderId || isNaN(senderId)) && rowObj.type === "ProjectUpdate") {
+        senderId = parseInt(payloadObj.user_id || 0, 10);
+    }
+
+    try {
+        var rs = null;
+        if (senderId > 0 && accountId > 0) {
+            rs = tx.executeSql(
+                "SELECT name, avatar_128 FROM res_users_app WHERE account_id = ? AND odoo_record_id = ? LIMIT 1",
+                [accountId, senderId]
+            );
+        } else if (payloadObj.assigner_name && accountId > 0) {
+            rs = tx.executeSql(
+                "SELECT name, avatar_128 FROM res_users_app WHERE account_id = ? AND LOWER(name) = LOWER(?) LIMIT 1",
+                [accountId, String(payloadObj.assigner_name).trim()]
+            );
+        } else if (senderId > 0) {
+            rs = tx.executeSql(
+                "SELECT name, avatar_128 FROM res_users_app WHERE odoo_record_id = ? LIMIT 1",
+                [senderId]
+            );
+        }
+
+        if (rs && rs.rows.length > 0) {
+            var uRow = rs.rows.item(0);
+            if (needsName && uRow.name) {
+                payloadObj.assigner_name = uRow.name;
+            }
+            if (!hasCustomAvatar && isCustomRasterAvatar(uRow.avatar_128)) {
+                payloadObj.assigner_avatar = uRow.avatar_128;
+            }
+        }
+    } catch (lookupErr) {
+    }
+
+    rowObj.payload = JSON.stringify(payloadObj);
+    return rowObj;
+}
+
+/**
  * Retrieves all unread NON-Sync notifications (Task, Activity, Project, Timesheet).
  *
  * @returns {Array<object>}
@@ -241,7 +352,7 @@ function getUnreadNormalNotifications() {
                 "SELECT * FROM " + TABLE_NAME + " WHERE read_status = 0 AND type != 'Sync' ORDER BY timestamp DESC"
             );
             for (var i = 0; i < rs.rows.length; i++) {
-                list.push(DBCommon.rowToObject(rs.rows.item(i)));
+                list.push(enrichPayloadAvatar(tx, DBCommon.rowToObject(rs.rows.item(i))));
             }
         });
     } catch (e) {

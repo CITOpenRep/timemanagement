@@ -2877,5 +2877,196 @@ def test_addon_activity_self_notification_suppressed():
         assert not mock_post.called
 
 
+def test_empty_activity_note_not_populated_with_due_fallback():
+    """Verify empty Odoo activity notes stay empty instead of falling back to Due body."""
+    mod_act = _load_addon_model("odoo-addon/ubtms_push/models/mail_activity.py", "test_mail_activity_empty_note")
+
+    assignee = MagicMock(id=42, ubports_push_token="token_assignee_42")
+    creator = MagicMock(id=15, ubports_push_token="token_creator_15")
+    creator.name = "Jane Lead"
+
+    act = mod_act.MailActivity()
+    act.id = 602
+    act.summary = "Follow up"
+    act.date_deadline = "2026-12-05"
+    act.res_name = "Task Empty Note"
+    act.res_model = "project.task"
+    act.res_id = 301
+    act.note = "<p><br></p>"
+    act.user_id = assignee
+    act.create_uid = creator
+    act.activity_type_id = MagicMock()
+    act.activity_type_id.name = "To Do"
+
+    with patch("requests.post") as mock_post:
+        mock_post.return_value = MagicMock(status_code=200)
+        act._send_activity_push(act)
+        assert mock_post.called
+        record = mock_post.call_args.kwargs["json"]["data"]["record"]
+        assert record["notes"] == ""
+        assert record["assigner_id"] == 15
+        assert record["assigner_name"] == "Jane Lead"
+
+    with tempfile.NamedTemporaryFile(suffix=".sqlite", delete=False) as f:
+        tmp_db_path = f.name
+
+    try:
+        conn = sqlite3.connect(tmp_db_path)
+        cur = conn.cursor()
+        cur.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, is_default INTEGER)")
+        cur.execute("INSERT INTO users (id, is_default) VALUES (1, 1)")
+        cur.execute("""
+            CREATE TABLE mail_activity_app (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                account_id INTEGER,
+                activity_type_id INTEGER,
+                summary TEXT,
+                due_date date,
+                user_id INTEGER,
+                create_uid INTEGER,
+                notes TEXT,
+                resId INTEGER,
+                resModel TEXT,
+                link_id INTEGER,
+                task_id INTEGER,
+                project_id INTEGER,
+                state TEXT,
+                odoo_record_id INTEGER,
+                last_modified datetime,
+                status TEXT DEFAULT '',
+                has_draft INTEGER DEFAULT 0
+            )
+        """)
+        conn.commit()
+        conn.close()
+
+        payload = json.dumps({
+            "notification": {
+                "card": {
+                    "summary": "Follow up",
+                    "body": "Due: 2026-12-05 - Task Empty Note",
+                    "actions": ["ubtms://notification?type=Activity&id=602&odoo_id=1"]
+                },
+                "data": {
+                    "model": "mail.activity",
+                    "record_id": 602,
+                    "summary": "Follow up",
+                    "due_date": "2026-12-05",
+                    "res_id": 301,
+                    "res_model": "project.task",
+                    "res_name": "Task Empty Note",
+                    "user_id": 42,
+                    "create_uid": 15,
+                    "assigner_id": 15,
+                    "assigner_name": "Jane Lead",
+                    "notes": ""
+                }
+            }
+        })
+
+        with patch.object(push_helper_mod, "get_db_path", return_value=tmp_db_path):
+            push_helper_mod.process_notification(payload)
+
+        conn = sqlite3.connect(tmp_db_path)
+        cur = conn.cursor()
+        cur.execute("SELECT notes FROM mail_activity_app WHERE odoo_record_id = 602")
+        row = cur.fetchone()
+        conn.close()
+        assert row is not None
+        assert row[0] == ""
+    finally:
+        if os.path.exists(tmp_db_path):
+            os.remove(tmp_db_path)
+
+
+def test_push_helper_resolves_avatar_for_banner_and_skips_svg():
+    """
+    Verify push-helper resolves custom raster avatar_128 from res_users_app for both
+    in-app payload and OS notification banner card.icon, while skipping Odoo SVG placeholders.
+    """
+    with tempfile.NamedTemporaryFile(suffix=".sqlite", delete=False) as f:
+        tmp_db_path = f.name
+
+    with tempfile.TemporaryDirectory() as tmp_cache_dir:
+        try:
+            conn = sqlite3.connect(tmp_db_path)
+            cur = conn.cursor()
+            cur.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, is_default INTEGER)")
+            cur.execute("INSERT INTO users (id, is_default) VALUES (1, 1)")
+            cur.execute(
+                "CREATE TABLE res_users_app (id INTEGER PRIMARY KEY, account_id INTEGER, odoo_record_id INTEGER, name TEXT, avatar_128 TEXT, status TEXT)"
+            )
+            png_avatar = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+            svg_avatar = "PD94bWwgdmVyc2lvbj0iMS4wIj8+PHN2Zy8+"
+            cur.execute(
+                "INSERT INTO res_users_app (account_id, odoo_record_id, name, avatar_128, status) VALUES (1, 15, 'Jane Photo', ?, '')",
+                (png_avatar,)
+            )
+            cur.execute(
+                "INSERT INTO res_users_app (account_id, odoo_record_id, name, avatar_128, status) VALUES (1, 16, 'Bob Svg', ?, '')",
+                (svg_avatar,)
+            )
+            conn.commit()
+            conn.close()
+
+            def build_push(rec_id, creator_id):
+                return json.dumps({
+                    "notification": {
+                        "card": {
+                            "summary": f"Assigned: Task {rec_id}",
+                            "body": "Project: Alpha",
+                            "icon": "assets/logo.png",
+                            "actions": [f"ubtms://notification?type=Task&id={rec_id}&odoo_id=1"]
+                        }
+                    },
+                    "data": {
+                        "record": {
+                            "model": "project.task",
+                            "record_id": rec_id,
+                            "name": f"Task {rec_id}",
+                            "project_id": 10,
+                            "project_name": "Alpha",
+                            "user_id": 20,
+                            "create_uid": creator_id,
+                            "account_id": 1
+                        }
+                    }
+                })
+
+            with patch.dict(os.environ, {"XDG_CACHE_HOME": tmp_cache_dir}), \
+                 patch.object(push_helper_mod, "get_db_path", return_value=tmp_db_path), \
+                 patch.object(push_helper_mod, "should_popup_notification", return_value=True), \
+                 patch.object(push_helper_mod, "check_client_burst_flood", return_value=(False, False)):
+                out_png = json.loads(push_helper_mod.process_notification(build_push(901, 15)))
+                out_svg = json.loads(push_helper_mod.process_notification(build_push(902, 16)))
+
+            icon_path = out_png["notification"]["card"]["icon"]
+            assert icon_path != "assets/logo.png"
+            assert icon_path.endswith(".png")
+            assert os.path.exists(icon_path)
+
+            assert out_svg["notification"]["card"]["icon"] == "assets/logo.png"
+
+            conn = sqlite3.connect(tmp_db_path)
+            cur = conn.cursor()
+            cur.execute("SELECT payload FROM notification WHERE message = 'Project: Alpha' ORDER BY id ASC")
+            rows = cur.fetchall()
+            conn.close()
+            assert len(rows) == 2
+
+            p_png = json.loads(rows[0][0])
+            p_svg = json.loads(rows[1][0])
+            assert p_png["assigner_avatar"] == png_avatar
+            assert p_png["assigner_name"] == "Jane Photo"
+            assert p_png["assigner_id"] == 15
+            assert "assigner_avatar" not in p_svg
+            assert p_svg["assigner_name"] == "Bob Svg"
+            assert p_svg["assigner_id"] == 16
+        finally:
+            if os.path.exists(tmp_db_path):
+                os.remove(tmp_db_path)
+
+
+
 
 
