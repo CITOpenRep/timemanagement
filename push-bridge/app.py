@@ -459,11 +459,20 @@ async def relay_odoo_notification(ubports_token: str, request: Request):
         "record_id": res_id,
         "name": notification_title,
         "summary": notification_title,
-        "description": notification_body,
-        "notes": notification_body
+        "description": notification_body
     }
     if isinstance(extra_data, dict):
         record_data.update(extra_data)
+    if "assigner_id" not in record_data:
+        raw_sender = record_data.get("create_uid")
+        if nav_type == "ProjectUpdate" and not raw_sender:
+            raw_sender = record_data.get("user_id")
+        if isinstance(raw_sender, (list, tuple)) and len(raw_sender) > 0:
+            if not record_data.get("assigner_name") and len(raw_sender) > 1:
+                record_data["assigner_name"] = raw_sender[1]
+            raw_sender = raw_sender[0]
+        if isinstance(raw_sender, int) and raw_sender > 0:
+            record_data["assigner_id"] = raw_sender
 
     try:
         conn = get_db()
@@ -814,7 +823,7 @@ def poll_single_legacy_subscription(sub_id: int, sub_dict: Dict[str, Any]) -> in
                     if raw_creator_id and raw_creator_id == uid:
                         logger.info("Self-notification filter: skipped activity %d created by subscriber UID %d", act_id, uid)
                         continue
-                    creator_id = raw_creator_id or uid
+                    creator_id = raw_creator_id
 
                     if not is_first_poll:
                         summary = act.get("summary") or "Odoo Activity"
@@ -900,10 +909,11 @@ def poll_single_legacy_subscription(sub_id: int, sub_dict: Dict[str, Any]) -> in
                             "user_id": assignee_id,
                             "assignee_name": assignee_name,
                             "create_uid": creator_id,
+                            "assigner_id": creator_id,
                             "assigner_name": creator_name,
                             "activity_type_id": act_type_id,
                             "activity_type_name": act_type_name,
-                            "notes": clean_and_truncate_text(act.get("note") or body, 1000),
+                            "notes": clean_and_truncate_text(act.get("note"), 1000),
                             "odoo_url": odoo_url,
                             "db": db,
                             "username": username,
@@ -1063,6 +1073,7 @@ def poll_single_legacy_subscription(sub_id: int, sub_dict: Dict[str, Any]) -> in
                             "user_id": uid,
                             "assignee_name": assignee_name,
                             "create_uid": creator_id,
+                            "assigner_id": creator_id,
                             "assigner_name": creator_name,
                             "deadline": task.get("date_deadline"),
                             "start_date": task.get("planned_date_start"),
@@ -1239,6 +1250,7 @@ def poll_single_legacy_subscription(sub_id: int, sub_dict: Dict[str, Any]) -> in
                             "user_id": author_id,
                             "user_name": author_name,
                             "create_uid": creator_id,
+                            "assigner_id": creator_id,
                             "assigner_name": creator_name,
                             "date": up.get("date"),
                             "description": clean_and_truncate_text(up.get("description"), 1000),
@@ -1322,6 +1334,7 @@ def poll_single_legacy_subscription(sub_id: int, sub_dict: Dict[str, Any]) -> in
                             "user_id": manager_id,
                             "manager_name": manager_name,
                             "create_uid": creator_id,
+                            "assigner_id": creator_id,
                             "assigner_name": creator_name,
                             "start_date": p.get("date_start"),
                             "end_date": p.get("date"),

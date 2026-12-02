@@ -76,6 +76,17 @@ class ProjectUpdate(models.Model):
         deep_link = f"ubtms://notification?type=ProjectUpdate&id={update.id}&odoo_id=1"
         expire_on = (datetime.now(timezone.utc) + timedelta(hours=24)).strftime('%Y-%m-%dT%H:%M:%SZ')
 
+        author_obj = getattr(update, 'user_id', False)
+        create_obj = getattr(update, 'create_uid', False)
+        sender_obj = create_obj or author_obj
+        author_id = author_obj.id if author_obj and getattr(author_obj, 'id', None) else False
+        creator_id = create_obj.id if create_obj and getattr(create_obj, 'id', None) else False
+        sender_id = creator_id or author_id
+        raw_sender_name = getattr(sender_obj, 'name', '') if sender_obj else ''
+        sender_name = raw_sender_name if isinstance(raw_sender_name, str) else ''
+        raw_user_name = getattr(author_obj, 'name', '') if author_obj else ''
+        user_name = raw_user_name if isinstance(raw_user_name, str) else ''
+
         record = {
             'model': 'project.update',
             'record_id': update.id,
@@ -88,8 +99,11 @@ class ProjectUpdate(models.Model):
             'date': str(getattr(update, 'date', '') or ''),
             'project_id': project.id if project else False,
             'project_name': project_name,
-            'user_id': update.user_id.id if getattr(update, 'user_id', False) else False,
-            'create_uid': update.create_uid.id if getattr(update, 'create_uid', False) else False,
+            'user_id': author_id,
+            'user_name': user_name,
+            'create_uid': creator_id,
+            'assigner_id': sender_id,
+            'assigner_name': sender_name,
         }
 
         card = {

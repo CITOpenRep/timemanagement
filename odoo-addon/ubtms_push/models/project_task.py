@@ -48,6 +48,9 @@ class ProjectTask(models.Model):
             deep_link = f"ubtms://notification?type=Task&id={task.id}&odoo_id=1"
             expire_on = (datetime.now(timezone.utc) + timedelta(hours=24)).strftime('%Y-%m-%dT%H:%M:%SZ')
 
+            raw_creator_name = getattr(create_uid_obj, 'name', '') if create_uid_obj else ''
+            creator_name = raw_creator_name if isinstance(raw_creator_name, str) else ''
+
             record = {
                 'model': 'project.task',
                 'record_id': task.id,
@@ -62,6 +65,8 @@ class ProjectTask(models.Model):
                 'priority': getattr(task, 'priority', '0') or '0',
                 'user_id': user.id if user else False,
                 'create_uid': creator_id,
+                'assigner_id': creator_id,
+                'assigner_name': creator_name,
             }
 
             card = {

@@ -89,6 +89,7 @@ def test_relay_encrypted_webpush(mock_post):
     assert sent_payload["data"]["notification"]["card"]["summary"] == "Activity Assigned"
     assert sent_payload["data"]["notification"]["card"]["body"] == "Review Odoo PR"
     assert sent_payload["data"]["notification"]["card"]["icon"] == "assets/logo.png"
+    assert "notes" not in sent_payload["data"]["record"]
 
 
 def test_legacy_lifecycle_and_polling():
@@ -184,9 +185,16 @@ def test_legacy_lifecycle_and_polling():
         assert poll_res2.status_code == 200
         assert poll_res2.json()["notifications_sent"] == 4
 
-        # Check UBports payload
+        # Check UBports payload: empty activity note stays empty instead of using Due body
         assert mock_ubports.called
         assert mock_ubports.call_count == 4
+        act_call = next(
+            call.kwargs["json"]["data"]
+            for call in mock_ubports.call_args_list
+            if call.kwargs["json"]["data"].get("record", {}).get("model") == "mail.activity"
+        )
+        assert act_call["notification"]["card"]["body"] == "Due: 2026-11-04 - Project Beta"
+        assert act_call["record"]["notes"] == ""
 
     # 4. Unregister
     unreg_res = client.post("/v1/legacy/unregister", json={

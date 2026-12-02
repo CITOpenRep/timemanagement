@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 import requests
 from odoo import api, models
@@ -46,6 +47,12 @@ class MailActivity(models.Model):
         summary = activity.summary or (activity.activity_type_id.name if activity.activity_type_id else '') or 'New Activity'
         deadline = str(activity.date_deadline or 'Today')
         res_name = activity.res_name or ''
+        raw_note = getattr(activity, 'note', '')
+        notes_text = ''
+        if isinstance(raw_note, str) and raw_note.strip():
+            notes_text = ' '.join(re.sub(r'<[^>]+>', ' ', raw_note).split())[:1000]
+        raw_creator_name = getattr(create_uid_obj, 'name', '') if create_uid_obj else ''
+        creator_name = raw_creator_name if isinstance(raw_creator_name, str) else ''
         deep_link = f"ubtms://notification?type=Activity&id={activity.id}&odoo_id=1"
         expire_on = (datetime.now(timezone.utc) + timedelta(hours=24)).strftime('%Y-%m-%dT%H:%M:%SZ')
 
@@ -60,6 +67,9 @@ class MailActivity(models.Model):
             'res_id': getattr(activity, 'res_id', 0) or 0,
             'user_id': user.id if user else False,
             'create_uid': creator_id,
+            'assigner_id': creator_id,
+            'assigner_name': creator_name,
+            'notes': notes_text,
         }
 
         card = {
