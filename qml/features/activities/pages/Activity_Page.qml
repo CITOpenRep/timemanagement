@@ -299,9 +299,9 @@ Page {
                 hasMoreItems = false; 
 
                 if (filterByProject) {
-                    allActivities = Activity.getActivitiesForProject(projectOdooRecordId, projectAccountId);
+                    allActivities = Activity.getActivitiesForProject(projectOdooRecordId, projectAccountId, isDoneFilter);
                 } else if (filterByTasks) {
-                    allActivities = Activity.getActivitiesForTask(taskOdooRecordId, projectAccountId);
+                    allActivities = Activity.getActivitiesForTask(taskOdooRecordId, projectAccountId, isDoneFilter);
                 } else {
                     var accountIdForFilter = (filterByAccount && currentAccountId >= 0) ? currentAccountId : -1;
                     allActivities = Activity.getFilteredActivities(currentFilter, currentSearchQuery, accountIdForFilter);

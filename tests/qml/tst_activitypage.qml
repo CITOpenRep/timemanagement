@@ -64,10 +64,22 @@ MainView {
             return ids;
         }
 
+        function collectSummaries() {
+            var model = findListModel(activityPage);
+            verify(model !== null);
+            var summaries = [];
+            for (var i = 0; i < model.count; i++) {
+                summaries.push(model.get(i).summary);
+            }
+            return summaries;
+        }
+
         function clearTestData() {
             var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
             db.transaction(function (tx) {
                 tx.executeSql("DELETE FROM mail_activity_app WHERE id >= 90000 OR account_id >= 900");
+                tx.executeSql("DELETE FROM project_task_app WHERE account_id >= 900");
+                tx.executeSql("DELETE FROM project_project_app WHERE account_id >= 900");
                 tx.executeSql("DELETE FROM res_users_app WHERE account_id >= 900");
                 tx.executeSql("DELETE FROM users WHERE id >= 900");
             });
@@ -175,6 +187,66 @@ MainView {
             compare(activityPage.selectedAccountId, 902);
             compare(activityPage.filterByAccount, true);
             compare(collectAccountIds(), [902]);
+        }
+
+        function test_taskAndProjectDoneTabsShowOnlyDoneActivities() {
+            var today = todayIso();
+            var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
+            db.transaction(function (tx) {
+                tx.executeSql(
+                    "INSERT INTO project_project_app (id, account_id, name, odoo_record_id, status) VALUES (?, ?, ?, ?, ?)",
+                    [9010, 901, "Scoped Project", 701, ""]
+                );
+                tx.executeSql(
+                    "INSERT INTO project_task_app (id, account_id, name, project_id, odoo_record_id, status) VALUES (?, ?, ?, ?, ?, ?)",
+                    [9011, 901, "Scoped Task", 701, 801, ""]
+                );
+                tx.executeSql(
+                    "INSERT INTO mail_activity_app (id, account_id, activity_type_id, summary, due_date, user_id, resModel, link_id, state, odoo_record_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [90301, 901, 1, "Task Open Activity", today, 501, "project.task", 801, "planned", 90301]
+                );
+                tx.executeSql(
+                    "INSERT INTO mail_activity_app (id, account_id, activity_type_id, summary, due_date, user_id, resModel, link_id, state, odoo_record_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [90302, 901, 1, "Task Done Activity", today, 501, "project.task", 801, "done", 90302]
+                );
+                tx.executeSql(
+                    "INSERT INTO mail_activity_app (id, account_id, activity_type_id, summary, due_date, user_id, resModel, link_id, state, odoo_record_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [90303, 901, 1, "Other Task Done Activity", today, 501, "project.task", 802, "done", 90303]
+                );
+                tx.executeSql(
+                    "INSERT INTO mail_activity_app (id, account_id, activity_type_id, summary, due_date, user_id, resModel, link_id, state, odoo_record_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [90304, 901, 1, "Project Open Activity", today, 501, "project.project", 701, "planned", 90304]
+                );
+                tx.executeSql(
+                    "INSERT INTO mail_activity_app (id, account_id, activity_type_id, summary, due_date, user_id, resModel, link_id, state, odoo_record_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [90305, 901, 1, "Project Done Activity", today, 501, "project.project", 701, "done", 90305]
+                );
+            });
+
+            // Task-level Done tab must show only done activities for that task.
+            activityPage.filterByProject = false;
+            activityPage.filterByTasks = true;
+            activityPage.taskOdooRecordId = 801;
+            activityPage.projectAccountId = 901;
+            activityPage.currentFilter = "done";
+            activityPage.get_activity_list();
+            waitForActivitiesLoaded();
+            compare(collectSummaries(), ["Task Done Activity"]);
+
+            // Task-level All tab must continue to show only incomplete activities.
+            activityPage.currentFilter = "all";
+            activityPage.get_activity_list();
+            waitForActivitiesLoaded();
+            compare(collectSummaries(), ["Task Open Activity"]);
+
+            // Project-level Done tab must show only done activities for that project.
+            activityPage.filterByTasks = false;
+            activityPage.filterByProject = true;
+            activityPage.projectOdooRecordId = 701;
+            activityPage.currentFilter = "done";
+            activityPage.get_activity_list();
+            waitForActivitiesLoaded();
+            compare(collectSummaries(), ["Project Done Activity"]);
         }
     }
 }

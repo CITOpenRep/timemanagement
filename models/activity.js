@@ -983,14 +983,19 @@ function createFollowupActivity(account_id, activityId) {
  * @function getActivitiesForProject
  * @param {number} projectOdooRecordId - The odoo_record_id of the project
  * @param {number} accountId - The account ID
+ * @param {boolean} [onlyDone=false] - When true, returns only activities in state 'done'
  * @returns {Array<Object>} A list of activity objects linked to the specified project.
  */
-function getActivitiesForProject(projectOdooRecordId, accountId) {
+function getActivitiesForProject(projectOdooRecordId, accountId, onlyDone) {
     var activityList = [];
 
     try {
         var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
         var projectColorMap = {};
+        var stateCondition = onlyDone
+            ? "LOWER(TRIM(COALESCE(a.state, ''))) = 'done'"
+            : "LOWER(TRIM(COALESCE(a.state, ''))) != 'done'";
+        var orderClause = onlyDone ? "ORDER BY a.due_date DESC" : "ORDER BY a.due_date ASC";
 
         db.transaction(function (tx) {
             // Step 1: Build project color map
@@ -1003,12 +1008,12 @@ function getActivitiesForProject(projectOdooRecordId, accountId) {
             // Step 2: Fetch activities linked directly to the specific project
             var rs = tx.executeSql(`
                 SELECT DISTINCT a.* FROM mail_activity_app a
-                WHERE a.account_id = ? 
-                AND LOWER(TRIM(COALESCE(a.state, ''))) != 'done'
+                WHERE a.account_id = ?
+                AND ${stateCondition}
                 AND (a.status IS NULL OR a.status != 'deleted')
                 AND a.resModel = 'project.project'
                 AND a.link_id = ?
-                ORDER BY a.due_date ASC
+                ${orderClause}
             `, [accountId, projectOdooRecordId]);
 
             for (var i = 0; i < rs.rows.length; i++) {
@@ -1144,12 +1149,16 @@ function getActivitiesForProjectPaginated(projectOdooRecordId, accountId, limit,
     };
 }
 
-function getActivitiesForTask(taskOdooRecordId, accountId) {
+function getActivitiesForTask(taskOdooRecordId, accountId, onlyDone) {
     var activityList = [];
 
     try {
         var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
         var projectColorMap = {};
+        var stateCondition = onlyDone
+            ? "LOWER(TRIM(COALESCE(state, ''))) = 'done'"
+            : "LOWER(TRIM(COALESCE(state, ''))) != 'done'";
+        var orderClause = onlyDone ? "ORDER BY due_date DESC" : "ORDER BY due_date ASC";
 
         db.transaction(function (tx) {
             // Build project color map
@@ -1169,30 +1178,16 @@ function getActivitiesForTask(taskOdooRecordId, accountId) {
                 taskProjectId = taskRs.rows.item(0).project_id;
             }
 
-            var query = "";
-            var params = [];
-
-            // If accountId is provided, filter by it
-            if (accountId !== undefined && accountId !== null && accountId >= 0) {
-                query = `
-                    SELECT * FROM mail_activity_app
-                    WHERE resModel = 'project.task' 
-                    AND link_id = ?
-                    AND account_id = ?
-                    AND LOWER(TRIM(COALESCE(state, ''))) != 'done'
-                    AND (status IS NULL OR status != 'deleted')
-                    ORDER BY due_date ASC`;
-                params = [taskOdooRecordId, accountId];
-            } else {
-                query = `
-                    SELECT * FROM mail_activity_app
-                    WHERE resModel = 'project.task' 
-                    AND link_id = ?
-                    AND LOWER(TRIM(COALESCE(state, ''))) != 'done'
-                    AND (status IS NULL OR status != 'deleted')
-                    ORDER BY due_date ASC`;
-                params = [taskOdooRecordId];
-            }
+            var hasAccountFilter = (accountId !== undefined && accountId !== null && accountId >= 0);
+            var query = `
+                SELECT * FROM mail_activity_app
+                WHERE resModel = 'project.task'
+                AND link_id = ?` +
+                (hasAccountFilter ? "\n                AND account_id = ?" : "") +
+                `\n                AND ${stateCondition}
+                AND (status IS NULL OR status != 'deleted')
+                ${orderClause}`;
+            var params = hasAccountFilter ? [taskOdooRecordId, accountId] : [taskOdooRecordId];
 
             var rs = tx.executeSql(query, params);
             Logger.debug("Activity", "getActivitiesForTask: Found", rs.rows.length, "activities for task:", taskOdooRecordId)
