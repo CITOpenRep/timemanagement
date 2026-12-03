@@ -40,6 +40,7 @@ Item {
     property int selectedAccountId: accountPicker.selectedAccountId
     property var selectedUserId: -1
     property bool autoRefreshOnAccountChange: true
+    property bool autoLoadOnCompleted: true
 
     property alias chartTitleText: chartTitle.text
     property alias series: pieSeries
@@ -287,6 +288,9 @@ Item {
     }
 
     Component.onCompleted: {
+        if (!autoLoadOnCompleted) {
+            return;
+        }
         var filterData = Global.getDateRangeFilter();
         var sDate = (filterData && filterData.isFiltered) ? filterData.startDate : "";
         var eDate = (filterData && filterData.isFiltered) ? filterData.endDate : "";

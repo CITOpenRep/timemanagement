@@ -41,6 +41,8 @@ Item {
     property int selectedAccountId: (typeof accountPicker !== "undefined" && accountPicker && accountPicker.selectedAccountId !== undefined) ? accountPicker.selectedAccountId : -1
     property var selectedUserId: -1
     property bool autoRefreshOnAccountChange: true
+    property bool autoLoadOnCompleted: true
+    property bool autoRefreshOnVisible: true
     property string quadrant1Hours: "0"
     property string quadrant2Hours: "0"
     property string quadrant3Hours: "0"
@@ -497,10 +499,12 @@ Item {
     }
 
     Component.onCompleted: {
-        refreshQuadrants();
+        if (autoLoadOnCompleted) {
+            refreshQuadrants();
+        }
     }
     onVisibleChanged: {
-        if (visible) {
+        if (visible && autoRefreshOnVisible) {
             refreshQuadrants();
         }
     }
