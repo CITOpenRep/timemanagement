@@ -65,6 +65,7 @@ tests/
 │   ├── tst_ehowerindicator.qml    # Test suite for EHowerIndicator quadrant key normalization and quadrant colors
 │   ├── tst_filterableheadercontents.qml # Test suite for FilterableHeaderContents filter state integration
 │   ├── tst_formdrafthandler.qml   # Test suite for FormDraftHandler draft autosave, change tracking, and unsaved changes
+│   ├── tst_headeractionbutton.qml # Test suite for HeaderActionButton active filter indicator dot
 │   ├── tst_globaltimerwidget.qml  # Test suite for GlobalTimerWidget system component
 │   ├── tst_imagepreviewer.qml     # Test suite for ImagePreviewer image display, close actions, and download states
 │   ├── tst_infobar.qml            # Test suite for InfoBar feedback component

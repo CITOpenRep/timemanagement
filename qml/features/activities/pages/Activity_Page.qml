@@ -77,8 +77,14 @@ Page {
             }
         ]
 
+        trailingActionBar.delegate: Component {
+            HeaderActionButton {
+                action: modelData
+            }
+        }
         trailingActionBar.actions: [
             Action {
+                property bool isActive: listheader.showSearchBox || currentSearchQuery !== ""
                 iconName: "search"
                 text: "Search"
                 onTriggered: {
@@ -95,6 +101,8 @@ Page {
                 }
             },
             Action {
+                property bool isActive: filterByAssignees && selectedAssigneeIds && selectedAssigneeIds.length > 0
+                property int badgeCount: isActive ? selectedAssigneeIds.length : 0
                 iconName: (filterByAssignees && selectedAssigneeIds && selectedAssigneeIds.length > 0) ? "contact-group" : "filters"
                 text: "Filter by Assignees"
                 onTriggered: {

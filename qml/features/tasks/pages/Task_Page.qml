@@ -87,6 +87,11 @@ Page {
         }
 
         trailingActionBar.numberOfSlots: 4
+        trailingActionBar.delegate: Component {
+            HeaderActionButton {
+                action: modelData
+            }
+        }
 
         trailingActionBar.actions: [
             Action {
@@ -107,6 +112,7 @@ Page {
                 }
             },
              Action {
+                property bool isActive: tasklist.flatViewMode
                 iconName: tasklist.flatViewMode ? "view-list-symbolic" : "view-grid-symbolic"
                 text: tasklist.flatViewMode ? i18n.dtr("ubtms", "Tree View") : i18n.dtr("ubtms", "Flat View")
                 onTriggered: {
@@ -114,6 +120,7 @@ Page {
                 }
             },
             Action {
+                property bool isActive: taskListHeader.showSearchBox || currentSearchQuery !== ""
                 iconName: "search"
                 text: "Search"
                 onTriggered: {
@@ -121,6 +128,8 @@ Page {
                 }
             },
             Action {
+                property bool isActive: filterByAssignees && selectedAssigneeIds && selectedAssigneeIds.length > 0
+                property int badgeCount: isActive ? selectedAssigneeIds.length : 0
                 iconName: (filterByAssignees && selectedAssigneeIds && selectedAssigneeIds.length > 0) ? "contact-group" : "filters"
                 text: "Filter by Assignees"
                 onTriggered: {

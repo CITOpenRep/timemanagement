@@ -14,6 +14,7 @@ EmptyState 1.0 feedback/EmptyState.qml
 EHower 1.0 visualization/EHower.qml
 EHowerIndicator 1.0 visualization/EHowerIndicator.qml
 FormDraftHandler 1.0 workflow/FormDraftHandler.qml
+HeaderActionButton 1.0 navigation/HeaderActionButton.qml
 HeaderTitleWithSync 1.0 feedback/HeaderTitleWithSync.qml
 GlobalTimerWidget 1.0 system/GlobalTimerWidget.qml
 ImagePreviewer 1.0 system/ImagePreviewer.qml

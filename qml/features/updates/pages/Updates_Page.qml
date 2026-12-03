@@ -96,8 +96,14 @@ Page {
             }
         ]
 
+        trailingActionBar.delegate: Component {
+            HeaderActionButton {
+                action: modelData
+            }
+        }
         trailingActionBar.actions: [
             Action {
+                property bool isActive: updatesListHeader.showSearchBox || currentSearchQuery !== ""
                 iconName: "search"
                 text: i18n.dtr("ubtms", "Search")
                 onTriggered: {

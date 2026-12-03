@@ -191,6 +191,11 @@ Page {
         ]
 
         trailingActionBar.numberOfSlots: 6
+        trailingActionBar.delegate: Component {
+            HeaderActionButton {
+                action: modelData
+            }
+        }
         trailingActionBar.actions: [
             Action {
                 id: infoAction
@@ -227,6 +232,8 @@ Page {
             },
             Action {
                 id: userFilterAction
+                property bool isActive: Array.isArray(selectedUserId) ? selectedUserId.length > 0 : (selectedUserId !== undefined && selectedUserId !== null && selectedUserId !== -1)
+                property int badgeCount: Array.isArray(selectedUserId) ? selectedUserId.length : (isActive ? 1 : 0)
                 iconName: (Array.isArray(selectedUserId) && selectedUserId.length > 1) ? "contact-group" : "contact"
                 text: selectedUserName ? selectedUserName : i18n.dtr("ubtms", "All Users")
                 visible: !headerContents.showDateFilter && isUserFilterVisible
@@ -236,6 +243,7 @@ Page {
             },
             Action {
                 id: filterAction
+                property bool isActive: typeof headerContents.dateFilter !== "undefined" && !!headerContents.dateFilter.isFiltered
                 iconName: "filters"
                 text: (typeof headerContents.dateFilter !== "undefined" && headerContents.dateFilter.isFiltered) ? 
                       i18n.dtr("ubtms", "Filter (Active)") : 

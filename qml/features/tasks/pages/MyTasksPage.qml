@@ -71,6 +71,11 @@ Page {
             title: myTasksPage.title
         }
         trailingActionBar.numberOfSlots: 5
+        trailingActionBar.delegate: Component {
+            HeaderActionButton {
+                action: modelData
+            }
+        }
         trailingActionBar.actions: [
             Action {
                 iconName: "add"
@@ -90,11 +95,13 @@ Page {
                 }
             },
             Action {
+                property bool isActive: myTasksList.flatViewMode
                 iconName: myTasksList.flatViewMode ? "view-list-symbolic" : "view-grid-symbolic"
                 text: myTasksList.flatViewMode ? i18n.dtr("ubtms", "Tree View") : i18n.dtr("ubtms", "Flat View")
                 onTriggered: myTasksList.toggleFlatView()
             },
             Action {
+                property bool isActive: myTaskListHeader.showSearchBox || currentSearchQuery !== ""
                 iconName: "search"
                 text: "Search"
                 onTriggered: myTaskListHeader.toggleSearchVisibility()
@@ -111,6 +118,7 @@ Page {
                 }
             },
             Action {
+                property bool isActive: showFoldedTasks
                 iconName: showFoldedTasks ? "close" : "filters"
                 text: showFoldedTasks ? "Hide Closed" : "Show Closed"
                 onTriggered: {
