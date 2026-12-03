@@ -206,8 +206,8 @@ Item {
         var text = String(hoursValue);
         if (text.indexOf(":") !== -1) {
             var parts = text.split(":");
-            var hours = Number(parts[0] || 0);
-            var minutes = Number(parts[1] || 0);
+            var hours = Number(parts[0]) || 0;
+            var minutes = Number(parts[1]) || 0;
             return hours + (minutes / 60);
         }
 

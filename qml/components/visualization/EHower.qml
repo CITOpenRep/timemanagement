@@ -31,6 +31,7 @@ import "../../../models/constants.js" as AppConst
 import QtQuick.LocalStorage 2.7 as Sql
 import "../../../models/accounts.js" as Accounts
 import "../../../models/global.js" as Global
+import "../../features/dashboard/js/chartUtils.js" as ChartUtils
 import ".."
 
 Item {
@@ -132,10 +133,10 @@ Item {
         }
 
         return {
-            1: Math.round(quadrantHours[1]).toString(),
-            2: Math.round(quadrantHours[2]).toString(),
-            3: Math.round(quadrantHours[3]).toString(),
-            4: Math.round(quadrantHours[4]).toString()
+            1: ChartUtils.formatWholeHours(quadrantHours[1]),
+            2: ChartUtils.formatWholeHours(quadrantHours[2]),
+            3: ChartUtils.formatWholeHours(quadrantHours[3]),
+            4: ChartUtils.formatWholeHours(quadrantHours[4])
         };
     }
 
@@ -274,6 +275,7 @@ Item {
 
                     Column {
                         anchors.centerIn: parent
+                        width: parent.width - units.gu(2)
                         spacing: units.gu(1)
                         Image {
                             source: "../../images/q1.png"
@@ -293,12 +295,14 @@ Item {
                         }
 
                         Text {
+                            width: parent.width
                             text: quadrant1Hours
                             font.pixelSize: units.gu(5)
+                            minimumPixelSize: units.gu(2)
+                            fontSizeMode: Text.HorizontalFit
                             font.bold: true
                             color: "white"
                             horizontalAlignment: Text.AlignHCenter
-                            anchors.horizontalCenter: parent.horizontalCenter
                         }
                     }
                 }
@@ -332,6 +336,7 @@ Item {
 
                     Column {
                         anchors.centerIn: parent
+                        width: parent.width - units.gu(2)
                         spacing: units.gu(1)
                         Image {
                             source: "../../images/q2.png"
@@ -350,12 +355,14 @@ Item {
                         }
 
                         Text {
+                            width: parent.width
                             text: quadrant2Hours
                             font.pixelSize: units.gu(5)
+                            minimumPixelSize: units.gu(2)
+                            fontSizeMode: Text.HorizontalFit
                             font.bold: true
                             color: "white"
                             horizontalAlignment: Text.AlignHCenter
-                            anchors.horizontalCenter: parent.horizontalCenter
                         }
                     }
                 }
@@ -389,6 +396,7 @@ Item {
 
                     Column {
                         anchors.centerIn: parent
+                        width: parent.width - units.gu(2)
                         spacing: units.gu(1)
                         Image {
                             source: "../../images/q3.png"
@@ -408,12 +416,14 @@ Item {
                         }
 
                         Text {
+                            width: parent.width
                             text: quadrant3Hours
                             font.pixelSize: units.gu(5)
+                            minimumPixelSize: units.gu(2)
+                            fontSizeMode: Text.HorizontalFit
                             font.bold: true
                             color: "white"
                             horizontalAlignment: Text.AlignHCenter
-                            anchors.horizontalCenter: parent.horizontalCenter
                         }
                     }
                 }
@@ -447,6 +457,7 @@ Item {
 
                     Column {
                         anchors.centerIn: parent
+                        width: parent.width - units.gu(2)
                         spacing: units.gu(1)
                         Image {
                             source: "../../images/q4.png"
@@ -465,12 +476,14 @@ Item {
                         }
 
                         Text {
+                            width: parent.width
                             text: quadrant4Hours
                             font.pixelSize: units.gu(5)
+                            minimumPixelSize: units.gu(2)
+                            fontSizeMode: Text.HorizontalFit
                             font.bold: true
                             color: "white"
                             horizontalAlignment: Text.AlignHCenter
-                            anchors.horizontalCenter: parent.horizontalCenter
                         }
                     }
                 }

@@ -1,6 +1,30 @@
 // Utility helpers for formatting, percentages, and client-side chart sorting.
 function formatHours(hours) {
-    return Number(hours || 0).toFixed(1) + " h";
+    return formatLogDuration(hours);
+}
+
+function formatDurationHM(hours) {
+    var h = Number(hours || 0);
+    if (isNaN(h) || h < 0) {
+        h = 0;
+    }
+    var totalMinutes = Math.round(h * 60);
+    var wholeHours = Math.floor(totalMinutes / 60);
+    var minutes = totalMinutes % 60;
+    return wholeHours + ":" + (minutes < 10 ? "0" : "") + minutes;
+}
+
+function formatWholeHours(hours) {
+    var h = Number(hours || 0);
+    if (isNaN(h) || h < 0) {
+        h = 0;
+    }
+    var totalMinutes = Math.round(h * 60);
+    return Math.floor(totalMinutes / 60).toString();
+}
+
+function formatLogDuration(hours) {
+    return formatDurationHM(hours) + " H";
 }
 
 function calcPercent(value, total) {
@@ -45,11 +69,12 @@ function maxProjectHours(projects) {
     return maxHours;
 }
 
-function projectSubtitle(project, taskCount) {
+function projectSubtitle(project, taskCount, totalHours) {
     if (!project) {
         return "";
     }
-    return String(taskCount || 0) + " tasks | " + formatHours(project.totalHours || 0);
+    var hours = (totalHours !== undefined && totalHours !== null) ? totalHours : (project.totalHours || 0);
+    return String(taskCount || 0) + " tasks | " + formatHours(hours);
 }
 
 function topTasks(tasks, count) {

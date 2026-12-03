@@ -47,16 +47,35 @@ Item {
         return "#E95420";
     }
 
+    function sumLogHours(logs) {
+        var totalMinutes = 0;
+        for (var i = 0; i < logs.length; i++) {
+            var h = Number(logs[i].hours || 0);
+            if (!isNaN(h) && h > 0) {
+                totalMinutes += Math.round(h * 60);
+            }
+        }
+        return totalMinutes / 60;
+    }
+
     readonly property real selectedTaskSpentHours: {
         if (!selectedTask) return 0;
         if (selectedTaskLogs && selectedTaskLogs.length > 0) {
-            var sum = 0;
-            for (var i = 0; i < selectedTaskLogs.length; i++) {
-                sum += Number(selectedTaskLogs[i].hours || 0);
-            }
-            return sum;
+            return sumLogHours(selectedTaskLogs);
         }
         return Number(selectedTask.totalHours || 0);
+    }
+
+    readonly property real selectedProjectSpentHours: {
+        if (!selectedProject) return 0;
+        if (selectedProjectTasks && selectedProjectTasks.length > 0) {
+            var sumMinutes = 0;
+            for (var i = 0; i < selectedProjectTasks.length; i++) {
+                sumMinutes += Math.round(Number(selectedProjectTasks[i].totalHours || 0) * 60);
+            }
+            return sumMinutes / 60;
+        }
+        return Number(selectedProject.totalHours || 0);
     }
 
     function openProject(projectData) {
@@ -73,8 +92,12 @@ Item {
     function openTask(taskData) {
         if (!selectedProject || !taskData) return;
         selectedTask = taskData;
-        selectedTask.projectTotalHours = Number(selectedProject.totalHours || 0);
+        selectedTask.projectTotalHours = root.selectedProjectSpentHours;
         selectedTaskLogs = taskLogsProvider ? (taskLogsProvider(selectedProject.id, taskData.id, taskData) || []) : [];
+        if (selectedTaskLogs && selectedTaskLogs.length > 0) {
+            taskData.totalHours = selectedTaskSpentHours;
+            selectedTask.totalHours = selectedTaskSpentHours;
+        }
         selectedTask.logs = selectedTaskLogs;
         currentView = "task";
         taskOpened(selectedProject.id, taskData.id);
@@ -142,14 +165,14 @@ Item {
                 selectedTaskLogs = taskLogsProvider ? (taskLogsProvider(selectedProject.id, selectedTask.id, selectedTask) || []) : [];
                 if (selectedTask) {
                     var updatedSelectedTask = Object.assign({}, selectedTask);
-                    updatedSelectedTask.projectTotalHours = Number(selectedProject.totalHours || 0);
+                    updatedSelectedTask.projectTotalHours = root.selectedProjectSpentHours;
                     updatedSelectedTask.logs = selectedTaskLogs;
                     if (selectedTaskLogs && selectedTaskLogs.length > 0) {
-                        var totalLogHours = 0;
-                        for (var l = 0; l < selectedTaskLogs.length; l++) {
-                            totalLogHours += Number(selectedTaskLogs[l].hours || 0);
+                        var exactLogHours = sumLogHours(selectedTaskLogs);
+                        updatedSelectedTask.totalHours = exactLogHours;
+                        if (updatedTask) {
+                            updatedTask.totalHours = exactLogHours;
                         }
-                        updatedSelectedTask.totalHours = totalLogHours;
                     } else if (!updatedTask) {
                         updatedSelectedTask.totalHours = 0;
                     }
@@ -261,7 +284,7 @@ Item {
                     Label {
                         width: parent.width
                         text: root.currentView === "projects" ? ChartUtils.formatHours(root.portfolioTotalHours)
-                             : root.currentView === "project" ? ChartUtils.projectSubtitle(root.selectedProject, root.selectedProjectTasks.length)
+                             : root.currentView === "project" ? ChartUtils.projectSubtitle(root.selectedProject, root.selectedProjectTasks.length, root.selectedProjectSpentHours)
                              : (root.selectedProject ? root.selectedProject.name : "")
                         color: Theme.palette.normal.backgroundText
                         font.pixelSize: units.dp(12)
@@ -473,9 +496,9 @@ Item {
 
                         Repeater {
                             model: [
-                                { label: i18n.dtr("ubtms", "TOTAL"), value: ChartUtils.formatHours(root.selectedProject ? root.selectedProject.totalHours : 0), accent: true },
+                                { label: i18n.dtr("ubtms", "TOTAL"), value: ChartUtils.formatHours(root.selectedProjectSpentHours), accent: true },
                                 { label: i18n.dtr("ubtms", "TASKS"), value: String(root.selectedProjectTasks.length), accent: false },
-                                { label: i18n.dtr("ubtms", "AVERAGE"), value: ChartUtils.averageLabel(root.selectedProject ? root.selectedProject.totalHours : 0, root.selectedProjectTasks.length), accent: false },
+                                { label: i18n.dtr("ubtms", "AVERAGE"), value: ChartUtils.averageLabel(root.selectedProjectSpentHours, root.selectedProjectTasks.length), accent: false },
                                 { label: i18n.dtr("ubtms", "TOP TASK"), value: ChartUtils.topTaskName(root.selectedProjectTasks), accent: false }
                             ]
 
@@ -538,7 +561,7 @@ Item {
                     delegate: DashboardComponents.TaskRow {
                         width: ListView.view.width
                         taskData: modelData
-                        projectTotalHours: root.selectedProject ? root.selectedProject.totalHours : 0
+                        projectTotalHours: root.selectedProjectSpentHours
                         accentColour: root.activeAccent
                         onClicked: root.openTask(modelData)
                     }
@@ -639,7 +662,7 @@ Item {
                                 }
 
                                 Label {
-                                    text: ChartUtils.formatHours(root.selectedTaskSpentHours)
+                                    text: ChartUtils.formatLogDuration(root.selectedTaskSpentHours)
                                     color: root.summaryAccentTextColor
                                     font.bold: true
                                     font.pixelSize: units.dp(20)
@@ -665,7 +688,7 @@ Item {
                                 }
 
                                 Label {
-                                    text: ChartUtils.percentLabel(root.selectedTaskSpentHours, root.selectedProject ? root.selectedProject.totalHours : 0)
+                                    text: ChartUtils.percentLabel(root.selectedTaskSpentHours, root.selectedProjectSpentHours)
                                     color: root.summaryPrimaryTextColor
                                     font.bold: true
                                     font.pixelSize: units.dp(20)
@@ -826,7 +849,7 @@ Item {
                                 }
 
                                 Label {
-                                    text: ChartUtils.formatHours(modelData.hours || 0)
+                                    text: ChartUtils.formatLogDuration(modelData.hours)
                                     color: root.activeAccent
                                     font.bold: true
                                     font.pixelSize: units.dp(15)

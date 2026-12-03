@@ -1403,7 +1403,7 @@ function getProjectSpentHoursList(is_work_state, accountId, startDate, endDate, 
                 resultList.push({
                     project_id: row.project_id,
                     name: fullProjectName + " (" + accountName + ")",
-                    spentHours: parseFloat((parseFloat(row.total_spent || 0)).toFixed(1)),
+                    spentHours: parseFloat(row.total_spent || 0),
                     account_id: row.account_id,
                     account_name: accountName,
                     original_project_name: fullProjectName
@@ -1461,7 +1461,7 @@ function getProjectSpentHoursList(is_work_state, accountId, startDate, endDate, 
                 resultList.push({
                     project_id: r.project_id,
                     name: fullProjectNameSingle,
-                    spentHours: parseFloat((parseFloat(r.total_spent || 0)).toFixed(1)),
+                    spentHours: parseFloat(r.total_spent || 0),
                     account_id: acctNum,
                     account_name: undefined,
                     original_project_name: fullProjectNameSingle

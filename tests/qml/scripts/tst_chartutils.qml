@@ -10,12 +10,47 @@ Item {
         name: "ChartUtilsTests"
         when: windowShown
 
+        function test_formatDurationHM() {
+            compare(ChartUtils.formatDurationHM(2.5), "2:30");
+            compare(ChartUtils.formatDurationHM(0), "0:00");
+            compare(ChartUtils.formatDurationHM(-1.5), "0:00");
+            compare(ChartUtils.formatDurationHM(NaN), "0:00");
+            compare(ChartUtils.formatDurationHM(9 + 25 / 60), "9:25");
+            compare(ChartUtils.formatDurationHM(1 + 25 / 60), "1:25");
+            compare(ChartUtils.formatDurationHM(0.999999), "1:00");
+        }
+
+        function test_formatWholeHours() {
+            compare(ChartUtils.formatWholeHours(9 + 25 / 60), "9");
+            compare(ChartUtils.formatWholeHours(9 + 45 / 60), "9");
+            compare(ChartUtils.formatWholeHours(0 + 45 / 60), "0");
+            compare(ChartUtils.formatWholeHours(8.999999), "9");
+            compare(ChartUtils.formatWholeHours(0), "0");
+            compare(ChartUtils.formatWholeHours(-2), "0");
+            compare(ChartUtils.formatWholeHours(null), "0");
+        }
+
         function test_formatHours() {
-            compare(ChartUtils.formatHours(2.5), "2.5 h");
-            compare(ChartUtils.formatHours(0), "0.0 h");
-            compare(ChartUtils.formatHours(null), "0.0 h");
-            compare(ChartUtils.formatHours(undefined), "0.0 h");
-            compare(ChartUtils.formatHours(10.123), "10.1 h");
+            compare(ChartUtils.formatHours(2.5), "2:30 H");
+            compare(ChartUtils.formatHours(0), "0:00 H");
+            compare(ChartUtils.formatHours(null), "0:00 H");
+            compare(ChartUtils.formatHours(undefined), "0:00 H");
+            compare(ChartUtils.formatHours(10.123), "10:07 H");
+            compare(ChartUtils.formatHours(4.51666667), "4:31 H");
+            compare(ChartUtils.formatHours(0.01666667), "0:01 H");
+            compare(ChartUtils.formatHours(4.53333333), "4:32 H");
+        }
+
+        function test_formatLogDuration() {
+            compare(ChartUtils.formatLogDuration(0.0333), "0:02 H");
+            compare(ChartUtils.formatLogDuration(5.0), "5:00 H");
+            compare(ChartUtils.formatLogDuration(0), "0:00 H");
+            compare(ChartUtils.formatLogDuration(null), "0:00 H");
+            compare(ChartUtils.formatLogDuration(-0.5), "0:00 H");
+            // Total log sum tests
+            compare(ChartUtils.formatLogDuration(4.51666667), "4:31 H");
+            compare(ChartUtils.formatLogDuration(271 / 60), "4:31 H");
+            compare(ChartUtils.formatLogDuration(0.999999), "1:00 H");
         }
 
         function test_calcPercent_and_percentLabel() {
@@ -31,10 +66,10 @@ Item {
         }
 
         function test_averageLabel() {
-            compare(ChartUtils.averageLabel(10, 2), "5.0 h");
-            compare(ChartUtils.averageLabel(10, 0), "0.0 h");
-            compare(ChartUtils.averageLabel(10, -5), "0.0 h");
-            compare(ChartUtils.averageLabel(null, 2), "0.0 h");
+            compare(ChartUtils.averageLabel(10, 2), "5:00 H");
+            compare(ChartUtils.averageLabel(10, 0), "0:00 H");
+            compare(ChartUtils.averageLabel(10, -5), "0:00 H");
+            compare(ChartUtils.averageLabel(null, 2), "0:00 H");
         }
 
         function test_projectSummaries() {
@@ -46,7 +81,8 @@ Item {
 
             compare(ChartUtils.sumProjectHours(projects), 40.5);
             compare(ChartUtils.maxProjectHours(projects), 20.0);
-            compare(ChartUtils.projectSubtitle(projects[0], 3), "3 tasks | 12.5 h");
+            compare(ChartUtils.projectSubtitle(projects[0], 3), "3 tasks | 12:30 H");
+            compare(ChartUtils.projectSubtitle(projects[0], 3, 4.53333333), "3 tasks | 4:32 H");
             compare(ChartUtils.projectSubtitle(null, 0), "");
         }
 

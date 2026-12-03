@@ -29,6 +29,7 @@ import "../../../models/utils.js" as Utils
 import "../../../models/project.js" as Project
 import "../../../models/accounts.js" as Account
 import "../../../models/global.js" as Global
+import "../../features/dashboard/js/chartUtils.js" as ChartUtils
 import ".."
 
 Item {
@@ -87,7 +88,7 @@ Item {
             
             onHovered: {
                 if (state) {
-                    hoverText.text = slice.label + " — " + Number(slice.value).toFixed(1) + i18n.dtr("ubtms", " hrs");
+                    hoverText.text = slice.label + " — " + ChartUtils.formatLogDuration(slice.value);
                     slice.exploded = true;
 
                     // Compute dynamic tool-tip position based on slice radius, angles, and aspect ratio sizing
