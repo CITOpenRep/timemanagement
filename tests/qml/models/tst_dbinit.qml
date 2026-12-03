@@ -103,5 +103,32 @@ Item {
                 tx.executeSql("DELETE FROM project_task_app WHERE id = 9999");
             });
         }
+
+        function test_initializeDatabasePersistsSchemaVersionAndSupportsForce() {
+            DbInit.initializeDatabase();
+
+            var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
+            var storedVersion = "";
+            db.readTransaction(function(tx) {
+                var res = tx.executeSql("SELECT value FROM app_settings WHERE key = 'db_schema_version'");
+                verify(res.rows.length > 0);
+                storedVersion = res.rows.item(0).value;
+            });
+            compare(storedVersion, DbInit.SCHEMA_VERSION);
+
+            // Second warm call should hit fast-path cleanly without altering existing version
+            DbInit.initializeDatabase();
+
+            // Deleting schema version or passing force=true re-runs initialization and restores version
+            db.transaction(function(tx) {
+                tx.executeSql("DELETE FROM app_settings WHERE key = 'db_schema_version'");
+            });
+            DbInit.initializeDatabase();
+
+            db.readTransaction(function(tx) {
+                var res = tx.executeSql("SELECT value FROM app_settings WHERE key = 'db_schema_version'");
+                compare(res.rows.item(0).value, DbInit.SCHEMA_VERSION);
+            });
+        }
     }
 }

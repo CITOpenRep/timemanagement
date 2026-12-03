@@ -1,10 +1,39 @@
 .import "logger.js" as Logger
 .import QtQuick.LocalStorage 2.7 as Sql
 .import "database.js" as DBCommon
+.import "draft_manager.js" as DraftManager
 
-function initializeDatabase() {
+var SCHEMA_VERSION = "1";
+
+function initializeDatabase(force) {
     Logger.debug("Dbinit", "Initializing database...")
-    var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
+    var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
+
+    if (!force) {
+        var isCurrent = false;
+        try {
+            db.readTransaction(function (tx) {
+                var tblRes = tx.executeSql(
+                    "SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type='table' " +
+                    "AND name IN ('users','app_settings','form_drafts','project_task_app','attachment_download_app','sync_queue')"
+                );
+                if (tblRes.rows.item(0).cnt === 6) {
+                    var verRes = tx.executeSql("SELECT value FROM app_settings WHERE key = 'db_schema_version'");
+                    if (verRes.rows.length > 0 && verRes.rows.item(0).value === SCHEMA_VERSION) {
+                        isCurrent = true;
+                    }
+                }
+            });
+        } catch (fastErr) {
+            isCurrent = false;
+        }
+        if (isCurrent) {
+            Logger.debug("Dbinit", "Database schema is current (v" + SCHEMA_VERSION + "), skipping table migrations");
+            return;
+        }
+    }
+
+    DBCommon.runInSchemaTransaction(function (tx) {
 
     DBCommon.createOrUpdateTable("sync_report",
                                  'CREATE TABLE IF NOT EXISTS sync_report (' +
@@ -74,13 +103,6 @@ function initializeDatabase() {
             "value TEXT"
         ]
     );
-
-    // Initialize default AutoSync settings if they don't exist
-    initializeAutoSyncSettings();
-
-    //Time to create a local account
-    DBCommon.ensureDefaultLocalAccountExists()
-    //Local account ends
 
     DBCommon.createOrUpdateTable("project_project_app",
         'CREATE TABLE IF NOT EXISTS project_project_app (\
@@ -241,9 +263,6 @@ function initializeDatabase() {
         )',
                                  ['id INTEGER', 'account_id INTEGER', 'name TEXT', 'status TEXT DEFAULT ""', 'odoo_record_id INTEGER']
                                  );
-    // Ensure default activity types for Local Account
-    DBCommon.ensureDefaultLocalActivityTypes();
-
 
     DBCommon.createOrUpdateTable("ir_model_app",
         'CREATE TABLE IF NOT EXISTS ir_model_app (\
@@ -505,8 +524,6 @@ function initializeDatabase() {
         'has_draft INTEGER DEFAULT 0'
       ]
     );
-    // Ensure default task stages for Local Account
-    DBCommon.ensureDefaultLocalTaskStages();
 
     DBCommon.createOrUpdateTable("project_project_stage_app",
       'CREATE TABLE IF NOT EXISTS project_project_stage_app (\
@@ -545,8 +562,6 @@ function initializeDatabase() {
         'has_draft INTEGER DEFAULT 0'
       ]
     );
-    // Ensure default project stages for Local Account
-    DBCommon.ensureDefaultLocalProjectStages();
 
     DBCommon.createOrUpdateTable("dl_cache_app",
       'CREATE TABLE IF NOT EXISTS dl_cache_app (\
@@ -584,49 +599,46 @@ function initializeDatabase() {
     var needsLegacyDraftMigration = false;
     var hasLegacyDraftTable = false;
     try {
-        var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-        db.transaction(function(tx) {
-            var legacyTableInfo = tx.executeSql(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name='form_drafts_legacy'"
-            );
-            hasLegacyDraftTable = legacyTableInfo.rows.length > 0;
+        var legacyTableInfo = tx.executeSql(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='form_drafts_legacy'"
+        );
+        hasLegacyDraftTable = legacyTableInfo.rows.length > 0;
 
-            // Check if table exists and has wrong column names
-            var tableInfo = tx.executeSql("PRAGMA table_info(form_drafts)");
-            var hasOldSchema = false;
-            
-            for (var i = 0; i < tableInfo.rows.length; i++) {
-                var colName = tableInfo.rows.item(i).name;
-                if (colName === "form_data" || colName === "changed_fields") {
-                    hasOldSchema = true;
-                    break;
-                }
+        // Check if table exists and has wrong column names
+        var tableInfo = tx.executeSql("PRAGMA table_info(form_drafts)");
+        var hasOldSchema = false;
+
+        for (var i = 0; i < tableInfo.rows.length; i++) {
+            var colName = tableInfo.rows.item(i).name;
+            if (colName === "form_data" || colName === "changed_fields") {
+                hasOldSchema = true;
+                break;
             }
-            
-            // Preserve legacy table so we can migrate existing draft data.
-            if (hasOldSchema) {
-                Logger.debug("Dbinit", "Preserving legacy form_drafts table for migration...")
-                if (hasLegacyDraftTable) {
-                    tx.executeSql(
-                        "INSERT OR IGNORE INTO form_drafts_legacy " +
-                        "(draft_type, record_id, account_id, page_identifier, form_data, original_data, changed_fields, is_new_record, created_at, updated_at) " +
-                        "SELECT draft_type, record_id, account_id, page_identifier, form_data, original_data, changed_fields, is_new_record, created_at, updated_at " +
-                        "FROM form_drafts"
-                    );
-                    tx.executeSql("DROP TABLE IF EXISTS form_drafts");
-                } else {
-                    tx.executeSql("ALTER TABLE form_drafts RENAME TO form_drafts_legacy");
-                    hasLegacyDraftTable = true;
-                }
-                needsLegacyDraftMigration = true;
-                Logger.debug("Dbinit", "Legacy form_drafts table preserved")
-            } else if (hasLegacyDraftTable) {
-                needsLegacyDraftMigration = true;
-                Logger.debug("Dbinit", "ℹ Found existing form_drafts_legacy table, migration will continue")
+        }
+
+        // Preserve legacy table so we can migrate existing draft data.
+        if (hasOldSchema) {
+            Logger.debug("Dbinit", "Preserving legacy form_drafts table for migration...")
+            if (hasLegacyDraftTable) {
+                tx.executeSql(
+                    "INSERT OR IGNORE INTO form_drafts_legacy " +
+                    "(draft_type, record_id, account_id, page_identifier, form_data, original_data, changed_fields, is_new_record, created_at, updated_at) " +
+                    "SELECT draft_type, record_id, account_id, page_identifier, form_data, original_data, changed_fields, is_new_record, created_at, updated_at " +
+                    "FROM form_drafts"
+                );
+                tx.executeSql("DROP TABLE IF EXISTS form_drafts");
+            } else {
+                tx.executeSql("ALTER TABLE form_drafts RENAME TO form_drafts_legacy");
+                hasLegacyDraftTable = true;
             }
-        });
+            needsLegacyDraftMigration = true;
+            Logger.debug("Dbinit", "Legacy form_drafts table preserved")
+        } else if (hasLegacyDraftTable) {
+            needsLegacyDraftMigration = true;
+            Logger.debug("Dbinit", "Found existing form_drafts_legacy table, migration will continue")
+        }
     } catch (e) {
-        Logger.debug("Dbinit", "ℹ form_drafts table doesn't exist yet, will create fresh")
+        Logger.debug("Dbinit", "form_drafts table doesn't exist yet, will create fresh")
     }
     
     DBCommon.createOrUpdateTable("form_drafts",
@@ -661,64 +673,71 @@ function initializeDatabase() {
 
     if (needsLegacyDraftMigration || hasLegacyDraftTable) {
         try {
-            var migrationDb = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-            migrationDb.transaction(function(tx) {
-                tx.executeSql(
-                    "INSERT OR IGNORE INTO form_drafts " +
-                    "(draft_type, record_id, account_id, page_identifier, draft_data, original_data, field_changes, is_new_record, created_at, updated_at) " +
-                    "SELECT draft_type, record_id, account_id, page_identifier, form_data, original_data, changed_fields, is_new_record, created_at, updated_at " +
-                    "FROM form_drafts_legacy"
-                );
-                var missingRows = tx.executeSql(
-                    "SELECT COUNT(*) AS missing_count " +
-                    "FROM form_drafts_legacy legacy " +
-                    "LEFT JOIN form_drafts current " +
-                    "ON current.draft_type = legacy.draft_type " +
-                    "AND current.account_id = legacy.account_id " +
-                    "AND current.page_identifier = legacy.page_identifier " +
-                    "AND current.is_new_record = legacy.is_new_record " +
-                    "AND ((current.record_id = legacy.record_id) OR (current.record_id IS NULL AND legacy.record_id IS NULL)) " +
-                    "WHERE current.id IS NULL"
-                );
-                if (missingRows.rows.item(0).missing_count === 0) {
-                    tx.executeSql("DROP TABLE IF EXISTS form_drafts_legacy");
-                } else {
-                    Logger.warn("Dbinit", "Keeping form_drafts_legacy table because some rows are not migrated yet")
-                }
-            });
+            tx.executeSql(
+                "INSERT OR IGNORE INTO form_drafts " +
+                "(draft_type, record_id, account_id, page_identifier, draft_data, original_data, field_changes, is_new_record, created_at, updated_at) " +
+                "SELECT draft_type, record_id, account_id, page_identifier, form_data, original_data, changed_fields, is_new_record, created_at, updated_at " +
+                "FROM form_drafts_legacy"
+            );
+            var missingRows = tx.executeSql(
+                "SELECT COUNT(*) AS missing_count " +
+                "FROM form_drafts_legacy legacy " +
+                "LEFT JOIN form_drafts current " +
+                "ON current.draft_type = legacy.draft_type " +
+                "AND current.account_id = legacy.account_id " +
+                "AND current.page_identifier = legacy.page_identifier " +
+                "AND current.is_new_record = legacy.is_new_record " +
+                "AND ((current.record_id = legacy.record_id) OR (current.record_id IS NULL AND legacy.record_id IS NULL)) " +
+                "WHERE current.id IS NULL"
+            );
+            if (missingRows.rows.item(0).missing_count === 0) {
+                tx.executeSql("DROP TABLE IF EXISTS form_drafts_legacy");
+            } else {
+                Logger.warn("Dbinit", "Keeping form_drafts_legacy table because some rows are not migrated yet")
+            }
             Logger.debug("Dbinit", "Legacy form drafts migrated successfully")
         } catch (e) {
             Logger.error("Dbinit", "Failed to migrate legacy form drafts:", e)
         }
     }
-    
+
     // Create indexes for form_drafts table for better query performance
     try {
-        var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-        db.transaction(function(tx) {
-            // Index for querying drafts by type and account
-            tx.executeSql(
-                "CREATE INDEX IF NOT EXISTS idx_form_drafts_type_account " +
-                "ON form_drafts (draft_type, account_id)"
-            );
-            
-            // Index for querying drafts by record
-            tx.executeSql(
-                "CREATE INDEX IF NOT EXISTS idx_form_drafts_record " +
-                "ON form_drafts (draft_type, record_id, account_id)"
-            );
-            
-            // Index for cleanup queries (finding old drafts)
-            tx.executeSql(
-                "CREATE INDEX IF NOT EXISTS idx_form_drafts_timestamp " +
-                "ON form_drafts (created_at, updated_at)"
-            );
-        });
+        tx.executeSql(
+            "CREATE INDEX IF NOT EXISTS idx_form_drafts_type_account " +
+            "ON form_drafts (draft_type, account_id)"
+        );
+        tx.executeSql(
+            "CREATE INDEX IF NOT EXISTS idx_form_drafts_record " +
+            "ON form_drafts (draft_type, record_id, account_id)"
+        );
+        tx.executeSql(
+            "CREATE INDEX IF NOT EXISTS idx_form_drafts_timestamp " +
+            "ON form_drafts (created_at, updated_at)"
+        );
         Logger.debug("Dbinit", "Form drafts table and indexes created successfully")
     } catch (e) {
         Logger.error("Dbinit", "Error creating form_drafts indexes:", e)
     }
 
+    });
+
+    initializeAutoSyncSettings();
+    DBCommon.ensureDefaultLocalAccountExists();
+    DBCommon.ensureDefaultLocalActivityTypes();
+    DBCommon.ensureDefaultLocalTaskStages();
+    DBCommon.ensureDefaultLocalProjectStages();
+
+    try {
+        db.transaction(function (tx) {
+            tx.executeSql(
+                "INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)",
+                ["db_schema_version", SCHEMA_VERSION]
+            );
+        });
+    } catch (verErr) {
+        Logger.warn("Dbinit", "Could not persist db_schema_version:", verErr);
+    }
 
     Logger.debug("Dbinit", "Database initialization complete")
 }
@@ -795,18 +814,9 @@ function purgeCache() {
 
 function syncDraftFlags() {
     try {
-        // Import draft_manager here to avoid circular dependencies
-        var DraftManager = Qt.createQmlObject(
-            'import QtQuick 2.7; import "../models/draft_manager.js" as DM; QtObject { function sync() { return DM.syncHasDraftFlags(); } }',
-            null,
-            "DraftManagerLoader"
-        );
-        
-        if (DraftManager) {
-            var result = DraftManager.sync();
-            if (result && result.success) {
-                Logger.debug("Dbinit", "Draft flags synchronized at startup:", result.message)
-            }
+        var result = DraftManager.syncHasDraftFlags();
+        if (result && result.success) {
+            Logger.debug("Dbinit", "Draft flags synchronized at startup:", result.message)
         }
     } catch (e) {
         // Fallback: Direct implementation if import fails
