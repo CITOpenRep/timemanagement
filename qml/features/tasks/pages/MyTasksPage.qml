@@ -43,6 +43,7 @@ Page {
     property int currentUserOdooId: -1
     property int selectedAccountId: -1
     property bool isLoading: false
+    property bool _initialized: false
 
     title: i18n.dtr("ubtms", "My Tasks")
 
@@ -66,6 +67,9 @@ Page {
         ]
 
         title: myTasksPage.title
+        contents: HeaderTitleWithSync {
+            title: myTasksPage.title
+        }
         trailingActionBar.numberOfSlots: 5
         trailingActionBar.actions: [
             Action {
@@ -413,12 +417,15 @@ Page {
             }
         }
 
-        Text {
+        EmptyState {
             id: labelNoTask
             anchors.centerIn: parent
-            font.pixelSize: units.gu(2)
-            visible: false
-            text: i18n.dtr("ubtms", "No Tasks Assigned to You")
+            visible: myTasksList.currentParentId === -1 && myTasksList.itemCount === 0 && !isLoading && !myTasksList.isLoading
+            iconName: "contact"
+            title: i18n.dtr("ubtms", "No tasks assigned to you")
+            subtitle: currentUserOdooId <= 0
+                ? i18n.dtr("ubtms", "Select an account in Settings to view your assigned tasks.")
+                : i18n.dtr("ubtms", "Assigned tasks in this stage will appear here.")
         }
     }
 
@@ -489,30 +496,24 @@ Page {
     onVisibleChanged: {
         if (visible) {
             Global.setLastVisitedPage("MyTasks");
+            if (!_initialized) {
+                _initialized = true;
+                selectedAccountId = resolveActiveAccountId();
+                if (selectedAccountId === -1) {
+                    selectedAccountId = Account.getDefaultAccountId();
+                }
+            }
             refreshData();
         }
     }
 
     Component.onCompleted: {
-        selectedAccountId = resolveActiveAccountId();
-        if (selectedAccountId === -1) {
-            selectedAccountId = Account.getDefaultAccountId();
-        }
-
-        updateCurrentUser();
-
-        if (currentUserOdooId > 0) {
-            loadPersonalStages();
-            if (personalStages.length > 0 && currentPersonalStageId !== undefined) {
-                loadTasksWithIndicator(function() {
-                    startPaginatedLoad();
-                });
-            }
-        }
+        // Defer stage and task queries until page becomes visible.
     }
 
     LoadingIndicator {
         anchors.fill: parent
+        overlayMode: false
         visible: isLoading
         message: i18n.dtr("ubtms", "Loading tasks...")
     }

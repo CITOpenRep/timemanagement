@@ -67,6 +67,9 @@ Page {
     header: PageHeader {
         id: timesheetsheader
         title: filterByTask ? i18n.dtr("ubtms", "Timesheets") + " - " + taskName : timesheets.title
+        contents: HeaderTitleWithSync {
+            title: timesheetsheader.title
+        }
         StyleHints {
             foregroundColor: "white"
             backgroundColor: LomiriColors.orange
@@ -357,6 +360,27 @@ Page {
             }
         }
 
+        EmptyState {
+            anchors.centerIn: parent
+            visible: timesheetModel.count === 0 && !isLoading
+            iconName: "alarm-clock"
+            title: i18n.dtr("ubtms", "No timesheets")
+            subtitle: currentSearchQuery !== ""
+                ? i18n.dtr("ubtms", "Try a different search or date filter.")
+                : i18n.dtr("ubtms", "Log work hours by creating a new timesheet.")
+            actionText: currentSearchQuery !== ""
+                ? i18n.dtr("ubtms", "Clear search")
+                : i18n.dtr("ubtms", "New Timesheet")
+            onActionTriggered: {
+                if (currentSearchQuery !== "") {
+                    currentSearchQuery = "";
+                    timesheetListHeader.searchText = "";
+                    fetch_timesheets_list();
+                } else {
+                    fabMenu.menuItemSelected(0);
+                }
+            }
+        }
     }
 
     DialerMenu {
@@ -404,15 +428,14 @@ Page {
     // Update default account when it changes in settings
     Component.onCompleted: {
         // selectedAccountId is already bound to accountPicker.selectedAccountId;
-        // do NOT re-assign it imperatively — that would break the binding and
-        // cause the filter to lose sync when the user changes accounts.
+        // defer fetching list rows until onVisibleChanged.
         currentFilter = "all";
-        fetch_timesheets_list();
     }
 
     // Loading indicator overlay
     LoadingIndicator {
         anchors.fill: parent
+        overlayMode: false
         visible: isLoading
         message: i18n.dtr("ubtms", "Loading timesheets...")
     }

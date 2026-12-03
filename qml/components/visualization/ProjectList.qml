@@ -124,6 +124,9 @@ Item {
         // Clear search
         searchQuery = "";
 
+        if (stageList.length === 0) {
+            loadStages();
+        }
         populateProjectChildrenMap();
     }
 
@@ -180,6 +183,7 @@ Item {
         })
     property var stageList: []
     property var openStagesList: []
+    property bool autoLoadOnCompleted: true
 
     // Pagination properties
     property int pageSize: 30
@@ -270,6 +274,9 @@ Item {
         // Clear search
         searchQuery = "";
 
+        if (stageList.length === 0) {
+            loadStages();
+        }
         populateProjectChildrenMap();
     }
 
@@ -991,39 +998,18 @@ Item {
             spacing: 0
             model: getCurrentModel()
 
-            // Empty search results indicator
-            Item {
+            // Empty projects or search results indicator
+            EmptyState {
                 anchors.centerIn: parent
-                visible: searchQuery !== "" && projectListView.count === 0 && !isLoading
-                width: parent.width - units.gu(4)
-                height: units.gu(12)
-
-                Column {
-                    anchors.centerIn: parent
-                    spacing: units.gu(0.8)
-
-                    Icon {
-                        name: "search"
-                        width: units.gu(3.5)
-                        height: units.gu(3.5)
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#52525b" : "#cbd5e1"
-                    }
-
-                    Text {
-                        text: i18n.dtr("ubtms", "No projects found")
-                        font.pixelSize: units.gu(1.8)
-                        font.bold: true
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#a1a1aa" : "#64748b"
-                        anchors.horizontalCenter: parent.horizontalCenter
-                    }
-
-                    Text {
-                        text: i18n.dtr("ubtms", "Try searching with a different term")
-                        font.pixelSize: units.gu(1.4)
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#71717a" : "#94a3b8"
-                        anchors.horizontalCenter: parent.horizontalCenter
-                    }
+                visible: projectListView.count === 0 && !isLoading && (searchQuery !== "" || childrenMapReady)
+                iconName: searchQuery !== "" ? "search" : "folder-symbolic"
+                title: i18n.dtr("ubtms", "No projects found")
+                subtitle: searchQuery !== ""
+                    ? i18n.dtr("ubtms", "Try searching with a different term.")
+                    : i18n.dtr("ubtms", "Projects for the selected account and filter will appear here.")
+                actionText: searchQuery !== "" ? i18n.dtr("ubtms", "Clear search") : ""
+                onActionTriggered: {
+                    searchQuery = "";
                 }
             }
 
@@ -1208,6 +1194,9 @@ Item {
     }
 
     Component.onCompleted: {
+        if (!autoLoadOnCompleted) {
+            return;
+        }
         populateProjectChildrenMap();
         // Load available project stages to populate filter menu
         loadStages();

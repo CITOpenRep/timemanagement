@@ -62,6 +62,9 @@ Page {
             }
         ]
         title: project.title
+        contents: HeaderTitleWithSync {
+            title: project.title
+        }
 
         trailingActionBar.actions: [
             Action {
@@ -99,6 +102,7 @@ Page {
         ProjectList {
             id: projectlist
             anchors.fill: parent
+            autoLoadOnCompleted: false
 
             onProjectSelected: {
                 //  console.log("Viewing Project");
@@ -134,6 +138,7 @@ Page {
     // Loading indicator - forward state from ProjectList
     LoadingIndicator {
         anchors.fill: parent
+        overlayMode: false
         visible: projectlist.isLoading
         message: i18n.dtr("ubtms", "Loading projects...")
     }

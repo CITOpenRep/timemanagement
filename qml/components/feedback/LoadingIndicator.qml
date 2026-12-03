@@ -71,9 +71,9 @@ Item {
         width: Math.min(parent.width - units.gu(6), units.gu(34))
         height: loadingColumn.implicitHeight + units.gu(4)
         radius: units.gu(1.2)
-        color: darkMode ? "#dd1f1f24" : "#f7ffffff"
+        color: theme.palette.normal.background
         border.width: 1
-        border.color: darkMode ? "#55ffffff" : "#22000000"
+        border.color: theme.palette.normal.base
 
         Column {
             id: loadingColumn
@@ -96,7 +96,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                color: darkMode ? "#FFFFFF" : "#333333"
+                color: theme.palette.normal.backgroundText
                 fontSize: "medium"
             }
         }

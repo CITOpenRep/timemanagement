@@ -10,9 +10,11 @@ DateRangeHeaderFilter 1.0 pickers/DateRangeHeaderFilter.qml
 DateRangeSelector 1.0 pickers/DateRangeSelector.qml
 DaySelector 1.0 pickers/DaySelector.qml
 DialerMenu 1.0 navigation/DialerMenu.qml
+EmptyState 1.0 feedback/EmptyState.qml
 EHower 1.0 visualization/EHower.qml
 EHowerIndicator 1.0 visualization/EHowerIndicator.qml
 FormDraftHandler 1.0 workflow/FormDraftHandler.qml
+HeaderTitleWithSync 1.0 feedback/HeaderTitleWithSync.qml
 GlobalTimerWidget 1.0 system/GlobalTimerWidget.qml
 ImagePreviewer 1.0 system/ImagePreviewer.qml
 InfoBar 1.0 feedback/InfoBar.qml
@@ -47,4 +49,3 @@ TimePickerPopup 1.0 dialogs/TimePickerPopup.qml
 UpdatesDetailsCard 1.0 cards/UpdatesDetailsCard.qml
 WorkItemSelector 1.0 selectors/WorkItemSelector.qml
 FilterableHeaderContents 1.0 pickers/FilterableHeaderContents.qml
-StartupStatusIndicator 1.0 feedback/StartupStatusIndicator.qml
