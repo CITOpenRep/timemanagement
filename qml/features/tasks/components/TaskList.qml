@@ -48,6 +48,8 @@ Item {
     property int currentOffset: 0
     property bool hasMoreItems: true
     property bool isLoadingMore: false
+    property bool autoLoadOnCompleted: true
+    readonly property int itemCount: taskListView.count
     property var fallbackEmptyModel: ListModel {}
 
     onCurrentParentIdChanged: {
@@ -1123,6 +1125,9 @@ Item {
 
 
     Component.onCompleted: {
+        if (!autoLoadOnCompleted) {
+            return;
+        }
         if (filterByProject && projectOdooRecordId !== -1) {
             applyProjectFilter(projectOdooRecordId, projectAccountId);
         } else {

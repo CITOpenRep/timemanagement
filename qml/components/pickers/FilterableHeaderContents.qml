@@ -1,6 +1,7 @@
 import QtQuick 2.7
 import QtQuick.Layouts 1.3
 import Lomiri.Components 1.3
+import "../feedback"
 
 Item {
     id: root
@@ -14,34 +15,13 @@ Item {
 
     signal dateRangeChanged()
 
-    // Normal state: Title + filter subtitle
-    RowLayout {
+    // Normal state: Title + filter subtitle (morphs to inline sync status during startup)
+    HeaderTitleWithSync {
         anchors.fill: parent
         visible: !root.showDateFilter
-        spacing: units.gu(1)
-
-        ColumnLayout {
-            spacing: 0
-            Layout.alignment: Qt.AlignVCenter
-
-            Label {
-                text: root.title
-                color: "white"
-                fontSize: "large"
-            }
-
-            Label {
-                text: root.userLabel ? (dateFilterItem.presetLabel + " • " + root.userLabel) : dateFilterItem.presetLabel
-                color: "white"
-                fontSize: "small"
-                opacity: 0.8
-                visible: root.showSubtitle
-            }
-        }
-
-        Item {
-            Layout.fillWidth: true
-        }
+        title: root.title
+        subtitle: root.userLabel ? (dateFilterItem.presetLabel + " • " + root.userLabel) : dateFilterItem.presetLabel
+        showNormalSubtitle: root.showSubtitle
     }
 
     // Filter state: DateRangeHeaderFilter + close button

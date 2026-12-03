@@ -39,6 +39,7 @@ import "../components"
 
 Page {
     property bool isMultiColumn: typeof apLayout !== "undefined" ? apLayout.columns > 1 : false
+    property bool _assigneesLoaded: false
     id: task
     title: i18n.dtr("ubtms", "All Tasks")
 
@@ -81,8 +82,16 @@ Page {
             }
             return titleParts.join(" - ");
         }
+        contents: HeaderTitleWithSync {
+            title: taskheader.title
+        }
 
         trailingActionBar.numberOfSlots: 4
+        trailingActionBar.delegate: Component {
+            HeaderActionButton {
+                action: modelData
+            }
+        }
 
         trailingActionBar.actions: [
             Action {
@@ -103,6 +112,7 @@ Page {
                 }
             },
              Action {
+                property bool isActive: tasklist.flatViewMode
                 iconName: tasklist.flatViewMode ? "view-list-symbolic" : "view-grid-symbolic"
                 text: tasklist.flatViewMode ? i18n.dtr("ubtms", "Tree View") : i18n.dtr("ubtms", "Flat View")
                 onTriggered: {
@@ -110,6 +120,7 @@ Page {
                 }
             },
             Action {
+                property bool isActive: taskListHeader.showSearchBox || currentSearchQuery !== ""
                 iconName: "search"
                 text: "Search"
                 onTriggered: {
@@ -117,6 +128,8 @@ Page {
                 }
             },
             Action {
+                property bool isActive: filterByAssignees && selectedAssigneeIds && selectedAssigneeIds.length > 0
+                property int badgeCount: isActive ? selectedAssigneeIds.length : 0
                 iconName: (filterByAssignees && selectedAssigneeIds && selectedAssigneeIds.length > 0) ? "contact-group" : "filters"
                 text: "Filter by Assignees"
                 onTriggered: {
@@ -353,6 +366,7 @@ Page {
             id: tasklist
             anchors.fill: parent
             clip: true
+            autoLoadOnCompleted: false
 
             // Pass project filtering parameters
             filterByProject: task.filterByProject
@@ -406,12 +420,29 @@ Page {
             }
         }
 
-        Text {
+        EmptyState {
             id: labelNoTask
             anchors.centerIn: parent
-            font.pixelSize: units.gu(2)
-            visible: false
-            text: i18n.dtr("ubtms", "No tasks found.")
+            visible: tasklist.currentParentId === -1 && tasklist.itemCount === 0 && !tasklist.isLoading
+            iconName: "scope-manager"
+            title: i18n.dtr("ubtms", "No tasks found")
+            subtitle: currentSearchQuery !== ""
+                ? i18n.dtr("ubtms", "Try a different search or filter.")
+                : i18n.dtr("ubtms", "Create a new task or adjust your filters.")
+            actionText: currentSearchQuery !== ""
+                ? i18n.dtr("ubtms", "Clear search")
+                : i18n.dtr("ubtms", "Create Task")
+            onActionTriggered: {
+                if (currentSearchQuery !== "") {
+                    currentSearchQuery = "";
+                    tasklist.applyFilter(currentFilter);
+                } else {
+                    apLayout.addPageToNextColumn(task, Qt.resolvedUrl("Tasks.qml"), {
+                        "recordid": 0,
+                        "isReadOnly": false
+                    });
+                }
+            }
         }
     }
 
@@ -515,6 +546,12 @@ Page {
 
     onVisibleChanged: {
         if (visible) {
+            if (!_assigneesLoaded) {
+                _assigneesLoaded = true;
+                tasklist.selectedAccountId = accountPicker.selectedAccountId;
+                loadAssignees();
+            }
+
             // Check if we're coming from a task-related page
             var previousPage = Global.getLastVisitedPage();
             var shouldPreserve = Global.shouldPreserveAssigneeFilter("Task_Page", previousPage);
@@ -568,26 +605,13 @@ Page {
     }
 
     Component.onCompleted: {
-        // Determine initial account selection from accountFilter (try common property names),
-        // fall back to numeric -1 (All accounts) if none found. This ensures initial list is filtered.
-        tasklist.selectedAccountId = accountPicker.selectedAccountId;
-
-        // Load assignees for the assignee filter
-        loadAssignees();
-
-        // Apply default assignee filter (current logged-in user)
-        applyDefaultAssigneeFilter();
-
-        if (filterByProject) {
-            tasklist.applyProjectAndTimeFilter(projectOdooRecordId, projectAccountId, currentFilter);
-        } else {
-            tasklist.applyFilter(currentFilter);
-        }
+        // Defer loading assignees and tasks until onVisibleChanged so startup stays responsive.
     }
 
     // Loading indicator - forward state from TaskList
     LoadingIndicator {
         anchors.fill: parent
+        overlayMode: false
         visible: tasklist.isLoading
         message: i18n.dtr("ubtms", "Loading tasks...")
     }

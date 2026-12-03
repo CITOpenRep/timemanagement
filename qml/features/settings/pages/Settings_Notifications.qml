@@ -638,11 +638,4 @@ Page {
             }
         }
     }
-
-    // Re-read settings when page becomes visible (e.g. navigating back from Sync settings)
-    onVisibleChanged: {
-        if (visible) {
-            reloadSettings();
-        }
-    }
 }

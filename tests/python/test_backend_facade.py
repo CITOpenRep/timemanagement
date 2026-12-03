@@ -66,3 +66,23 @@ def test_facade_routing():
     assert backend.attachment_upload is backend.attachments.attachment_upload
     assert backend.sync is backend.sync_mod.sync if hasattr(backend, "sync_mod") else callable(backend.sync)
     assert backend.stop_voice_recognition is backend.voice.stop_voice_recognition
+
+
+def test_voice_module_lazy_imported():
+    import subprocess
+    import sys
+
+    code = (
+        "import sys, backend; "
+        "assert 'backend.voice' not in sys.modules; "
+        "fn = backend.stop_voice_recognition; "
+        "assert 'backend.voice' in sys.modules; "
+        "assert callable(fn)"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr

@@ -37,11 +37,15 @@ import "../../../components"
 
 Page {
     property bool isMultiColumn: typeof apLayout !== "undefined" ? apLayout.columns > 1 : false
+    property bool _assigneesLoaded: false
     id: activity
     title: i18n.dtr("ubtms", "Activities")
     header: PageHeader {
         id: taskheader
         title: filterByProject ? "Activities - " + projectName : activity.title
+        contents: HeaderTitleWithSync {
+            title: taskheader.title
+        }
         StyleHints {
             foregroundColor: "white"
             backgroundColor: LomiriColors.orange
@@ -73,8 +77,14 @@ Page {
             }
         ]
 
+        trailingActionBar.delegate: Component {
+            HeaderActionButton {
+                action: modelData
+            }
+        }
         trailingActionBar.actions: [
             Action {
+                property bool isActive: listheader.showSearchBox || currentSearchQuery !== ""
                 iconName: "search"
                 text: "Search"
                 onTriggered: {
@@ -91,6 +101,8 @@ Page {
                 }
             },
             Action {
+                property bool isActive: filterByAssignees && selectedAssigneeIds && selectedAssigneeIds.length > 0
+                property int badgeCount: isActive ? selectedAssigneeIds.length : 0
                 iconName: (filterByAssignees && selectedAssigneeIds && selectedAssigneeIds.length > 0) ? "contact-group" : "filters"
                 text: "Filter by Assignees"
                 onTriggered: {
@@ -803,17 +815,28 @@ Page {
             onCurrentIndexChanged: {}
         }
 
-        Label {
+        EmptyState {
             id: labelNoActivity
             anchors.centerIn: parent
-            font.pixelSize: units.gu(2)
-            visible: activityListModel.count === 0
-            text: i18n.dtr("ubtms","No Activities Available")
+            visible: activityListModel.count === 0 && !isLoading
+            iconName: "calendar"
+            title: i18n.dtr("ubtms", "No activities")
+            subtitle: i18n.dtr("ubtms", "Create a new activity or adjust your filter.")
+            actionText: i18n.dtr("ubtms", "New Activity")
+            onActionTriggered: {
+                apLayout.addPageToNextColumn(activity, Qt.resolvedUrl("Activities.qml"), {
+                    "isReadOnly": false
+                });
+            }
         }
     }
 
     onVisibleChanged: {
         if (visible) {
+            if (!_assigneesLoaded) {
+                _assigneesLoaded = true;
+                loadAssignees();
+            }
             var accountChangedWhileHidden = false;
             if (!filterByProject && !filterByTasks && typeof accountPicker !== "undefined" && accountPicker) {
                 var pickerAccountId = normalizeAccountId(accountPicker.selectedAccountId);
@@ -900,20 +923,13 @@ Page {
 
 
     Component.onCompleted: {
-        // Load assignees for the assignee filter
-        loadAssignees();
-
-        // Apply default assignee filter (current logged-in user)
-        applyDefaultAssigneeFilter();
-
-        // Note: get_activity_list() is NOT called here.
-        // onVisibleChanged handles loading when the page becomes visible,
-        // which also fires on initial creation. Calling it here too caused duplicates.
+        // Defer loading assignees and activities until the page becomes visible.
     }
 
     // Loading indicator overlay
     LoadingIndicator {
         anchors.fill: parent
+        overlayMode: false
         visible: isLoading
         message: i18n.dtr("ubtms", "Loading activities...")
     }

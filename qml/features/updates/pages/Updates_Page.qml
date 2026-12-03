@@ -62,6 +62,9 @@ Page {
     header: PageHeader {
         id: updatesheader
         title: filterByProject ? "Updates - " + projectName : updates.title
+        contents: HeaderTitleWithSync {
+            title: updatesheader.title
+        }
         StyleHints {
             foregroundColor: "white"
             backgroundColor: LomiriColors.orange
@@ -93,8 +96,14 @@ Page {
             }
         ]
 
+        trailingActionBar.delegate: Component {
+            HeaderActionButton {
+                action: modelData
+            }
+        }
         trailingActionBar.actions: [
             Action {
+                property bool isActive: updatesListHeader.showSearchBox || currentSearchQuery !== ""
                 iconName: "search"
                 text: i18n.dtr("ubtms", "Search")
                 onTriggered: {
@@ -396,6 +405,13 @@ Page {
             }
         }
 
+        EmptyState {
+            anchors.centerIn: parent
+            visible: updatesModel.count === 0 && !isLoading
+            iconName: "note"
+            title: i18n.dtr("ubtms", "No updates yet")
+            subtitle: i18n.dtr("ubtms", "Project updates and status notes will appear here.")
+        }
     }
 
     onVisibleChanged: {
@@ -408,15 +424,13 @@ Page {
     }
 
     Component.onCompleted: {
-        if (!filterByProject && typeof accountPicker !== "undefined" && accountPicker) {
-            selectedAccountId = accountPicker.selectedAccountId;
-        }
-        fetchupdates();
+        // Defer updates query until onVisibleChanged.
     }
 
     // Loading indicator overlay
     LoadingIndicator {
         anchors.fill: parent
+        overlayMode: false
         visible: isLoading
         message: i18n.dtr("ubtms", "Loading updates...")
     }

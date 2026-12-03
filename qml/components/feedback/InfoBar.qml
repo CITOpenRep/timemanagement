@@ -1,10 +1,11 @@
 import QtQuick 2.7
+import Lomiri.Components 1.3
 import ".."
 
 Item {
     id: root
-    width: parent.width
-    height: units.gu(10)
+    width: parent ? parent.width : units.gu(40)
+    height: container.height
     visible: false
     z: 99999
 
@@ -48,15 +49,14 @@ Item {
         message.text = String(t);
     }
 
-    // --- UI (minimal) ---
-    // Simple centered banner; tweak anchors to position elsewhere if you like.
+    // --- UI ---
     Item {
         id: container
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: Qt.inputMethod.visible ? units.gu(1) : units.gu(10)
-        implicitWidth: parent.width
-        implicitHeight: parent.height
+        anchors.bottomMargin: Qt.inputMethod.visible ? units.gu(1) : units.gu(2)
+        width: Math.min(parent ? parent.width - units.gu(3) : units.gu(40), units.gu(56))
+        height: Math.max(units.gu(5.6), toastRow.implicitHeight + units.gu(2.2))
 
         Behavior on anchors.bottomMargin {
             NumberAnimation { duration: 200; easing.type: Easing.OutQuad }
@@ -64,24 +64,45 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            color: "#2d2d2d"
-            border.color: "#00000055"
-            border.width: 1
+            radius: units.gu(1.2)
+            color: (typeof theme !== "undefined" && theme.name === "Ubuntu.Components.Themes.SuruDark")
+                ? Qt.rgba(0.16, 0.16, 0.19, 0.96)
+                : Qt.rgba(0.14, 0.14, 0.17, 0.94)
+            border.color: Qt.rgba(1.0, 1.0, 1.0, 0.22)
+            border.width: units.dp(1)
+
+            MouseArea {
+                anchors.fill: parent
+                onClicked: root.close()
+            }
         }
 
-        Text {
-            id: message
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: units.gu(2)
-            anchors.rightMargin: units.gu(2)
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            text: ""
-            wrapMode: Text.WordWrap
-            font.pixelSize: units.gu(2)
-            color: "white"
+        Row {
+            id: toastRow
+            anchors.centerIn: parent
+            width: parent.width - units.gu(3)
+            spacing: units.gu(1.2)
+
+            Text {
+                id: message
+                width: parent.width - closeIcon.width - parent.spacing
+                anchors.verticalCenter: parent.verticalCenter
+                horizontalAlignment: Text.AlignLeft
+                verticalAlignment: Text.AlignVCenter
+                text: ""
+                wrapMode: Text.WordWrap
+                font.pixelSize: units.gu(1.75)
+                color: "white"
+            }
+
+            Icon {
+                id: closeIcon
+                name: "close"
+                width: units.gu(1.8)
+                height: units.gu(1.8)
+                color: Qt.rgba(1.0, 1.0, 1.0, 0.75)
+                anchors.verticalCenter: parent.verticalCenter
+            }
         }
     }
 

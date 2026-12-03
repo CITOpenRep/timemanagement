@@ -10,6 +10,7 @@ Item {
     visible: false
 
     property var notifPopup
+    property var infoBar
     property var notificationSystem
     property var handleDeepLinkCallback
     property var backendBridge: null
@@ -19,10 +20,7 @@ Item {
     property string statusMessage: ""
     property real syncProgress: 0.0
     property bool syncFailed: false
-    property bool splashCompleted: false
     property bool _connectedToBridge: false
-    property bool _pendingDismissal: false
-    property int _pendingDismissalDelay: 2000
 
     property var startupSyncQueue: []
     property int startupSyncQueueIndex: 0
@@ -45,19 +43,7 @@ Item {
             startupManager.isStartingUp = false;
             startupManager.isStartupComplete = false;
             startupSafetyTimer.stop();
-            splashWatchdogTimer.stop();
             startupManager.startupFinished();
-        }
-    }
-
-    Timer {
-        id: splashWatchdogTimer
-        interval: 3500
-        repeat: false
-        onTriggered: {
-            if (!startupManager.splashCompleted) {
-                startupManager.notifySplashDismissed();
-            }
         }
     }
 
@@ -71,30 +57,17 @@ Item {
         }
     }
 
-    function notifySplashDismissed() {
-        splashCompleted = true;
-        if (_pendingDismissal) {
-            _pendingDismissal = false;
-            startupDismissTimer.interval = _pendingDismissalDelay;
-            startupDismissTimer.restart();
-        }
-    }
-
     function startStartup(bridge) {
         isStartingUp = true;
         isStartupComplete = false;
         syncFailed = false;
         syncProgress = 0.0;
-        splashCompleted = false;
-        _pendingDismissal = false;
-        _pendingDismissalDelay = 2000;
         startupSyncQueue = [];
         startupSyncQueueIndex = 0;
         startupSyncSuccessCount = 0;
         startupSyncFailCount = 0;
         statusMessage = i18n.dtr("ubtms", "Connecting...");
         startupSafetyTimer.restart();
-        splashWatchdogTimer.restart();
         startupStarted();
 
         if (bridge) {
@@ -103,13 +76,7 @@ Item {
     }
 
     function scheduleStartupFinish(success, delayMs) {
-        var delay = delayMs || 2000;
-        if (!splashCompleted) {
-            _pendingDismissal = true;
-            _pendingDismissalDelay = delay;
-            return;
-        }
-        startupDismissTimer.interval = delay;
+        startupDismissTimer.interval = delayMs || 900;
         startupDismissTimer.restart();
     }
 
@@ -208,7 +175,7 @@ Item {
             isStartupComplete = true;
             syncFailed = false;
             statusMessage = i18n.dtr("ubtms", "Ready");
-            scheduleStartupFinish(true, 2000);
+            scheduleStartupFinish(true, 900);
             return;
         }
 
@@ -217,7 +184,7 @@ Item {
             syncFailed = false;
             syncProgress = 1.0;
             statusMessage = i18n.dtr("ubtms", "Updated");
-            scheduleStartupFinish(true, 2000);
+            scheduleStartupFinish(true, 900);
         } else if (startupSyncSuccessCount > 0) {
             isStartupComplete = true;
             syncFailed = false;
@@ -227,12 +194,12 @@ Item {
             } else {
                 statusMessage = i18n.dtr("ubtms", "Updated (" + startupSyncFailCount + " failed)");
             }
-            scheduleStartupFinish(true, 2500);
+            scheduleStartupFinish(true, 1800);
         } else {
             syncFailed = true;
             syncProgress = 0.0;
             statusMessage = i18n.dtr("ubtms", "Sync failed");
-            scheduleStartupFinish(false, 2500);
+            scheduleStartupFinish(false, 1800);
         }
     }
 
@@ -301,6 +268,8 @@ Item {
     }
 
     property int pushRetryCount: 0
+    property string _lastRegisteredPushToken: ""
+    property bool _pushFallbackCalled: false
 
     Timer {
         id: pushRetryTimer
@@ -310,7 +279,7 @@ Item {
             if (startupManager.pushRetryCount < 3) {
                 startupManager.pushRetryCount++;
                 Logger.info("StartupManager", "Retrying push token retrieval (attempt " + startupManager.pushRetryCount + ")...");
-                var bridge = (typeof mainView !== "undefined" && mainView.backend_bridge) ? mainView.backend_bridge : null;
+                var bridge = startupManager.backendBridge || ((typeof mainView !== "undefined" && mainView.backend_bridge) ? mainView.backend_bridge : null);
                 startupManager.initializePushNotifications(bridge);
             }
         }
@@ -325,18 +294,23 @@ Item {
         try {
             var token = (notificationSystem && typeof notificationSystem.get_push_token === "function") ? notificationSystem.get_push_token() : "";
             if (token && token.length > 0) {
+                pushRetryTimer.stop();
+                if (token === _lastRegisteredPushToken) {
+                    return;
+                }
+                _lastRegisteredPushToken = token;
                 Logger.info("StartupManager", "Push token obtained, registering with backend: " + token.substring(0, 8) + "...");
                 backendBridge.call("backend.save_push_token_background", [token], function (res) {
                     Logger.info("StartupManager", "Push token background registration initiated: " + res);
                 });
-            } else {
-                Logger.debug("StartupManager", "No immediate push token returned, registering with saved settings fallback");
+            } else if (pushRetryCount < 3) {
+                pushRetryTimer.start();
+            } else if (!_pushFallbackCalled) {
+                _pushFallbackCalled = true;
+                Logger.debug("StartupManager", "No immediate push token returned after retries, registering with saved settings fallback");
                 backendBridge.call("backend.save_push_token_background", [""], function (res) {
                     Logger.info("StartupManager", "Push registration fallback initiated: " + res);
                 });
-                if (pushRetryCount < 3) {
-                    pushRetryTimer.start();
-                }
             }
         } catch (e) {
             Logger.warn("StartupManager", "Could not initialize push notifications:", e);
@@ -516,7 +490,7 @@ Item {
                 queue.push({
                     id: acc.id,
                     name: acc.name,
-                    syncMode: (i === 0) ? "auto" : "fast"
+                    syncMode: acc.hasFullSync ? "fast" : "auto"
                 });
             }
         }
@@ -599,7 +573,7 @@ Item {
                     isStartupComplete = true;
                     syncFailed = false;
                     statusMessage = i18n.dtr("ubtms", "Ready");
-                    scheduleStartupFinish(true, 2000);
+                    scheduleStartupFinish(true, 900);
                 }
                 return;
             }
@@ -621,7 +595,7 @@ Item {
                     isStartupComplete = true;
                     syncFailed = false;
                     statusMessage = i18n.dtr("ubtms", "Ready");
-                    scheduleStartupFinish(true, 2000);
+                    scheduleStartupFinish(true, 900);
                 }
             } else if (forceResumeSync) {
                 triggerDueAccountSyncs(backendBridge);
@@ -631,7 +605,7 @@ Item {
             if (isStartingUp) {
                 syncFailed = true;
                 statusMessage = i18n.dtr("ubtms", "Sync failed");
-                scheduleStartupFinish(false, 2500);
+                scheduleStartupFinish(false, 1800);
             }
         }
     }
@@ -651,11 +625,13 @@ Item {
             var summary = DraftManager.getDraftsSummary(-1);
 
             if (summary.total > 0) {
-                var message = "You have unsaved work from a previous session:\n\n" +
-                             formatDraftsMessage(summary) +
-                             "\n\nOpen the respective forms to restore your changes.";
-                if (notifPopup)
-                    notifPopup.open("Unsaved Drafts Found", message, "info");
+                var summaryText = formatDraftsMessage(summary);
+                var message = i18n.dtr("ubtms", "Unsaved drafts: %1. Open each form to restore.").arg(summaryText);
+                if (infoBar && typeof infoBar.open === "function") {
+                    infoBar.open(message, 8000);
+                } else if (notifPopup) {
+                    notifPopup.open(i18n.dtr("ubtms", "Unsaved Drafts Found"), message, "info");
+                }
             }
         } catch (e) {
             Logger.error("StartupManager", "Error checking for unsaved drafts:", e.toString())
@@ -674,32 +650,27 @@ Item {
 
     function formatDraftsMessage(summary) {
         if (!summary || !summary.byType)
-            return "Loading drafts...";
+            return "";
 
-        var message = "";
-        var typeIcons = {
-            "timesheet": "⏱️", "task": "🗒", "project": "📁",
-            "activity": "📝", "project_update": "📊"
-        };
+        var parts = [];
         var typeLabels = {
-            "timesheet": "Timesheet", "task": "Task", "project": "Project",
-            "activity": "Activity", "project_update": "Project Update"
+            "timesheet": "Timesheet",
+            "task": "Task",
+            "project": "Project",
+            "activity": "Activity",
+            "project_update": "Project Update"
         };
         var typeOrder = ["timesheet", "task", "project", "activity", "project_update"];
 
         for (var i = 0; i < typeOrder.length; i++) {
             var type = typeOrder[i];
-            if (!summary.byType[type])
-                continue;
             var count = summary.byType[type];
-            var icon = typeIcons[type] || "•";
+            if (!count)
+                continue;
             var label = typeLabels[type] || type;
-            message += icon + " " + count + " " + label;
-            if (count > 1)
-                message += "s";
-            message += ",\t";
+            parts.push(count + " " + label + (count > 1 ? "s" : ""));
         }
-        return message;
+        return parts.join(", ");
     }
 
     function loadAndApplyTheme() {

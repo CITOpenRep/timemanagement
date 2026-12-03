@@ -50,6 +50,8 @@ Page {
     property var availableUsers: []
     property bool isUserFilterVisible: false
     property int lastFilterAccountId: -999999
+    property bool _projectTabActivated: false
+    property bool _taskTabActivated: false
 
     function initUserFilterForCurrentAccount(targetAccountId) {
         var accId = (targetAccountId !== undefined && targetAccountId !== null)
@@ -189,6 +191,11 @@ Page {
         ]
 
         trailingActionBar.numberOfSlots: 6
+        trailingActionBar.delegate: Component {
+            HeaderActionButton {
+                action: modelData
+            }
+        }
         trailingActionBar.actions: [
             Action {
                 id: infoAction
@@ -225,6 +232,8 @@ Page {
             },
             Action {
                 id: userFilterAction
+                property bool isActive: Array.isArray(selectedUserId) ? selectedUserId.length > 0 : (selectedUserId !== undefined && selectedUserId !== null && selectedUserId !== -1)
+                property int badgeCount: Array.isArray(selectedUserId) ? selectedUserId.length : (isActive ? 1 : 0)
                 iconName: (Array.isArray(selectedUserId) && selectedUserId.length > 1) ? "contact-group" : "contact"
                 text: selectedUserName ? selectedUserName : i18n.dtr("ubtms", "All Users")
                 visible: !headerContents.showDateFilter && isUserFilterVisible
@@ -234,6 +243,7 @@ Page {
             },
             Action {
                 id: filterAction
+                property bool isActive: typeof headerContents.dateFilter !== "undefined" && !!headerContents.dateFilter.isFiltered
                 iconName: "filters"
                 text: (typeof headerContents.dateFilter !== "undefined" && headerContents.dateFilter.isFiltered) ? 
                       i18n.dtr("ubtms", "Filter (Active)") : 
@@ -416,6 +426,8 @@ Page {
                         width: parent.width * 0.98
                         height: width
                         autoRefreshOnAccountChange: false
+                        autoLoadOnCompleted: false
+                        autoRefreshOnVisible: false
                         anchors.centerIn: parent
                         onQuadrantClicked: {}
                     }
@@ -514,12 +526,14 @@ Page {
                                     projectchart.refreshForAccount(accId, sDate, eDate, uid);
                                 }
                             } else if (currentIndex === 1) {
+                                _projectTabActivated = true;
                                 if (mobileProjectChartLoader.item && typeof mobileProjectChartLoader.item.reloadData === "function") {
                                     mobileProjectChartLoader.item.selectedAccountId = accId;
                                     mobileProjectChartLoader.item.selectedUserId = uid;
                                     mobileProjectChartLoader.item.reloadData(sDate, eDate, accId, uid);
                                 }
                             } else if (currentIndex === 2) {
+                                _taskTabActivated = true;
                                 if (mobileTaskChartLoader.item && typeof mobileTaskChartLoader.item.reloadData === "function") {
                                     mobileTaskChartLoader.item.selectedAccountId = accId;
                                     mobileTaskChartLoader.item.selectedUserId = uid;
@@ -534,6 +548,7 @@ Page {
                                 width: parent.width * 0.95
                                 height: implicitHeight
                                 autoRefreshOnAccountChange: false
+                                autoLoadOnCompleted: false
                                 anchors.horizontalCenter: parent.horizontalCenter
                             }
                         }
@@ -542,7 +557,7 @@ Page {
                             Loader {
                                 id: mobileProjectChartLoader
                                 anchors.fill: parent
-                                active: !isMultiColumn
+                                active: !isMultiColumn && _projectTabActivated
                                 source: "../charts/Charts3.qml"
                                 onLoaded: {
                                     if (item) {
@@ -564,7 +579,7 @@ Page {
                             Loader {
                                 id: mobileTaskChartLoader
                                 anchors.fill: parent
-                                active: !isMultiColumn
+                                active: !isMultiColumn && _taskTabActivated
                                 source: "../charts/Charts4.qml"
                                 onLoaded: {
                                     if (item) {
@@ -591,17 +606,6 @@ Page {
     Scrollbar {
         flickableItem: flick1
         align: Qt.AlignTrailing
-    }
-
-    Timer {
-        interval: 100
-        running: true
-        repeat: false
-        onTriggered: {
-            if (apLayout.columns === 3) {
-                apLayout.addPageToNextColumn(mainPage, Qt.resolvedUrl("Dashboard2.qml"));
-            }
-        }
     }
 
     BottomEdge {
@@ -850,14 +854,12 @@ Page {
 
     Component.onCompleted: {
         Logger.debug("Dashboard", "Dashboard status is: " + mainPage.status)
-        initUserFilterForCurrentAccount();
-        // Load notifications on startup
-        notificationBell.loadNotifications();
     }
 
     // Loading indicator overlay
     LoadingIndicator {
         anchors.fill: parent
+        overlayMode: false
         visible: isLoading
         message: loadingMessage
     }

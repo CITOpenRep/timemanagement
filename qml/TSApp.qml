@@ -41,7 +41,6 @@ MainView {
     property alias accountPicker: globalWidgets.accountPicker
     property alias notifPopup: globalWidgets.notifPopup
     property alias infobar: globalWidgets.infobar
-    property alias startupStatusIndicator: globalWidgets.startupStatusIndicator
     property alias startupManager: startupManager
     property alias syncStateStore: syncStateStore
     property alias optionPicker: globalWidgets.optionPicker
@@ -68,6 +67,7 @@ MainView {
     StartupManager {
         id: startupManager
         notifPopup: globalWidgets.notifPopup
+        infoBar: globalWidgets.infobar
         notificationSystem: systemIntegration.notificationSystem
         handleDeepLinkCallback: handleDeepLink
         preferredAccountId: mainView.currentAccountId
@@ -155,21 +155,30 @@ MainView {
         }
     }
 
+    function showFirstScreen() {
+        var wasInit = rootApp.init;
+        apLayout.setFirstScreen();
+        if (wasInit) {
+            checkForUnsavedDrafts();
+        }
+    }
+
     Component.onCompleted: {
         lastResumeSyncTime = Date.now();
-        startupManager.startStartup(backend_bridge);
-        DbInit.initializeDatabase();
-
         loadAndApplyTheme();
+        DbInit.initializeDatabase();
+        startupManager.startStartup(backend_bridge);
+
         updateSystemBadge();
-        startupManager.initializePushNotifications(backend_bridge);
-        triggerAutoSync();
-        checkForUnsavedDrafts();
+        if (backend_bridge && backend_bridge.ready) {
+            startupManager.initializePushNotifications(backend_bridge);
+            triggerAutoSync();
+        }
         cleanupDeletedRecordDrafts();
         checkStartupArguments();
 
         Qt.callLater(function () {
-            apLayout.setFirstScreen();
+            showFirstScreen();
         });
 
         postStartupMaintenanceTimer.start();

@@ -14,7 +14,6 @@ Item {
     property alias imagePreviewer: imagePreviewer
     property alias accountPicker: accountPicker
     property alias infobar: infobar
-    property alias startupStatusIndicator: startupStatusIndicator
     property alias optionPicker: optionPicker
 
     anchors.fill: parent
@@ -92,11 +91,6 @@ Item {
 
     OptionPickerDialog {
         id: optionPicker
-    }
-
-    StartupStatusIndicator {
-        id: startupStatusIndicator
-        startupManager: rootApp ? rootApp.startupManager : null
     }
 
     InfoBar {

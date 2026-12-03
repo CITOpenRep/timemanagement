@@ -65,6 +65,7 @@ tests/
 │   ├── tst_ehowerindicator.qml    # Test suite for EHowerIndicator quadrant key normalization and quadrant colors
 │   ├── tst_filterableheadercontents.qml # Test suite for FilterableHeaderContents filter state integration
 │   ├── tst_formdrafthandler.qml   # Test suite for FormDraftHandler draft autosave, change tracking, and unsaved changes
+│   ├── tst_headeractionbutton.qml # Test suite for HeaderActionButton active filter indicator dot
 │   ├── tst_globaltimerwidget.qml  # Test suite for GlobalTimerWidget system component
 │   ├── tst_imagepreviewer.qml     # Test suite for ImagePreviewer image display, close actions, and download states
 │   ├── tst_infobar.qml            # Test suite for InfoBar feedback component
@@ -89,7 +90,7 @@ tests/
 │   ├── tst_settingslistitem.qml   # Test suite for SettingsListItem settings list item and click handling
 │   ├── tst_settingspagelayout.qml # Test suite for SettingsPageLayout layout wrapper and header anchoring
 │   ├── tst_stagefiltermenu.qml    # Test suite for StageFilterMenu stage filter menu toggling
-│   ├── tst_startupstatusindicator.qml # Test suite for StartupStatusIndicator Telegram-style header loading feedback
+│   ├── tst_headertitlewithsync.qml  # Test suite for HeaderTitleWithSync Telegram-style PageHeader sync feedback
 │   ├── tst_statusselector.qml     # Test suite for StatusSelector status changes and badge color
 │   ├── tst_taskchartcanvas.qml    # Test suite for TaskChartCanvas horizontal bar chart rendering and task selection
 │   ├── tst_taskdetailscard.qml    # Test suite for TaskDetailsCard task details card info and action signals

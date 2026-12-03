@@ -62,7 +62,15 @@ Page {
             }
         ]
         title: project.title
+        contents: HeaderTitleWithSync {
+            title: project.title
+        }
 
+        trailingActionBar.delegate: Component {
+            HeaderActionButton {
+                action: modelData
+            }
+        }
         trailingActionBar.actions: [
             Action {
                 iconName: "add"
@@ -75,6 +83,7 @@ Page {
                 }
             },
             Action {
+                property bool isActive: projectlist.flatViewMode
                 iconName: projectlist.flatViewMode ? "view-list-symbolic" : "view-grid-symbolic"
                 text: projectlist.flatViewMode ? i18n.dtr("ubtms", "Tree View") : i18n.dtr("ubtms", "Flat View")
                 onTriggered: {
@@ -82,6 +91,7 @@ Page {
                 }
             },
             Action {
+                property bool isActive: projectlist.showSearchBox || projectlist.searchQuery !== ""
                 iconName: "search"
                 text: i18n.dtr("ubtms", "Search")
                 onTriggered: {
@@ -99,6 +109,7 @@ Page {
         ProjectList {
             id: projectlist
             anchors.fill: parent
+            autoLoadOnCompleted: false
 
             onProjectSelected: {
                 //  console.log("Viewing Project");
@@ -134,6 +145,7 @@ Page {
     // Loading indicator - forward state from ProjectList
     LoadingIndicator {
         anchors.fill: parent
+        overlayMode: false
         visible: projectlist.isLoading
         message: i18n.dtr("ubtms", "Loading projects...")
     }

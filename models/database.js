@@ -300,28 +300,49 @@ function ensureDefaultLocalTaskStages() {
  * @param {string} createSQL - The full CREATE TABLE SQL statement.
  * @param {Array<string>} match_column_list - List of column definitions (e.g., "name TEXT").
  */
-function createOrUpdateTable(label, createSQL, match_column_list) {
+let _batchSchemaTx = null;
+
+function _applyTableSchema(tx, label, createSQL, match_column_list) {
+    tx.executeSql(createSQL);
+
+    const result = tx.executeSql("PRAGMA table_info(" + label + ")");
+    const existing_columns = [];
+
+    for (let i = 0; i < result.rows.length; i++) {
+        existing_columns.push(result.rows.item(i).name);
+    }
+
+    for (let j = 0; j < match_column_list.length; j++) {
+        const column_name = match_column_list[j].split(" ")[0];
+        if (!existing_columns.includes(column_name)) {
+            tx.executeSql("ALTER TABLE " + label + " ADD COLUMN " + match_column_list[j]);
+        }
+    }
+}
+
+function runInSchemaTransaction(fn) {
+    const db = Sql.LocalStorage.openDatabaseSync(NAME, VERSION, DISPLAY_NAME, SIZE);
+    db.transaction(function (tx) {
+        _batchSchemaTx = tx;
+        try {
+            fn(tx);
+        } finally {
+            _batchSchemaTx = null;
+        }
+    });
+}
+
+function createOrUpdateTable(label, createSQL, match_column_list, existingTx) {
     try {
+        const activeTx = existingTx || _batchSchemaTx;
+        if (activeTx) {
+            _applyTableSchema(activeTx, label, createSQL, match_column_list);
+            return;
+        }
         const db = Sql.LocalStorage.openDatabaseSync(NAME, VERSION, DISPLAY_NAME, SIZE);
-
         db.transaction(function (tx) {
-            tx.executeSql(createSQL);
-
-            const result = tx.executeSql("PRAGMA table_info(" + label + ")");
-            const existing_columns = [];
-
-            for (let i = 0; i < result.rows.length; i++) {
-                existing_columns.push(result.rows.item(i).name);
-            }
-
-            for (let j = 0; j < match_column_list.length; j++) {
-                const column_name = match_column_list[j].split(" ")[0];
-                if (!existing_columns.includes(column_name)) {
-                    tx.executeSql("ALTER TABLE " + label + " ADD COLUMN " + match_column_list[j]);
-                }
-            }
+            _applyTableSchema(tx, label, createSQL, match_column_list);
         });
-
     } catch (e) {
         logException(e);
     }

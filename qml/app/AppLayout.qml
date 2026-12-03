@@ -35,11 +35,12 @@ AdaptivePageLayout {
     anchors.bottom: parent.bottom
 
     property bool isMultiColumn: true
-    property Page currentPage: splash_page
+    property Page currentPage: dashboard_page
     property Page thirdPage: dashboard_page2
+    property alias dashboardPage: dashboard_page
     property string currentMenuPageUrl: "features/dashboard/pages/Dashboard.qml"
 
-    primaryPage: splash_page
+    primaryPage: dashboard_page
 
     function openGlobalDrawer() {
         if (typeof globalDrawer !== "undefined") {
@@ -84,10 +85,6 @@ AdaptivePageLayout {
             }
         }
     ]
-
-    AppPages.Splash {
-        id: splash_page
-    }
 
     AppNavigation.MenuPage {
         id: menu_page
@@ -218,8 +215,8 @@ AdaptivePageLayout {
     }
 
     function setFirstScreen() {
-        if (rootApp && rootApp.startupManager && typeof rootApp.startupManager.notifySplashDismissed === "function") {
-            rootApp.startupManager.notifySplashDismissed();
+        if (rootApp && !rootApp.init) {
+            return;
         }
 
         switch (columns) {
@@ -397,8 +394,8 @@ AdaptivePageLayout {
                 apLayout.removePages(apLayout.primaryPage);
             }
 
-            apLayout.primaryPage = splash_page;
-            apLayout.currentPage = splash_page;
+            apLayout.primaryPage = dashboard_page;
+            apLayout.currentPage = dashboard_page;
             apLayout.thirdPage = dashboard_page2;
 
             rootApp.init = true;

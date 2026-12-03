@@ -56,6 +56,11 @@ Page {
             }
         }
 
+        trailingActionBar.delegate: Component {
+            HeaderActionButton {
+                action: modelData
+            }
+        }
         trailingActionBar.actions: [
             Action {
                 id: infoAction
@@ -68,6 +73,7 @@ Page {
             },
             Action {
                 id: filterAction
+                property bool isActive: typeof headerContents.dateFilter !== "undefined" && !!headerContents.dateFilter.isFiltered
                 iconName: "filters"
                 text: (typeof headerContents.dateFilter !== "undefined" && headerContents.dateFilter.isFiltered) ? 
                       i18n.dtr("ubtms", "Filter (Active)") : 

@@ -77,24 +77,38 @@ from .sync_queue import (
     get_sync_queue_summary,
     wake_sync_queue,
 )
-from .voice import (
-    cancel_voice_model_download,
-    delete_voice_model,
-    download_status,
-    download_voice_model,
-    get_device_total_ram_mb,
-    get_installed_voice_models,
-    get_model_download_status,
-    get_paused_voice_models,
-    get_voice_models_dir,
-    get_voice_models_overview,
-    is_valid_vosk_model,
-    list_available_models,
-    list_installed_models,
-    pause_voice_model_download,
-    run_voice_recognition,
-    stop_voice_recognition,
-)
+
+# ponytail: defer voice module import so PyOtherSide startup skips voice dependencies until needed.
+_VOICE_EXPORTS = {
+    "cancel_voice_model_download",
+    "delete_voice_model",
+    "download_status",
+    "download_voice_model",
+    "get_device_total_ram_mb",
+    "get_installed_voice_models",
+    "get_model_download_status",
+    "get_paused_voice_models",
+    "get_voice_models_dir",
+    "get_voice_models_overview",
+    "is_valid_vosk_model",
+    "list_available_models",
+    "list_installed_models",
+    "pause_voice_model_download",
+    "run_voice_recognition",
+    "stop_voice_recognition",
+}
+
+
+def __getattr__(name):
+    if name in _VOICE_EXPORTS or name == "voice":
+        import importlib
+
+        voice_mod = importlib.import_module(".voice", __name__)
+        globals()["voice"] = voice_mod
+        for attr in _VOICE_EXPORTS:
+            globals()[attr] = getattr(voice_mod, attr)
+        return globals()[name]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 __all__ = [
     # Logger and HTTP
