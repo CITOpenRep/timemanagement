@@ -304,7 +304,6 @@ def save_push_token(settings_db=None, token=""):
     """
     Save UBports push token to settings and attempt registration on all remote accounts.
     """
-    cleanup_legacy_daemon()
     # Allow calling as save_push_token(token) or save_push_token(settings_db, token)
     if not token and settings_db and isinstance(settings_db, str) and "/" not in settings_db and not settings_db.endswith(".sqlite") and not settings_db.endswith(".db"):
         token = settings_db
@@ -313,6 +312,11 @@ def save_push_token(settings_db=None, token=""):
     if not settings_db:
         from .storage import resolve_qml_db_path
         settings_db = resolve_qml_db_path("ubtms") or "app_settings.db"
+
+    # ponytail: legacy daemon cleanup spawns systemctl/pkill; run once per DB rather than every boot.
+    if get_setting(settings_db, "legacy_daemon_cleaned", "") != "1":
+        cleanup_legacy_daemon()
+        set_setting(settings_db, "legacy_daemon_cleaned", "1")
 
     if not token:
         token = get_setting(settings_db, "push_token", "")

@@ -21,18 +21,14 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-import ctypes
-import multiprocessing
 import os
 import shutil
 import signal
 import sys
 import threading
 import time
-import zipfile
 from pathlib import Path
 
-import urllib3
 from bus import send
 from config import get_setting, set_setting
 from logger import setup_logger
@@ -49,8 +45,17 @@ voice_lib = root_dir / "voice_to_text" / "lib"
 if voice_lib.exists() and str(voice_lib) not in sys.path:
     sys.path.insert(0, str(voice_lib))
 
-urllib3.disable_warnings()
-http = urllib3.PoolManager(cert_reqs="CERT_NONE")
+http = None
+
+
+def _get_http_client():
+    global http
+    if http is None:
+        import urllib3
+
+        urllib3.disable_warnings()
+        http = urllib3.PoolManager(cert_reqs="CERT_NONE")
+    return http
 
 download_status = {
     "in_progress": False,
@@ -395,7 +400,11 @@ def download_voice_model(model_id, url):
                 log.info(f"[VOICE] Downloading model from {url}")
                 download_status["message"] = "Downloading..."
 
-            response = http.request(
+            import urllib3
+            import zipfile
+
+            client = _get_http_client()
+            response = client.request(
                 "GET",
                 url,
                 headers=headers,
@@ -695,6 +704,8 @@ def run_voice_recognition():
             atomic_lib = lib_path / "libatomic.so.1"
             if atomic_lib.exists():
                 try:
+                    import ctypes
+
                     ctypes.CDLL(str(atomic_lib))
                     log.info(f"[VOICE] Pre-loaded {atomic_lib}")
                 except Exception as e:
@@ -710,6 +721,8 @@ def run_voice_recognition():
 
             _voice_stop_event.clear()
             log.info(f"[VOICE] mics: {list_microphones()}")
+
+            import multiprocessing
 
             parent_conn, child_conn = multiprocessing.Pipe()
             ctx = multiprocessing.get_context("spawn")

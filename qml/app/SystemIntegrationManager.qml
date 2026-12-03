@@ -102,22 +102,18 @@ Item {
         push_app_id: "ubtms_ubtms"
     }
 
-    Timer {
-        id: delayedNavigationTimer
-        interval: 500
-        repeat: false
-        onTriggered: {
-            if (pendingNavigation) {
-                navigateToRecord(pendingNavigation.type, pendingNavigation.id, pendingNavigation.accountId, pendingNavigation.isOdooId);
-                pendingNavigation = null;
-            }
-        }
-    }
-
     function startDelayedNavigation() {
-        if (pendingNavigation) {
-            delayedNavigationTimer.start();
+        if (!pendingNavigation) {
+            return;
         }
+        // Defer one event-loop tick so AdaptivePageLayout finishes applying primaryPage first.
+        Qt.callLater(function () {
+            if (pendingNavigation) {
+                var nav = pendingNavigation;
+                pendingNavigation = null;
+                navigateToRecord(nav.type, nav.id, nav.accountId, nav.isOdooId);
+            }
+        });
     }
 
     function showSystemNotification(title, message) {

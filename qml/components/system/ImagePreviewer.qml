@@ -5,7 +5,6 @@ import QtQuick.Window 2.2
 import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
 import Lomiri.Content 1.3
-import io.thp.pyotherside 1.4
 import ".."
 
 // DB helpers
@@ -40,16 +39,6 @@ Rectangle {
     function _refreshDownloadedFlag() {
         if (!accountId || !recordId) { _downloadedOnce = false; return; }
         _downloadedOnce = Accounts.isAttachmentDownloaded(accountId, recordId);
-    }
-
-    // PY bridge present but not used in Option A; keep if other parts rely on it
-    Python {
-        id: python
-        Component.onCompleted: {
-            addImportPath(Qt.resolvedUrl("../../../src/"));
-            importModule("backend", function () { console.log("[ImagePreviewer] backend imported"); });
-        }
-        onError: function (name, msg, tb) { console.error("[ImagePreviewer][py] " + name + ": " + msg + "\n" + tb); }
     }
 
     Image {

@@ -72,6 +72,9 @@ MainView {
             manager.preferredAccountId = -1;
             manager._lastAttemptMsByAccount = ({});
             manager._lastFailedMsByAccount = ({});
+            manager.pushRetryCount = 0;
+            manager._lastRegisteredPushToken = "";
+            manager._pushFallbackCalled = false;
         }
 
         function cleanup() {
@@ -150,10 +153,11 @@ MainView {
             compare(cfg.accounts.length, 3);
             compare(cfg.accounts[0].id, 80011);
 
-            // In 'all' mode, primary (80011) is queued; 80010 and 80012 are not due and already have full sync
+            // In 'all' mode, primary (80011) is queued with 'fast' because last_full_sync exists; 80010 and 80012 are skipped
             var qAll = manager._buildStartupQueue(cfg);
             compare(qAll.length, 1);
             compare(qAll[0].id, 80011);
+            compare(qAll[0].syncMode, "fast");
 
             // In 'primary_only' mode, only the first account is queued even when others are due
             cfg.accounts[1].isDue = true;
@@ -161,6 +165,70 @@ MainView {
             var qPrimary = manager._buildStartupQueue(cfg);
             compare(qPrimary.length, 1);
             compare(qPrimary[0].id, 80011);
+            compare(qPrimary[0].syncMode, "fast");
+        }
+
+        function test_formatDraftsMessageUsesPlainTextAndCheckDraftsUsesInfoBar() {
+            var formatted = manager.formatDraftsMessage({
+                total: 3,
+                byType: { timesheet: 1, task: 2 }
+            });
+            compare(formatted, "1 Timesheet, 2 Tasks");
+
+            var openedMsg = "";
+            var openedDuration = 0;
+            var modalCalled = false;
+            manager.infoBar = {
+                open: function(msg, dur) {
+                    openedMsg = msg;
+                    openedDuration = dur;
+                }
+            };
+            manager.notifPopup = {
+                open: function() { modalCalled = true; }
+            };
+
+            var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
+            db.transaction(function (tx) {
+                tx.executeSql("DELETE FROM form_drafts");
+                tx.executeSql("INSERT INTO form_drafts (draft_type, record_id, account_id, page_identifier, draft_data, created_at, updated_at) VALUES ('task', 777, 0, 'test_page', '{}', datetime('now'), datetime('now'))");
+            });
+
+            manager.checkForUnsavedDrafts();
+            verify(openedMsg.indexOf("1 Task") !== -1);
+            compare(openedDuration, 8000);
+            compare(modalCalled, false);
+
+            db.transaction(function (tx) {
+                tx.executeSql("DELETE FROM form_drafts");
+            });
+            manager.infoBar = null;
+            manager.notifPopup = null;
+        }
+
+        function test_initializePushNotificationsSkipsEmptyAndDuplicateTokens() {
+            manager._lastRegisteredPushToken = "";
+            manager._pushFallbackCalled = false;
+            manager.pushRetryCount = 0;
+
+            var currentToken = "";
+            manager.notificationSystem = {
+                get_push_token: function() { return currentToken; }
+            };
+
+            // Empty token on initial attempt should wait for retry without spawning backend calls
+            manager.initializePushNotifications(mockBridge);
+            compare(testRoot.recordedBridgeCalls.length, 0);
+
+            // Non-empty token registers once and ignores duplicate calls with same token
+            currentToken = "tok-abc-12345";
+            manager.initializePushNotifications(mockBridge);
+            manager.initializePushNotifications(mockBridge);
+            compare(testRoot.recordedBridgeCalls.length, 1);
+            compare(testRoot.recordedBridgeCalls[0].method, "backend.save_push_token_background");
+            compare(testRoot.recordedBridgeCalls[0].args[0], "tok-abc-12345");
+
+            manager.notificationSystem = null;
         }
 
         function test_accountSyncSettingsFieldsRoundTrip() {

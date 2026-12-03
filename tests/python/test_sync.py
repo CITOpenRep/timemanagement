@@ -931,6 +931,24 @@ class TestMultiAccountBackgroundQueue:
         assert ("sync_completed", False) in emitted_events
         assert any(r[0] == 5 and r[1] == "Failed" and "unreachable" in r[2].lower() for r in reports)
 
+    def test_save_push_token_runs_legacy_cleanup_once_per_db(self, monkeypatch, tmp_path):
+        import sqlite3
+
+        db_path = str(tmp_path / "test_cleanup_once.sqlite")
+        conn = sqlite3.connect(db_path)
+        cur = conn.cursor()
+        cur.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, link TEXT, database TEXT, username TEXT, api_key TEXT)")
+        cur.execute("CREATE TABLE app_settings (key TEXT PRIMARY KEY, value TEXT)")
+        conn.commit()
+        conn.close()
+
+        cleanup_calls = []
+        monkeypatch.setattr(sync_module, "cleanup_legacy_daemon", lambda: cleanup_calls.append(True))
+
+        assert sync_module.save_push_token(db_path, "tok_one") is True
+        assert sync_module.save_push_token(db_path, "tok_two") is True
+        assert len(cleanup_calls) == 1
+
 
 
 
