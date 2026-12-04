@@ -1361,14 +1361,32 @@ function getDashboardFilterUsers(accountId) {
                 }
             }
 
-            // 3. If user records were found from timesheets or logged-in user, enrich from res_users_app
+            function appendFilterUser(userId, row, fallbackAccountId) {
+                var displayName = (row.name || "").trim() || (row.login || "").trim();
+                if (!displayName) {
+                    return;
+                }
+                var accIdVal = (row.account_id !== undefined && row.account_id !== null) ? row.account_id : fallbackAccountId;
+                users.push({
+                    id: userId,
+                    name: displayName,
+                    login: row.login || "",
+                    email: row.email || row.work_email || "",
+                    avatar: row.avatar_128 || "",
+                    accountId: accIdVal,
+                    account_id: accIdVal,
+                    allUserIds: [userId]
+                });
+            }
+
+            // 3. Enrich found user IDs from active res_users_app rows and skip inactive or unresolved entries
             if (localUsers.length > 0) {
                 for (var j = 0; j < localUsers.length; j++) {
                     var target = localUsers[j];
                     var uQuery = "SELECT (CASE WHEN account_id = 0 OR odoo_record_id IS NULL OR odoo_record_id <= 0 THEN id ELSE odoo_record_id END) AS user_id, " +
                         "name, login, email, work_email, avatar_128, account_id " +
                         "FROM res_users_app " +
-                        "WHERE (odoo_record_id = ? OR (account_id = 0 AND id = ?)) ";
+                        "WHERE (odoo_record_id = ? OR (account_id = 0 AND id = ?)) AND (active = 1 OR active IS NULL) ";
                     var uParams = [target.userId, target.userId];
                     if (target.accountId !== undefined && target.accountId !== null && target.accountId !== -1) {
                         uQuery += "AND account_id = ? ";
@@ -1378,29 +1396,7 @@ function getDashboardFilterUsers(accountId) {
 
                     var uRes = tx.executeSql(uQuery, uParams);
                     if (uRes.rows.length > 0) {
-                        var row = uRes.rows.item(0);
-                        var accIdVal = row.account_id !== undefined ? row.account_id : target.accountId;
-                        users.push({
-                            id: target.userId,
-                            name: row.name || row.login || getUserNameByOdooId(target.userId, target.accountId) || ("User #" + target.userId),
-                            login: row.login || "",
-                            email: row.email || row.work_email || "",
-                            avatar: row.avatar_128 || "",
-                            accountId: accIdVal,
-                            account_id: accIdVal,
-                            allUserIds: [target.userId]
-                        });
-                    } else {
-                        users.push({
-                            id: target.userId,
-                            name: getUserNameByOdooId(target.userId, target.accountId) || ("User #" + target.userId),
-                            login: "",
-                            email: "",
-                            avatar: "",
-                            accountId: target.accountId,
-                            account_id: target.accountId,
-                            allUserIds: [target.userId]
-                        });
+                        appendFilterUser(target.userId, uRes.rows.item(0), target.accountId);
                     }
                 }
             } else {
@@ -1423,16 +1419,7 @@ function getDashboardFilterUsers(accountId) {
                     var fbKey = fRow.account_id + ":" + fUid;
                     if (!seenIds[fbKey]) {
                         seenIds[fbKey] = true;
-                        users.push({
-                            id: fUid,
-                            name: fRow.name || fRow.login || ("User #" + fUid),
-                            login: fRow.login || "",
-                            email: fRow.email || fRow.work_email || "",
-                            avatar: fRow.avatar_128 || "",
-                            accountId: fRow.account_id,
-                            account_id: fRow.account_id,
-                            allUserIds: [fUid]
-                        });
+                        appendFilterUser(fUid, fRow, fRow.account_id);
                     }
                 }
             }

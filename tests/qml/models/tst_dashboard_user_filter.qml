@@ -90,6 +90,35 @@ Item {
             compare(users[2].id, 10);
         }
 
+        function test_getDashboardFilterUsers_excludesInactiveAndUnresolvedTimesheetUsers() {
+            var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
+            db.transaction(function(tx) {
+                tx.executeSql("INSERT INTO users (id, name, link, database, username, is_default) VALUES (1, 'Demo', 'https://demo.example.com', 'demo', 'alice', 1)");
+                tx.executeSql("INSERT INTO res_users_app (account_id, odoo_record_id, name, login, active) VALUES (1, 10, 'Alice', 'alice', 1)");
+                tx.executeSql("INSERT INTO res_users_app (account_id, odoo_record_id, name, login, active) VALUES (1, 20, 'Bob', 'bob', NULL)");
+                tx.executeSql("INSERT INTO res_users_app (account_id, odoo_record_id, name, login, active) VALUES (1, 40, 'Archived User', 'archived', 0)");
+                tx.executeSql("INSERT INTO res_users_app (account_id, odoo_record_id, name, login, active) VALUES (1, 50, '   ', '', 1)");
+
+                tx.executeSql("INSERT INTO account_analytic_line_app (account_id, user_id, unit_amount, record_date, status) VALUES (1, 10, 2.0, '2026-10-01', 'synced')");
+                tx.executeSql("INSERT INTO account_analytic_line_app (account_id, user_id, unit_amount, record_date, status) VALUES (1, 20, 3.0, '2026-10-01', 'synced')");
+                tx.executeSql("INSERT INTO account_analytic_line_app (account_id, user_id, unit_amount, record_date, status) VALUES (1, 40, 4.0, '2026-10-01', 'synced')");
+                tx.executeSql("INSERT INTO account_analytic_line_app (account_id, user_id, unit_amount, record_date, status) VALUES (1, 7, 5.0, '2026-10-01', 'synced')");
+                tx.executeSql("INSERT INTO account_analytic_line_app (account_id, user_id, unit_amount, record_date, status) VALUES (1, 50, 1.0, '2026-10-01', 'synced')");
+            });
+
+            var users = Account.getDashboardFilterUsers(1);
+            compare(users.length, 2);
+            compare(users[0].name, "Alice");
+            compare(users[0].id, 10);
+            compare(users[1].name, "Bob");
+            compare(users[1].id, 20);
+
+            var allUsers = Account.getDashboardFilterUsers(-1);
+            compare(allUsers.length, 2);
+            compare(allUsers[0].name, "Alice");
+            compare(allUsers[1].name, "Bob");
+        }
+
         // --- 3. Account.getDashboardSingleUserDefault ---
         function test_getDashboardSingleUserDefault_singleUser() {
             var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
