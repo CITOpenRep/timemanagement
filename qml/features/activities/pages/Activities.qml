@@ -204,9 +204,7 @@ Page {
     SaveDiscardDialog {
         id: saveDiscardDialog
         onSaveRequested: {
-            saveActivityData();
-            // After successful save, navigate back
-            if (hasBeenSaved) {
+            if (saveActivityData()) {
                 navigateBack();
             }
         }
@@ -1256,7 +1254,7 @@ Page {
             // Validate that project connection is valid
             if (typeof linkid === "undefined" || linkid === null || linkid <= 0) {
                 notifPopup.open("Error", "Activity must be connected to a valid project", "error");
-                return;
+                return false;
             }
         } else if (taskRadio.checked) {
             // Use subtask if it's valid and not -1/null, otherwise use main task
@@ -1273,7 +1271,7 @@ Page {
             // Note: resId may be 0 if ir.model not synced - backend will fetch from API
             if (typeof linkid === "undefined" || linkid === null || linkid <= 0) {
                 notifPopup.open("Error", "Activity must be connected to a valid task", "error");
-                return;
+                return false;
             }
         } else if (updateRadio.checked || otherRadio.checked) {
             // For "update" or "other" types, preserve the original activity's resModel and link_id
@@ -1287,23 +1285,22 @@ Page {
                 // Validate that we have valid linkage data
                 if (!resModel || linkid <= 0) {
                     notifPopup.open("Error", "Cannot save activity: missing document connection. Please select Task or Project type.", "error");
-                    return;
+                    return false;
                 }
             } else {
                 notifPopup.open("Error", "Cannot save activity without a document connection. Please select Task or Project type.", "error");
-                return;
+                return false;
             }
         } else {
             // No type selected - should not happen but handle gracefully
             notifPopup.open("Error", "Please select how this activity is connected (Task, Project, etc.)", "error");
-            return;
+            return false;
         }
 
-        // Use the selected assignee, or fall back to current user if no assignee selected
-        const user = ids.assignee_id || Accounts.getCurrentUserOdooId(ids.account_id);
-        if (!user) {
+        const user = ids.assignee_id;
+        if (!user || user <= 0) {
             notifPopup.open("Error", "Please select an assignee for this activity.", "error");
-            return;
+            return false;
         }
 
         var rawNoteHtml = notes.getFormattedText ? notes.getFormattedText() : (notes.text || "");
@@ -1314,7 +1311,7 @@ Page {
         if (activityTypeSelector.selectedId === -1 || Utils.cleanText(summary.text) === "" || isNotesEmpty) {
             let message = activityTypeSelector.selectedId === -1 ? "You must specify the Activity type" : Utils.cleanText(summary.text) === "" ? "Please enter a summary" : "Please enter notes";
             notifPopup.open("Error", message, "error");
-            return;
+            return false;
         }
 
         if (cleanNoteHtml !== rawNoteHtml) {
@@ -1349,6 +1346,7 @@ Page {
         const result = Activity.saveActivityData(data, recordid);
         if (!result.success) {
             notifPopup.open("Error", "Unable to save the Activity", "error");
+            return false;
         } else {
             // Ensure next saves use UPDATE path instead of INSERT.
             if (result.recordId && result.recordId > 0) {
@@ -1376,6 +1374,7 @@ Page {
             }
             // No navigation - stay on the same page like Timesheet.qml
             // User can use back button to return to list page
+            return true;
         }
     }
 

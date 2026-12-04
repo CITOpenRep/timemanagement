@@ -687,7 +687,7 @@ Rectangle {
             let id = (accountId === 0) ? rawAssignees[i].id : rawAssignees[i].odoo_record_id;
             let name = rawAssignees[i].name;
 
-            if (!name || String(name).trim() === "") {
+            if (!id || id <= 0 || !name || String(name).trim() === "") {
                 continue;
             }
 
