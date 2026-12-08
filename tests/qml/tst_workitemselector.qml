@@ -1,7 +1,9 @@
 import QtQuick 2.7
 import QtTest 1.0
+import QtQuick.LocalStorage 2.7 as Sql
 import Lomiri.Components 1.3
 import "../../qml/components/selectors"
+import "../../models/database.js" as DBCommon
 import "../../models/dbinit.js" as DbInit
 
 MainView {
@@ -227,6 +229,48 @@ MainView {
             testSelector.readOnly = false;
             compare(testSelector.readOnly, false);
             testSelector.updateAllSelectorStates();
+        }
+
+        function test_loadAssigneesFiltersInvalidIdsAndNormalizesPlaceholder() {
+            var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
+            db.transaction(function (tx) {
+                tx.executeSql("DELETE FROM res_users_app WHERE account_id = 998");
+                tx.executeSql("INSERT INTO res_users_app (account_id, odoo_record_id, name, active) VALUES (998, 701, 'Alice User', 1)");
+                tx.executeSql("INSERT INTO res_users_app (account_id, odoo_record_id, name, active) VALUES (998, 0, 'Invalid Zero', 1)");
+                tx.executeSql("INSERT INTO res_users_app (account_id, odoo_record_id, name, active) VALUES (998, -1, 'Invalid Negative', 1)");
+            });
+
+            testSelector.loadAssignees(998, -1);
+            var assigneeList = testSelector.selectorModelMap["Assignee"] || [];
+            compare(assigneeList.length, 2);
+            compare(assigneeList[0].id, -1);
+            compare(assigneeList[0].name, "Select Assignee");
+            compare(assigneeList[1].id, 701);
+            compare(assigneeList[1].name, "Alice User");
+            compare(testSelector.getIds().assignee_id, null);
+
+            // Selecting a valid assignee populates assignee_id; re-selecting placeholder resets getIds().assignee_id to null
+            testSelector.loadAssignees(998, 701);
+            compare(testSelector.getIds().assignee_id, 701);
+            var assigneeBtn = null;
+            for (var c = 0; c < testSelector.children.length && !assigneeBtn; c++) {
+                var col = testSelector.children[c];
+                for (var k = 0; col.children && k < col.children.length; k++) {
+                    if (col.children[k].selectorType === "Assignee") {
+                        assigneeBtn = col.children[k];
+                        break;
+                    }
+                }
+            }
+            verify(assigneeBtn !== null);
+            assigneeBtn.applyDeferredSelection(-1, true);
+            compare(testSelector.getIds().assignee_id, null);
+            compare(testSelector.selectedAssigneeId, -1);
+            compare(testSelector.currentState, "AssigneeSelected");
+
+            db.transaction(function (tx) {
+                tx.executeSql("DELETE FROM res_users_app WHERE account_id = 998");
+            });
         }
     }
 }
