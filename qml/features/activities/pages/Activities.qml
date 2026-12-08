@@ -1297,8 +1297,7 @@ Page {
             return false;
         }
 
-        const user = ids.assignee_id;
-        if (!user || user <= 0) {
+        if (!ids.assignee_id || ids.assignee_id <= 0) {
             notifPopup.open("Error", "Please select an assignee for this activity.", "error");
             return false;
         }
@@ -1329,7 +1328,7 @@ Page {
             updatedAccount: ids.account_id,
             updatedActivity: activityTypeSelector.selectedId,
             updatedSummary: Utils.cleanText(summary.text),
-            updatedUserId: user,
+            updatedUserId: ids.assignee_id,
             updatedDate: date_widget.formattedDate(),
             updatedNote: cleanNoteHtml,
             resModel: resModel,
@@ -1347,35 +1346,34 @@ Page {
         if (!result.success) {
             notifPopup.open("Error", "Unable to save the Activity", "error");
             return false;
-        } else {
-            // Ensure next saves use UPDATE path instead of INSERT.
-            if (result.recordId && result.recordId > 0) {
-                recordid = result.recordId;
-            }
-            var refreshedActivity = Activity.getActivityById(recordid, data.updatedAccount);
-            if (refreshedActivity) {
-                refreshedActivity.user_name = Accounts.getUserNameByOdooId(refreshedActivity.user_id);
-                currentActivity = refreshedActivity;
-            }
-            var newBaseline = getCurrentFormData();
-            hasBeenSaved = true;  // Mark that this activity has been properly saved
-            formModified = false; // Reset form modification flag after successful save
-            
-            // Clear draft after successful save
-            draftHandler.clearDraft();
-            accountid = data.updatedAccount;
-            
-            // Update original data in draft handler to reset baseline
-            draftHandler.updateOriginalData(newBaseline);
-            
-            notifPopup.open("Saved", "Activity has been saved successfully", "success");
-            if (data.updatedAccount > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
-                mainView.triggerDebouncedSync(data.updatedAccount, "mail.activity", recordid);
-            }
-            // No navigation - stay on the same page like Timesheet.qml
-            // User can use back button to return to list page
-            return true;
         }
+        // Ensure next saves use UPDATE path instead of INSERT.
+        if (result.recordId && result.recordId > 0) {
+            recordid = result.recordId;
+        }
+        var refreshedActivity = Activity.getActivityById(recordid, data.updatedAccount);
+        if (refreshedActivity) {
+            refreshedActivity.user_name = Accounts.getUserNameByOdooId(refreshedActivity.user_id);
+            currentActivity = refreshedActivity;
+        }
+        var newBaseline = getCurrentFormData();
+        hasBeenSaved = true;  // Mark that this activity has been properly saved
+        formModified = false; // Reset form modification flag after successful save
+
+        // Clear draft after successful save
+        draftHandler.clearDraft();
+        accountid = data.updatedAccount;
+
+        // Update original data in draft handler to reset baseline
+        draftHandler.updateOriginalData(newBaseline);
+
+        notifPopup.open("Saved", "Activity has been saved successfully", "success");
+        if (data.updatedAccount > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
+            mainView.triggerDebouncedSync(data.updatedAccount, "mail.activity", recordid);
+        }
+        // No navigation - stay on the same page like Timesheet.qml
+        // User can use back button to return to list page
+        return true;
     }
 
     onActiveChanged: {

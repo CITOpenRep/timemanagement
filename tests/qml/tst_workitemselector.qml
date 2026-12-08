@@ -249,10 +249,22 @@ MainView {
             compare(assigneeList[1].name, "Alice User");
             compare(testSelector.getIds().assignee_id, null);
 
-            // Selecting a valid assignee populates assignee_id; handleSelection(-1) resets selectedAssigneeId
+            // Selecting a valid assignee populates assignee_id; re-selecting placeholder resets getIds().assignee_id to null
             testSelector.loadAssignees(998, 701);
             compare(testSelector.getIds().assignee_id, 701);
-            testSelector.handleSelection(-1, "Select Assignee", "Assignee");
+            var assigneeBtn = null;
+            for (var c = 0; c < testSelector.children.length && !assigneeBtn; c++) {
+                var col = testSelector.children[c];
+                for (var k = 0; col.children && k < col.children.length; k++) {
+                    if (col.children[k].selectorType === "Assignee") {
+                        assigneeBtn = col.children[k];
+                        break;
+                    }
+                }
+            }
+            verify(assigneeBtn !== null);
+            assigneeBtn.applyDeferredSelection(-1, true);
+            compare(testSelector.getIds().assignee_id, null);
             compare(testSelector.selectedAssigneeId, -1);
             compare(testSelector.currentState, "AssigneeSelected");
 
