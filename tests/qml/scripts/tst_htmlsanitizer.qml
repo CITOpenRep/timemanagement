@@ -84,15 +84,6 @@ Item {
             verify(!HtmlSanitizer.needsSanitization(null));
         }
 
-        function test_toPlainText() {
-            var html = '<p>Hello <b>World</b>!</p><br><p>Second &nbsp; line &amp; &lt;escaped&gt;</p>';
-            var text = HtmlSanitizer.toPlainText(html);
-            verify(text.indexOf("Hello World!") !== -1);
-            verify(text.indexOf("Second   line & <escaped>") !== -1);
-            verify(text.indexOf("<p>") === -1);
-            verify(text.indexOf("<br>") === -1);
-        }
-
         function test_sanitize_fullPipeline() {
             var rawInput = '<!DOCTYPE html><html><body><p style="-qt-block-indent:0; margin-top:12px; margin-bottom:12px; margin-left:0px; margin-right:0px;">Text with <del>deleted</del> and <font color="rgb(255, 0, 0)">red font</font></p></body></html>';
             var clean = HtmlSanitizer.sanitize(rawInput);

@@ -563,19 +563,6 @@ function initializeDatabase(force) {
       ]
     );
 
-    DBCommon.createOrUpdateTable("dl_cache_app",
-      'CREATE TABLE IF NOT EXISTS dl_cache_app (\
-          id INTEGER PRIMARY KEY AUTOINCREMENT,\
-          record_id INTEGER NOT NULL,\
-          data_base64 TEXT NOT NULL\
-      )',
-      [
-        'id INTEGER',
-        'record_id INTEGER',
-        'data_base64 TEXT'
-      ]
-    );
-
     DBCommon.createOrUpdateTable("attachment_download_app",
         "CREATE TABLE IF NOT EXISTS attachment_download_app (" +
             "id INTEGER PRIMARY KEY AUTOINCREMENT," +
@@ -744,7 +731,6 @@ function initializeDatabase(force) {
 
 function performPostStartupMaintenance() {
     Logger.debug("Dbinit", "Performing post-startup database maintenance...")
-    purgeCache();
     syncDraftFlags();
     cleanupOrphanAccountData();
     Logger.debug("Dbinit", "Post-startup database maintenance complete")
@@ -792,23 +778,6 @@ function initializeAutoSyncSettings() {
         Logger.debug("Dbinit", "AutoSync settings initialized")
     } catch (e) {
         Logger.error("Dbinit", "Error initializing AutoSync settings:", e)
-    }
-}
-
-function purgeCache() {
-    try {
-        var db = Sql.LocalStorage.openDatabaseSync(
-            DBCommon.NAME,
-            DBCommon.VERSION,
-            DBCommon.DISPLAY_NAME,
-            DBCommon.SIZE
-        );
-        db.transaction(function (tx) {
-            tx.executeSql("DELETE FROM dl_cache_app");
-        });
-        Logger.debug("Dbinit", "Cache purged at startup")
-    } catch (e) {
-        Logger.error("Dbinit", "purgeCache failed:", e)
     }
 }
 

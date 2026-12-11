@@ -1757,22 +1757,3 @@ function getAccountSyncSettings(accountId) {
 
     return result;
 }
-
-/**
- * Updates the last_synced_at timestamp for a given account.
- *
- * @param {number} accountId - The ID of the account.
- */
-function updateLastSyncedAt(accountId) {
-    try {
-        var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
-        db.transaction(function (tx) {
-            tx.executeSql(
-                "UPDATE users SET last_synced_at = datetime('now') WHERE id = ?",
-                [accountId]
-            );
-        });
-    } catch (e) {
-        DBCommon.logException("updateLastSyncedAt", e);
-    }
-}

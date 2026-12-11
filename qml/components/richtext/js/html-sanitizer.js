@@ -200,36 +200,6 @@ function fixCommonIssues(html) {
 }
 
 /**
- * Convert HTML to Qt-compatible format
- * Use this when setting content to Qt TextArea
- */
-function toQtFormat(html) {
-    if (!html) return "";
-    
-    // First sanitize
-    var result = sanitize(html);
-    
-    // Qt TextArea handles standard HTML tags well
-    // Just ensure the content is clean
-    return result;
-}
-
-/**
- * Convert HTML to Squire-compatible format
- * Use this when setting content to WebEngine/Squire editor
- */
-function toSquireFormat(html) {
-    if (!html) return "";
-    
-    // First sanitize
-    var result = sanitize(html);
-    
-    // Squire prefers semantic tags and clean structure
-    // The sanitize function already handles this
-    return result;
-}
-
-/**
  * Check if HTML content appears to be corrupted or from wrong source
  * Returns an object with: { isValid: boolean, issues: string[] }
  */
@@ -453,34 +423,4 @@ function needsSanitization(html) {
            html.indexOf('<font') !== -1 ||
            html.indexOf('<FONT') !== -1 ||
            /(?:display-[1-6]-fs|h[1-6]-fs|text-o-color-[1-5]|bg-o-color-[1-5]|text-(?:primary|danger|success|warning|info|muted)|bg-(?:primary|danger|success|warning|info))\b/.test(html);
-}
-
-/**
- * Extract plain text from HTML (strip all tags)
- */
-function toPlainText(html) {
-    if (!html) return "";
-    
-    var result = html;
-    
-    // Replace br and block elements with newlines
-    result = result.replace(/<br\s*\/?>/gi, '\n');
-    result = result.replace(/<\/(p|div|h[1-6]|li)>/gi, '\n');
-    result = result.replace(/<(p|div|h[1-6]|li)[^>]*>/gi, '');
-    
-    // Remove all remaining HTML tags
-    result = result.replace(/<[^>]+>/g, '');
-    
-    // Decode HTML entities
-    result = result.replace(/&nbsp;/gi, ' ');
-    result = result.replace(/&amp;/gi, '&');
-    result = result.replace(/&lt;/gi, '<');
-    result = result.replace(/&gt;/gi, '>');
-    result = result.replace(/&quot;/gi, '"');
-    result = result.replace(/&#39;/gi, "'");
-    
-    // Clean up multiple newlines
-    result = result.replace(/\n\s*\n/g, '\n\n');
-    
-    return result.trim();
 }

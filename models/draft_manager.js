@@ -619,54 +619,6 @@ function getAllDrafts(accountId) {
 }
 
 /**
- * Cleans up old drafts (older than specified days)
- * @param {number} daysOld - Number of days (default: 7)
- * @returns {Object} {success: boolean, deletedCount: number, message: string}
- */
-function cleanupOldDrafts(daysOld) {
-    daysOld = daysOld || 7;
-    
-    var result = {
-        success: false,
-        deletedCount: 0,
-        message: ""
-    };
-    
-    try {
-        var db = Sql.LocalStorage.openDatabaseSync(
-            DBCommon.NAME,
-            DBCommon.VERSION,
-            DBCommon.DISPLAY_NAME,
-            DBCommon.SIZE
-        );
-        
-        // Calculate cutoff date
-        var cutoffDate = new Date();
-        cutoffDate.setDate(cutoffDate.getDate() - daysOld);
-        var cutoffDateStr = cutoffDate.toISOString();
-        
-        db.transaction(function(tx) {
-            var deleteResult = tx.executeSql(
-                "DELETE FROM form_drafts WHERE updated_at < ?",
-                [cutoffDateStr]
-            );
-            result.deletedCount = deleteResult.rowsAffected;
-        });
-        
-        result.success = true;
-        result.message = "Cleaned up " + result.deletedCount + " old draft(s) (older than " + daysOld + " days)";
-        Logger.debug("Draft_manager", ""+ result.message)
-        
-    } catch (e) {
-        result.message = e.toString();
-        Logger.error("Draft_manager", "Error cleaning up old drafts:", result.message)
-        DBCommon.logException("cleanupOldDrafts", e);
-    }
-    
-    return result;
-}
-
-/**
  * Gets a human-readable summary of changes
  * @param {Array} changedFields - Array of changed field names
  * @returns {string} Human-readable summary

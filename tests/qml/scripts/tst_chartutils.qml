@@ -168,15 +168,5 @@ Item {
             compare(ChartUtils.elide("", 5), "");
             compare(ChartUtils.elide(null, 5), "");
         }
-
-        function test_chartSignature() {
-            var tasks = [
-                { id: 1, totalHours: 3.5 },
-                { id: 2, totalHours: 7.0 }
-            ];
-
-            var sig = ChartUtils.chartSignature(tasks, "#ff0000", 0);
-            compare(sig, "#ff0000|0|1:3.5|2:7");
-        }
     }
 }
