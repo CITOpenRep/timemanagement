@@ -389,7 +389,7 @@ class OdooClient:
                         sub_url = f"{bridge_url.rstrip('/')}/v1/subscription/{ubports_token}"
                         req = urllib.request.Request(
                             sub_url,
-                            headers={"User-Agent": "ubtms/1.3.4"}
+                            headers={"User-Agent": "ubtms/1.3.5"}
                         )
                         with urllib.request.urlopen(req, timeout=5) as resp:
                             if resp.status == 200:
@@ -431,7 +431,7 @@ class OdooClient:
                 data=payload,
                 headers={
                     "Content-Type": "application/json",
-                    "User-Agent": "ubtms/1.3.4"
+                    "User-Agent": "ubtms/1.3.5"
                 }
             )
             with urllib.request.urlopen(req, timeout=5) as resp:

@@ -2,7 +2,7 @@
 
 .pragma library
 
-var version="1.3.4"
+var version="1.3.5"
 
 //fonts
 var FontSizes = {

@@ -479,7 +479,7 @@ def unregister_account_push(settings_db=None, account_id=-1, account_data=None):
             req = urllib.request.Request(
                 unreg_url,
                 data=payload,
-                headers={"Content-Type": "application/json", "User-Agent": "ubtms/1.3.4"}
+                headers={"Content-Type": "application/json", "User-Agent": "ubtms/1.3.5"}
             )
             with urllib.request.urlopen(req, timeout=5) as resp:
                 log.info(f"[PUSH] Unregistered account {account_id} (UID {c.uid}) from bridge: {resp.status}")
