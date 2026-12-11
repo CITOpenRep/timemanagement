@@ -178,12 +178,12 @@ Item {
 
                     source: {
                         if (!autoMode)
-                            return "../../../images/play (1).png";
+                            return "../../../images/play.png";
 
                         if (isRecording) {
                             return "../../../images/pause.png";
                         } else {
-                            return "../../../images/play (1).png";
+                            return "../../../images/play.png";
                         }
                     }
 
