@@ -23,12 +23,11 @@
 */
 
 import QtQuick 2.7
-import QtQuick.Controls 2.2
+import QtQuick.Layouts 1.1
 import QtQuick.LocalStorage 2.7 as Sql
 import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
-import Lomiri.Components.ListItems 1.3 as ListItemOld
-import io.thp.pyotherside 1.4
+import "../../../../models/database.js" as DBCommon
 import "../../../../models/utils.js" as Utils
 import "../../../../models/accounts.js" as Accounts
 import "../../../components"
@@ -45,9 +44,7 @@ Page {
             Action {
                 iconName: "add"
                 text: i18n.dtr("ubtms", "Add Account")
-                onTriggered: {
-                    apLayout.addPageToNextColumn(accountsSettingsPage, Qt.resolvedUrl('Account_Page.qml'));
-                }
+                onTriggered: accountsSettingsPage.openSubPage("Account_Page.qml")
             },
             Action {
                 iconName: "sync"
@@ -61,31 +58,47 @@ Page {
             Action {
                 iconName: "settings"
                 text: i18n.dtr("ubtms", "Sync Settings")
-                onTriggered: {
-                    apLayout.addPageToNextColumn(accountsSettingsPage, Qt.resolvedUrl('Settings_Sync.qml'));
-                }
+                onTriggered: accountsSettingsPage.openSubPage("Settings_Sync.qml")
             }
         ]
     }
 
     readonly property var backendBridge: (typeof mainView !== "undefined" && mainView.backend_bridge) ? mainView.backend_bridge : ((typeof rootApp !== "undefined" && rootApp.backend_bridge) ? rootApp.backend_bridge : null)
 
+    readonly property bool isDark: theme.name === "Ubuntu.Components.Themes.SuruDark"
+    readonly property color pageBgColor: isDark ? "#111111" : "#f5f5f5"
+    readonly property color rowBgColor: isDark ? "#1e1e1e" : "#ffffff"
+    readonly property color rowPressedColor: isDark ? "#2a2a2a" : "#f0f0f0"
+    readonly property color rowActiveColor: isDark ? "#2b241b" : "#fff1de"
+    readonly property color textColor: isDark ? "#e0e0e0" : "#333333"
+    readonly property color secondaryTextColor: isDark ? "#8e8e93" : "#6e7178"
+    readonly property color dividerColor: isDark ? "#333333" : "#e8e8e8"
+    readonly property color chevronColor: isDark ? "#666666" : "#c7c7cc"
+    readonly property color mutedSurfaceColor: isDark ? "#2a2d33" : "#eceff3"
+    readonly property color defaultBadgeBgColor: isDark ? "#3d2a18" : "#ffe4cc"
+    readonly property color statusSuccessColor: isDark ? "#66bb6a" : "#2e7d32"
+    readonly property color statusErrorColor: isDark ? "#ef5350" : "#c62828"
+    readonly property color statusMutedColor: isDark ? "#8e8e93" : "#767980"
+
+    function resetSyncState() {
+        syncingAccountId = -1;
+        syncTimeoutTimer.stop();
+        syncStatusChecker.stop();
+        accountDisplayRefreshTimer.stop();
+    }
+
     // Listen for sync timeout from GlobalTimerWidget
     Connections {
         target: typeof globalTimerWidget !== 'undefined' ? globalTimerWidget : null
         onSyncTimedOut: function (accountId) {
             if (syncingAccountId === accountId) {
-                syncingAccountId = -1;
-                syncTimeoutTimer.stop(); // Stop local timeout timer
-                syncStatusChecker.stop(); // Stop status checker
-                accountDisplayRefreshTimer.stop(); // Stop display refresh
-                // Refresh accounts list when timeout occurs
+                resetSyncState();
                 fetch_accounts();
             }
         }
     }
 
-    //LISTEN To backend
+    // LISTEN To backend
     Connections {
         target: backendBridge
 
@@ -102,10 +115,7 @@ Page {
             } else if (data.event === "sync_account_finished") {
                 var finishedId = (data.payload && data.payload.account_id !== undefined) ? Number(data.payload.account_id) : -1;
                 if (syncingAccountId === finishedId || finishedId === -1) {
-                    syncingAccountId = -1;
-                    syncTimeoutTimer.stop();
-                    syncStatusChecker.stop();
-                    accountDisplayRefreshTimer.stop();
+                    resetSyncState();
                 }
                 fetch_accounts();
             } else if (data.event === "sync_completed") {
@@ -124,6 +134,17 @@ Page {
     property int accountIndexToDelete: -1
     property int accountToConfigureId: -1
     property string accountToConfigureName: ""
+
+    function openSubPage(pageFile, params) {
+        if (typeof apLayout === "undefined" || !apLayout) {
+            return;
+        }
+        if (params) {
+            apLayout.addPageToNextColumn(accountsSettingsPage, Qt.resolvedUrl(pageFile), params);
+        } else {
+            apLayout.addPageToNextColumn(accountsSettingsPage, Qt.resolvedUrl(pageFile));
+        }
+    }
 
     Component {
         id: syncSettingsDialogComponent
@@ -270,63 +291,36 @@ Page {
         }
     }
 
-    // Simplified timeout timer - only resets local state, GlobalTimerWidget handles its own timeout
     Timer {
         id: syncTimeoutTimer
-        interval: 26000 // 26 seconds timeout
+        interval: 26000
         running: false
         repeat: false
         onTriggered: {
             if (syncingAccountId !== -1) {
-                var timeoutAccountId = syncingAccountId; // Store before resetting
-                syncingAccountId = -1;
-                syncStatusChecker.stop(); // Stop status checker
-                accountDisplayRefreshTimer.stop(); // Stop display refresh
-                //console.log("Settings page: Local sync state timed out for account:", timeoutAccountId);
+                resetSyncState();
             }
         }
     }
 
-    // Sync completion checker - polls for sync status updates but doesn't interfere with GlobalTimerWidget
     Timer {
         id: syncStatusChecker
-        interval: 2000 // Check every 2 seconds (less frequent to avoid interfering)
+        interval: 2000
         running: false
         repeat: true
         onTriggered: {
-            if (syncingAccountId !== -1) {
-                // Get current sync status for the syncing account
-                var currentStatus = Utils.getLastSyncStatus(syncingAccountId);
-
-                // Get last known status for this account
-                var lastStatus = lastSyncStatuses[syncingAccountId] || "";
-
-                // Check if status changed and sync completed successfully or failed
-                if (currentStatus !== lastStatus) {
-                    lastSyncStatuses[syncingAccountId] = currentStatus;
-
-                    // If sync completed (successful or failed), only refresh accounts list
-                    // Let GlobalTimerWidget handle its own timeout and display lifecycle
-                    if (currentStatus.indexOf("Successful") !== -1 || currentStatus.indexOf("Failed") !== -1) {
-                        //console.log("Sync completed for account:", syncingAccountId, "Status:", currentStatus);
-
-                        // Only reset local sync state and refresh accounts - don't stop GlobalTimerWidget
-                        var completedAccountId = syncingAccountId;
-                        syncingAccountId = -1;
-                        syncTimeoutTimer.stop();
-                        syncStatusChecker.stop();
-                        accountDisplayRefreshTimer.stop();
-
-                        // Refresh accounts list to show updated status
-                        fetch_accounts();
-
-                        // NOTE: Let GlobalTimerWidget handle its own stopSync() through its internal timeout
-                        // This preserves the progress indication and success display
-                    }
-                }
-            } else {
-                // No sync in progress, stop checking
+            if (syncingAccountId === -1) {
                 syncStatusChecker.stop();
+                return;
+            }
+            var currentStatus = Utils.getLastSyncStatus(syncingAccountId);
+            var lastStatus = lastSyncStatuses[syncingAccountId] || "";
+            if (currentStatus !== lastStatus) {
+                lastSyncStatuses[syncingAccountId] = currentStatus;
+                if (currentStatus.indexOf("Successful") !== -1 || currentStatus.indexOf("Failed") !== -1) {
+                    resetSyncState();
+                    fetch_accounts();
+                }
             }
         }
     }
@@ -354,7 +348,7 @@ Page {
 
     function fetch_accounts() {
         accountListModel.clear();
-        lastSyncStatuses = {}; // Clear previous sync statuses
+        var nextStatuses = {};
         var nextSyncMap = {};
 
         try {
@@ -390,9 +384,10 @@ Page {
             accountData.sync_interval_minutes = (accountData.sync_interval_minutes !== null && accountData.sync_interval_minutes !== undefined) ? Number(accountData.sync_interval_minutes) : 0;
             accountData.autosync_enabled = (accountData.autosync_enabled !== null && accountData.autosync_enabled !== undefined) ? Number(accountData.autosync_enabled) : -1;
             accountData.sync_direction = accountData.sync_direction ? String(accountData.sync_direction) : "";
+            nextStatuses[accountData.id] = Utils.getLastSyncStatus(accountData.id);
             accountListModel.append(accountData);
-            lastSyncStatuses[accountData.id] = Utils.getLastSyncStatus(accountData.id);
         }
+        lastSyncStatuses = nextStatuses;
         accountSyncSettingsMap = nextSyncMap;
 
         var appObj = (typeof mainView !== "undefined" && mainView) ? mainView : ((typeof rootApp !== "undefined" && rootApp) ? rootApp : null);
@@ -401,7 +396,6 @@ Page {
         }
     }
 
-    // Format minutes into human-readable interval text
     function formatSyncInterval(minutes) {
         var m = parseInt(minutes);
         if (isNaN(m) || m <= 0) return minutes + " min";
@@ -412,6 +406,89 @@ Page {
         if (m < 10080) return (m / 1440) + " days";
         if (m === 10080) return "1 week";
         return m + " min";
+    }
+
+    function formatSyncStatusText(accountId) {
+        if (syncingAccountId === accountId) {
+            return i18n.dtr("ubtms", "Syncing now...");
+        }
+        var raw = lastSyncStatuses[accountId] || "";
+        if (!raw) {
+            return i18n.dtr("ubtms", "Not synced yet");
+        }
+        if (raw.indexOf("Successful @ ") === 0) {
+            return i18n.dtr("ubtms", "Synced") + " " + raw.substring(13);
+        }
+        if (raw.indexOf("Failed @ ") === 0) {
+            return i18n.dtr("ubtms", "Sync failed") + " · " + raw.substring(9);
+        }
+        if (raw.indexOf("In Progress @ ") === 0) {
+            return i18n.dtr("ubtms", "Sync in progress...");
+        }
+        return raw.length > 36 ? raw.substring(0, 33) + "..." : raw;
+    }
+
+    function getSyncStatusColor(accountId) {
+        if (syncingAccountId === accountId) {
+            return LomiriColors.orange;
+        }
+        var raw = lastSyncStatuses[accountId] || "";
+        if (raw.indexOf("Successful") !== -1) {
+            return statusSuccessColor;
+        }
+        if (raw.indexOf("Failed") !== -1) {
+            return statusErrorColor;
+        }
+        return statusMutedColor;
+    }
+
+    function formatAutoSyncLabel(accountId) {
+        var cfg = accountSyncSettingsMap[accountId] || {};
+        var acctAutoSyncOff = (cfg.autosync_enabled === 0 || cfg.autosync_enabled === "0" || cfg.autosync_enabled === false);
+        if (!globalAutoSyncEnabled) {
+            return i18n.dtr("ubtms", "AutoSync Off (Global)");
+        }
+        if (acctAutoSyncOff) {
+            return i18n.dtr("ubtms", "AutoSync Off");
+        }
+        var hasCustomInterval = (cfg.sync_interval_minutes !== undefined && cfg.sync_interval_minutes !== null && cfg.sync_interval_minutes !== "" && Number(cfg.sync_interval_minutes) > 0);
+        return formatSyncInterval(hasCustomInterval ? cfg.sync_interval_minutes : globalSyncIntervalMinutes);
+    }
+
+    function startAccountSync(accountId, accountName) {
+        if (syncingAccountId === accountId) {
+            return;
+        }
+        syncingAccountId = accountId;
+        syncTimeoutTimer.start();
+        syncStatusChecker.start();
+        accountDisplayRefreshTimer.start();
+
+        if (typeof globalTimerWidget !== "undefined") {
+            globalTimerWidget.startSync(accountId, accountName);
+        }
+
+        if (!backendBridge) {
+            console.warn("Backend bridge not available for sync");
+            resetSyncState();
+            if (typeof globalTimerWidget !== "undefined") {
+                globalTimerWidget.stopSync();
+            }
+            return;
+        }
+
+        backendBridge.call("backend.resolve_qml_db_path", ["ubtms"], function (path) {
+            var targetDb = path || "app_settings.db";
+            backendBridge.call("backend.start_sync_in_background", [targetDb, accountId, "full", true, false], function (result) {
+                if (!result) {
+                    console.warn("Failed to start sync for account:", accountId);
+                    resetSyncState();
+                    if (typeof globalTimerWidget !== "undefined") {
+                        globalTimerWidget.stopSync();
+                    }
+                }
+            });
+        });
     }
 
     function setDefaultAccount(accountId) {
@@ -434,27 +511,41 @@ Page {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#111" : "#f5f5f5"
+        color: accountsSettingsPage.pageBgColor
 
         ListView {
-            id: listView
+            id: accountsListView
             anchors.fill: parent
             clip: true
             spacing: 0
             model: accountListModel
-            
+
+            header: Item {
+                width: accountsListView.width
+                height: units.gu(1)
+            }
+
+            footer: SettingsListItem {
+                id: addAccountFooterItem
+                objectName: "addAccountFooterItem"
+                width: accountsListView.width
+                iconName: "add"
+                iconColor: LomiriColors.orange
+                text: i18n.dtr("ubtms", "Add Odoo Account")
+                showDivider: false
+                onClicked: accountsSettingsPage.openSubPage("Account_Page.qml")
+            }
+
             delegate: ListItem {
                 id: delegateItem
-                width: parent.width
-                height: delegateColumn.height
+                width: accountsListView.width
+                height: model.id === 0 ? units.gu(6.8) : units.gu(7.8)
                 divider.visible: false
-                highlightColor: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#252525" : "#e8e8e8"
+                highlightColor: "transparent"
 
                 onClicked: {
                     if (model.id !== 0) {
-                        apLayout.addPageToNextColumn(accountsSettingsPage, Qt.resolvedUrl('Account_Page.qml'), {
-                            "accountId": model.id
-                        });
+                        accountsSettingsPage.openSubPage("Account_Page.qml", { "accountId": model.id });
                     }
                 }
                 leadingActions: model.id === 0 ? null : accountLeadingActions
@@ -463,13 +554,12 @@ Page {
                     id: accountLeadingActions
                     actions: [
                         Action {
-                            iconName: "edit"
-                            text: i18n.dtr("ubtms", "Edit")
+                            iconName: "delete"
+                            text: i18n.dtr("ubtms", "Delete")
                             onTriggered: {
-                                apLayout.addPageToNextColumn(accountsSettingsPage, Qt.resolvedUrl('Account_Page.qml'), {
-                                    "accountId": model.id,
-                                    "openInEditMode": true
-                                });
+                                accountsSettingsPage.accountToDelete = model.id;
+                                accountsSettingsPage.accountIndexToDelete = index;
+                                PopupUtils.open(deleteConfirmationDialogComponent);
                             }
                         }
                     ]
@@ -480,320 +570,139 @@ Page {
                     id: accountTrailingActions
                     actions: [
                         Action {
+                            iconName: "edit"
+                            text: i18n.dtr("ubtms", "Edit")
+                            onTriggered: accountsSettingsPage.openSubPage("Account_Page.qml", {
+                                "accountId": model.id,
+                                "openInEditMode": true
+                            })
+                        },
+                        Action {
                             iconName: "settings"
                             text: i18n.dtr("ubtms", "Sync Settings")
                             onTriggered: {
-                                accountToConfigureId = model.id;
-                                accountToConfigureName = model.name || "";
+                                accountsSettingsPage.accountToConfigureId = model.id;
+                                accountsSettingsPage.accountToConfigureName = model.name || "";
                                 PopupUtils.open(syncSettingsDialogComponent);
                             }
                         },
                         Action {
                             iconName: "note"
                             text: i18n.dtr("ubtms", "Log")
-                            onTriggered: {
-                                apLayout.addPageToNextColumn(accountsSettingsPage, Qt.resolvedUrl("SyncLog.qml"), {
-                                    "recordid": model.id
-                                });
-                            }
-                        },
-                        Action {
-                            iconName: "delete"
-                            text: i18n.dtr("ubtms", "Delete")
-                            onTriggered: {
-                                accountToDelete = model.id;
-                                accountIndexToDelete = index;
-                                PopupUtils.open(deleteConfirmationDialogComponent);
-                            }
+                            onTriggered: accountsSettingsPage.openSubPage("SyncLog.qml", {
+                                "recordid": model.id
+                            })
                         }
                     ]
                 }
 
-                Column {
-                    id: delegateColumn
-                    width: parent.width
+                Rectangle {
+                    id: rowBackground
+                    anchors.fill: parent
+                    readonly property bool isDefaultRemote: model.id !== 0 && model.is_default === 1
+                    color: (delegateItem.pressed && model.id !== 0)
+                        ? accountsSettingsPage.rowPressedColor
+                        : (isDefaultRemote ? accountsSettingsPage.rowActiveColor : accountsSettingsPage.rowBgColor)
 
-                    // ── Main content area ──
+                    Behavior on color {
+                        ColorAnimation { duration: 120 }
+                    }
+
+                    // Active default left bar matching SettingsListItem
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: units.dp(3)
+                        height: parent.height - units.gu(1.6)
+                        radius: units.dp(2)
+                        color: LomiriColors.orange
+                        visible: rowBackground.isDefaultRemote
+                    }
+
                     Item {
-                        width: parent.width
-                        height: contentRow.height + units.gu(2.5)
+                        anchors.fill: parent
+                        anchors.leftMargin: units.gu(2)
+                        anchors.rightMargin: units.gu(1.5)
 
-                        Row {
-                            id: contentRow
-                            anchors {
-                                left: parent.left
-                                right: parent.right
-                                verticalCenter: parent.verticalCenter
-                                leftMargin: units.gu(2)
-                                rightMargin: units.gu(2)
-                            }
-                            spacing: units.gu(1.5)
+                        // Leading monogram aligned with SettingsListItem icon slot (4 gu)
+                        Item {
+                            id: leadingSlot
+                            anchors.left: parent.left
+                            width: units.gu(4)
+                            height: parent.height
 
-                            // ── Avatar ──
                             Rectangle {
-                                id: avatar
-                                width: units.gu(5)
-                                height: units.gu(5)
-                                radius: units.gu(1)
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: model.id === 0 ? "#8e8e93"
-                                     : model.is_default === 1 ? LomiriColors.orange
-                                     : "#335280"
+                                anchors.centerIn: parent
+                                width: units.gu(3.6)
+                                height: units.gu(3.6)
+                                radius: width / 2
+                                color: rowBackground.isDefaultRemote
+                                    ? accountsSettingsPage.defaultBadgeBgColor
+                                    : accountsSettingsPage.mutedSurfaceColor
 
                                 Text {
-                                    text: model.name.charAt(0).toUpperCase()
+                                    text: (model.name && model.name.length > 0) ? model.name.charAt(0).toUpperCase() : "?"
                                     anchors.centerIn: parent
-                                    color: "#ffffff"
-                                    font.pixelSize: units.gu(2.2)
+                                    font.pixelSize: units.gu(1.65)
                                     font.weight: Font.DemiBold
-                                }
-
-                                // Default indicator dot
-                                Rectangle {
-                                    visible: model.is_default === 1
-                                    width: units.gu(1.4)
-                                    height: units.gu(1.4)
-                                    radius: width / 2
-                                    color: "#ffffff"
-                                    border.color: LomiriColors.orange
-                                    border.width: units.dp(2)
-                                    anchors.right: parent.right
-                                    anchors.bottom: parent.bottom
-                                    anchors.rightMargin: -units.gu(0.3)
-                                    anchors.bottomMargin: -units.gu(0.3)
-
-                                    Icon {
-                                        anchors.centerIn: parent
-                                        width: units.gu(0.8)
-                                        height: units.gu(0.8)
-                                        name: "tick"
-                                        color: LomiriColors.orange
-                                    }
+                                    color: rowBackground.isDefaultRemote
+                                        ? LomiriColors.orange
+                                        : (model.id === 0 ? accountsSettingsPage.secondaryTextColor : accountsSettingsPage.textColor)
                                 }
                             }
+                        }
 
-                            // ── Text Column ──
-                            Column {
-                                id: textCol
+                        // Trailing controls
+                        Item {
+                            id: rightSlot
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: model.id !== 0 ? remoteActionsRow.width : offlineLabel.implicitWidth + units.gu(1)
+                            height: parent.height
+
+                            property bool syncing: syncingAccountId === model.id
+
+                            Text {
+                                id: offlineLabel
+                                visible: model.id === 0
+                                anchors.right: parent.right
+                                anchors.rightMargin: units.gu(0.5)
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width - avatar.width - actionCol.width - units.gu(3)
+                                text: i18n.dtr("ubtms", "Offline")
+                                font.pixelSize: units.gu(1.2)
+                                color: accountsSettingsPage.secondaryTextColor
+                            }
+
+                            Row {
+                                id: remoteActionsRow
+                                visible: model.id !== 0
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
                                 spacing: units.gu(0.2)
 
-                                // Account name
-                                Text {
-                                    text: model.name
-                                    width: parent.width
-                                    font.pixelSize: units.gu(1.9)
-                                    font.weight: Font.Medium
-                                    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#f5f5f5" : "#111"
-                                    elide: Text.ElideRight
-                                }
-
-                                // URL
-                                Text {
-                                    text: model.link
-                                    width: parent.width
-                                    font.pixelSize: units.gu(1.2)
-                                    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#888" : "#777"
-                                    elide: Text.ElideMiddle
-                                }
-
-                                // Sync status line (combined: status + interval)
-                                Text {
-                                    visible: model.id !== 0
-                                    width: parent.width
-                                    font.pixelSize: units.gu(1.1)
-                                    elide: Text.ElideRight
-                                    color: {
-                                        if (syncingAccountId === model.id) return LomiriColors.orange;
-                                        var s = lastSyncStatuses[model.id] || "";
-                                        if (s.indexOf("Successful") !== -1) return theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#66bb6a" : "#43a047";
-                                        if (s.indexOf("Failed") !== -1) return theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#ef5350" : "#e53935";
-                                        return theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#888" : "#999";
-                                    }
-                                    text: {
-                                        var cfg = accountSyncSettingsMap[model.id] || {};
-                                        var acctAutoSyncOff = (cfg.autosync_enabled === 0 || cfg.autosync_enabled === "0" || cfg.autosync_enabled === false);
-                                        var syncMeta = "";
-                                        if (!globalAutoSyncEnabled) {
-                                            syncMeta = i18n.dtr("ubtms", "AutoSync Off (Global)");
-                                        } else if (acctAutoSyncOff) {
-                                            syncMeta = i18n.dtr("ubtms", "AutoSync Off");
-                                        } else if (cfg.sync_interval_minutes !== undefined && cfg.sync_interval_minutes !== null && cfg.sync_interval_minutes !== "" && cfg.sync_interval_minutes !== 0) {
-                                            syncMeta = formatSyncInterval(cfg.sync_interval_minutes);
-                                        } else {
-                                            syncMeta = formatSyncInterval(globalSyncIntervalMinutes);
-                                        }
-                                        if (syncingAccountId === model.id) {
-                                            return i18n.dtr("ubtms", "Syncing...") + "  ·  " + syncMeta;
-                                        }
-                                        var s = lastSyncStatuses[model.id] || "";
-                                        if (s && s.length > 0) {
-                                            var shortStatus = s.length > 35 ? s.substring(0, 32) + "…" : s;
-                                            return shortStatus + "  ·  " + syncMeta;
-                                        }
-                                        return "⟳ " + syncMeta;
-                                    }
-                                }
-                            }
-
-                            // ── Right Action Column ──
-                            Column {
-                                id: actionCol
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: model.id !== 0 ? units.gu(9.5) : units.gu(4)
-                                spacing: units.gu(0.5)
-
-                                Row {
-                                    visible: model.id !== 0
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    spacing: units.gu(0.5)
-
-                                    // Per-account AutoSync settings button
-                                    Rectangle {
-                                        width: units.gu(4)
-                                        height: units.gu(4)
-                                        radius: width / 2
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#252525" : "#f0f0f0"
-                                        border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#444" : "#ddd"
-                                        border.width: units.dp(1)
-
-                                        Icon {
-                                            anchors.centerIn: parent
-                                            width: units.gu(2.1)
-                                            height: units.gu(2.1)
-                                            name: "settings"
-                                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#ccc" : "#555"
-                                        }
-
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            onClicked: {
-                                                accountToConfigureId = model.id;
-                                                accountToConfigureName = model.name || "";
-                                                PopupUtils.open(syncSettingsDialogComponent);
-                                            }
-                                        }
-                                    }
-
-                                    // Sync icon button (non-local only)
-                                    Item {
-                                        width: units.gu(4.5)
-                                        height: units.gu(4.5)
-
-                                        property bool syncing: syncingAccountId === model.id
-
-                                        // Sync button
-                                        Rectangle {
-                                            id: syncCircle
-                                            anchors.centerIn: parent
-                                            width: units.gu(4)
-                                            height: units.gu(4)
-                                            radius: width / 2
-                                            visible: !parent.syncing
-                                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#252525" : "#f0f0f0"
-                                            border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#444" : "#ddd"
-                                            border.width: units.dp(1)
-
-                                            Icon {
-                                                anchors.centerIn: parent
-                                                width: units.gu(2.2)
-                                                height: units.gu(2.2)
-                                                name: "sync"
-                                                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#ccc" : "#555"
-                                            }
-
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                onClicked: {
-                                                    syncingAccountId = model.id;
-                                                    syncTimeoutTimer.start();
-                                                    syncStatusChecker.start();
-                                                    accountDisplayRefreshTimer.start();
-
-                                                    if (typeof globalTimerWidget !== 'undefined') {
-                                                        globalTimerWidget.startSync(model.id, model.name);
-                                                    }
-
-                                                    if (!backendBridge) {
-                                                        console.warn("Backend bridge not available for sync");
-                                                        syncingAccountId = -1;
-                                                        syncTimeoutTimer.stop();
-                                                        syncStatusChecker.stop();
-                                                        accountDisplayRefreshTimer.stop();
-                                                        if (typeof globalTimerWidget !== 'undefined') {
-                                                            globalTimerWidget.stopSync();
-                                                        }
-                                                        return;
-                                                    }
-
-                                                    backendBridge.call("backend.resolve_qml_db_path", ["ubtms"], function (path) {
-                                                        var targetDb = path || "app_settings.db";
-                                                        backendBridge.call("backend.start_sync_in_background", [targetDb, model.id, "full", true, false], function (result) {
-                                                            if (!result) {
-                                                                console.warn("Failed to start sync for account:", model.id);
-                                                                syncingAccountId = -1;
-                                                                syncTimeoutTimer.stop();
-                                                                syncStatusChecker.stop();
-                                                                accountDisplayRefreshTimer.stop();
-                                                                if (typeof globalTimerWidget !== 'undefined') {
-                                                                    globalTimerWidget.stopSync();
-                                                                }
-                                                            }
-                                                        });
-                                                    });
-                                                }
-                                            }
-                                        }
-
-                                        // Syncing spinner
-                                        Rectangle {
-                                            id: syncingIndicator
-                                            anchors.centerIn: parent
-                                            width: units.gu(4)
-                                            height: units.gu(4)
-                                            radius: width / 2
-                                            visible: parent.syncing
-                                            color: LomiriColors.orange
-
-                                            SequentialAnimation {
-                                                running: syncingIndicator.visible
-                                                loops: Animation.Infinite
-                                                PropertyAnimation { target: syncingIndicator; property: "opacity"; from: 1.0; to: 0.4; duration: 600 }
-                                                PropertyAnimation { target: syncingIndicator; property: "opacity"; from: 0.4; to: 1.0; duration: 600 }
-                                            }
-
-                                            Icon {
-                                                anchors.centerIn: parent
-                                                width: units.gu(2.2)
-                                                height: units.gu(2.2)
-                                                name: "sync"
-                                                color: "#ffffff"
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Custom checkbox for setting default (non-local only)
+                                // Default radio indicator
                                 Item {
-                                    visible: model.id !== 0
-                                    width: units.gu(2.2)
-                                    height: units.gu(2.2)
-                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    width: units.gu(3.8)
+                                    height: units.gu(4.6)
+                                    anchors.verticalCenter: parent.verticalCenter
 
                                     Rectangle {
-                                        anchors.fill: parent
-                                        radius: units.gu(0.4)
-                                        color: model.is_default === 1 ? LomiriColors.orange : "transparent"
-                                        border.color: model.is_default === 1 ? LomiriColors.orange
-                                                    : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#666" : "#aaa")
-                                        border.width: units.dp(2)
+                                        anchors.centerIn: parent
+                                        width: units.gu(2.0)
+                                        height: units.gu(2.0)
+                                        radius: width / 2
+                                        color: model.is_default === 1
+                                            ? LomiriColors.orange
+                                            : (defaultRadioArea.pressed ? accountsSettingsPage.rowPressedColor : "transparent")
+                                        border.color: model.is_default === 1
+                                            ? LomiriColors.orange
+                                            : (accountsSettingsPage.isDark ? "#55555c" : "#b8bcc4")
+                                        border.width: units.dp(1.5)
 
                                         Icon {
                                             anchors.centerIn: parent
-                                            width: units.gu(1.8)
-                                            height: units.gu(1.8)
+                                            width: units.gu(1.3)
+                                            height: units.gu(1.3)
                                             name: "tick"
                                             color: "#ffffff"
                                             visible: model.is_default === 1
@@ -801,6 +710,7 @@ Page {
                                     }
 
                                     MouseArea {
+                                        id: defaultRadioArea
                                         anchors.fill: parent
                                         onClicked: {
                                             if (model.is_default !== 1) {
@@ -809,16 +719,159 @@ Page {
                                         }
                                     }
                                 }
+
+                                // Sync button
+                                Item {
+                                    width: units.gu(3.8)
+                                    height: units.gu(4.6)
+                                    anchors.verticalCenter: parent.verticalCenter
+
+                                    Rectangle {
+                                        visible: !rightSlot.syncing && syncMouseArea.pressed
+                                        anchors.centerIn: parent
+                                        width: units.gu(3.4)
+                                        height: units.gu(3.4)
+                                        radius: width / 2
+                                        color: accountsSettingsPage.rowPressedColor
+                                    }
+
+                                    Icon {
+                                        visible: !rightSlot.syncing
+                                        anchors.centerIn: parent
+                                        width: units.gu(2.0)
+                                        height: units.gu(2.0)
+                                        name: "sync"
+                                        color: accountsSettingsPage.secondaryTextColor
+                                    }
+
+                                    Icon {
+                                        id: syncingIndicator
+                                        visible: rightSlot.syncing
+                                        anchors.centerIn: parent
+                                        width: units.gu(2.0)
+                                        height: units.gu(2.0)
+                                        name: "sync"
+                                        color: LomiriColors.orange
+
+                                        SequentialAnimation {
+                                            running: syncingIndicator.visible
+                                            loops: Animation.Infinite
+                                            PropertyAnimation { target: syncingIndicator; property: "opacity"; from: 1.0; to: 0.35; duration: 600 }
+                                            PropertyAnimation { target: syncingIndicator; property: "opacity"; from: 0.35; to: 1.0; duration: 600 }
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: syncMouseArea
+                                        anchors.fill: parent
+                                        onClicked: accountsSettingsPage.startAccountSync(model.id, model.name)
+                                    }
+                                }
+
+                                // Progression chevron matching SettingsListItem
+                                Item {
+                                    width: units.gu(2.4)
+                                    height: units.gu(4.6)
+                                    anchors.verticalCenter: parent.verticalCenter
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "›"
+                                        font.pixelSize: units.gu(2.8)
+                                        color: rowBackground.isDefaultRemote ? LomiriColors.orange : accountsSettingsPage.chevronColor
+                                    }
+                                }
+                            }
+                        }
+
+                        // Text block aligned with SettingsListItem (leftMargin 2gu + leading 4gu + 2gu gap = 8gu)
+                        Column {
+                            id: infoCol
+                            anchors.left: leadingSlot.right
+                            anchors.leftMargin: units.gu(2)
+                            anchors.right: rightSlot.left
+                            anchors.rightMargin: units.gu(1)
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: units.gu(0.2)
+
+                            RowLayout {
+                                width: parent.width
+                                spacing: units.gu(0.7)
+
+                                Text {
+                                    text: model.name || ""
+                                    Layout.fillWidth: false
+                                    Layout.maximumWidth: Math.max(0, parent.width - (defaultBadge.visible ? defaultBadge.width + units.gu(0.7) : 0))
+                                    font.pixelSize: units.gu(1.8)
+                                    color: rowBackground.isDefaultRemote ? LomiriColors.orange : accountsSettingsPage.textColor
+                                    elide: Text.ElideRight
+                                }
+
+                                Rectangle {
+                                    id: defaultBadge
+                                    visible: rowBackground.isDefaultRemote
+                                    Layout.alignment: Qt.AlignVCenter
+                                    implicitWidth: defaultBadgeLabel.implicitWidth + units.gu(1.1)
+                                    implicitHeight: units.gu(1.85)
+                                    radius: units.gu(0.45)
+                                    color: accountsSettingsPage.defaultBadgeBgColor
+
+                                    Text {
+                                        id: defaultBadgeLabel
+                                        anchors.centerIn: parent
+                                        text: i18n.dtr("ubtms", "Default")
+                                        font.pixelSize: units.gu(1.0)
+                                        font.weight: Font.DemiBold
+                                        color: LomiriColors.orange
+                                    }
+                                }
+
+                                Item {
+                                    Layout.fillWidth: true
+                                }
+                            }
+
+                            Text {
+                                width: parent.width
+                                text: model.id === 0 ? i18n.dtr("ubtms", "Stored on this device") : (model.link || "")
+                                font.pixelSize: units.gu(1.2)
+                                color: accountsSettingsPage.secondaryTextColor
+                                elide: Text.ElideMiddle
+                            }
+
+                            Row {
+                                visible: model.id !== 0
+                                width: parent.width
+                                spacing: units.gu(0.55)
+
+                                Rectangle {
+                                    width: units.gu(0.7)
+                                    height: units.gu(0.7)
+                                    radius: width / 2
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: accountsSettingsPage.getSyncStatusColor(model.id)
+                                }
+
+                                Text {
+                                    width: Math.max(0, parent.width - units.gu(1.25))
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    font.pixelSize: units.gu(1.1)
+                                    elide: Text.ElideRight
+                                    color: accountsSettingsPage.getSyncStatusColor(model.id)
+                                    text: accountsSettingsPage.formatSyncStatusText(model.id) + " · " + accountsSettingsPage.formatAutoSyncLabel(model.id)
+                                }
                             }
                         }
                     }
 
-                    // ── Bottom divider ──
+                    // Bottom divider indented to match SettingsListItem
                     Rectangle {
-                        width: parent.width - units.gu(4)
+                        anchors.bottom: parent.bottom
+                        anchors.left: parent.left
+                        anchors.leftMargin: units.gu(8)
+                        anchors.right: parent.right
                         height: units.dp(1)
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#2a2a2a" : "#e0e0e0"
+                        color: accountsSettingsPage.dividerColor
                     }
                 }
             }
@@ -827,10 +880,7 @@ Page {
 
     onVisibleChanged: {
         fetch_accounts();
-        if (visible) {
-            
-        } else {
-            // When page is hidden, stop all timers to prevent unnecessary polling
+        if (!visible) {
             syncStatusChecker.stop();
             accountDisplayRefreshTimer.stop();
         }
