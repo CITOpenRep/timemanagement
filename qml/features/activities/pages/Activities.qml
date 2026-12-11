@@ -1306,17 +1306,18 @@ Page {
         var cleanNoteHtml = (notes.sanitizeHtml ? notes.sanitizeHtml(rawNoteHtml) : rawNoteHtml).trim();
         var plainNoteText = Utils.cleanText(Utils.stripHtmlTags(cleanNoteHtml));
         var isNotesEmpty = (plainNoteText === "" && cleanNoteHtml.indexOf("<img") === -1);
+        var finalNoteHtml = isNotesEmpty ? "" : cleanNoteHtml;
 
-        if (activityTypeSelector.selectedId === -1 || Utils.cleanText(summary.text) === "" || isNotesEmpty) {
-            let message = activityTypeSelector.selectedId === -1 ? "You must specify the Activity type" : Utils.cleanText(summary.text) === "" ? "Please enter a summary" : "Please enter notes";
+        if (activityTypeSelector.selectedId === -1 || Utils.cleanText(summary.text) === "") {
+            let message = activityTypeSelector.selectedId === -1 ? "You must specify the Activity type" : "Please enter a summary";
             notifPopup.open("Error", message, "error");
             return false;
         }
 
-        if (cleanNoteHtml !== rawNoteHtml) {
+        if (finalNoteHtml !== rawNoteHtml) {
             var wasNoteInitializing = isInitializing;
             isInitializing = true;
-            notes.setContent(cleanNoteHtml);
+            notes.setContent(finalNoteHtml);
             isInitializing = wasNoteInitializing;
         }
 
@@ -1330,7 +1331,7 @@ Page {
             updatedSummary: Utils.cleanText(summary.text),
             updatedUserId: ids.assignee_id,
             updatedDate: date_widget.formattedDate(),
-            updatedNote: cleanNoteHtml,
+            updatedNote: finalNoteHtml,
             resModel: resModel,
             resId: (resId || 0),
             link_id: linkid,
