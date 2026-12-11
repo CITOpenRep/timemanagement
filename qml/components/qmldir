@@ -37,7 +37,6 @@ ProjectStageSelector 1.0 selectors/ProjectStageSelector.qml
 SaveDiscardDialog 1.0 dialogs/SaveDiscardDialog.qml
 SelectionButton 1.0 selectors/SelectionButton.qml
 StageFilterMenu 1.0 selectors/StageFilterMenu.qml
-StatusSelector 1.0 selectors/StatusSelector.qml
 SyncStatusBadge 1.0 feedback/SyncStatusBadge.qml
 SyncHeaderContents 1.0 feedback/SyncHeaderContents.qml
 TSButton 1.0 base/TSButton.qml

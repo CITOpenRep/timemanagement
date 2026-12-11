@@ -32,7 +32,7 @@ from logger import setup_logger
 from odoo_client import OdooClient
 from sync_from_odoo import sync_all_from_odoo
 from sync_to_odoo import sync_all_to_odoo
-from .sync_queue import flush_sync_queue, get_sync_queue_summary, wake_sync_queue
+from .sync_queue import flush_sync_queue
 
 log = setup_logger()
 

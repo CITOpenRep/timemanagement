@@ -91,7 +91,6 @@ tests/
 │   ├── tst_settingspagelayout.qml # Test suite for SettingsPageLayout layout wrapper and header anchoring
 │   ├── tst_stagefiltermenu.qml    # Test suite for StageFilterMenu stage filter menu toggling
 │   ├── tst_headertitlewithsync.qml  # Test suite for HeaderTitleWithSync Telegram-style PageHeader sync feedback
-│   ├── tst_statusselector.qml     # Test suite for StatusSelector status changes and badge color
 │   ├── tst_taskchartcanvas.qml    # Test suite for TaskChartCanvas horizontal bar chart rendering and task selection
 │   ├── tst_taskdetailscard.qml    # Test suite for TaskDetailsCard task details card info and action signals
 │   ├── tst_tasklist.qml           # Test suite for TaskList tasks list rendering, filter, and search logic

@@ -29,7 +29,6 @@ import Qt.labs.settings 1.0
 import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
 import Lomiri.Components.Pickers 1.3
-import QtCharts 2.0
 import "../../../../models/task.js" as Task
 import "../../../../models/utils.js" as Utils
 import "../../../../models/accounts.js" as Accounts

@@ -145,14 +145,6 @@ function elide(text, maxLength) {
     return value.slice(0, Math.max(0, maxLength - 3)) + "...";
 }
 
-function chartSignature(tasks, accentColour, highlightedIndex) {
-    var parts = [String(accentColour), String(highlightedIndex)];
-    for (var i = 0; i < tasks.length; i++) {
-        parts.push(String(tasks[i].id) + ":" + String(tasks[i].totalHours));
-    }
-    return parts.join("|");
-}
-
 function findTaskById(tasks, taskId) {
     for (var i = 0; i < tasks.length; i++) {
         if (tasks[i].id === taskId) {

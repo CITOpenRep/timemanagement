@@ -293,15 +293,6 @@ def get_voice_models_overview():
     }
 
 
-def get_installed_voice_models():
-    models_dir = get_voice_models_dir()
-    if not models_dir.exists():
-        return []
-    installed = [d.name for d in models_dir.iterdir() if d.is_dir()]
-    log.info(f"[VOICE] Found {len(installed)} installed models")
-    return installed
-
-
 def get_device_total_ram_mb():
     try:
         with open("/proc/meminfo", "r") as f:

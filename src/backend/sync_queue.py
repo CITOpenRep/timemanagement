@@ -4,7 +4,6 @@
 # Copyright (c) 2025 CIT-Services
 
 import json
-import sqlite3
 import threading
 from datetime import datetime, timedelta, timezone
 
@@ -24,7 +23,6 @@ from odoo_client import OdooClient
 from sync_from_odoo import resolve_timesheet_hierarchy
 from sync_to_odoo import (
     _get_cached_field_info,
-    cleanup_corrupted_activities,
     get_local_records,
     get_record_display_name,
     load_field_mapping,
@@ -671,19 +669,6 @@ def _mark_queue_retry_or_failed(db_path, account_id, model_name, local_id, curre
     )
     _emit_queue_item_state(account_id, model_name, local_id, "pending", error=err_str, next_retry_at=next_at)
     return delay_sec, False
-
-
-def _has_queued_local_parent(db_path, account_id, model_name, link_id):
-    if model_name != "mail.activity":
-        return False
-    rows = safe_sql_execute(
-        db_path,
-        "SELECT 1 FROM sync_queue WHERE account_id = ? AND model_name IN ('project.task', 'project.project') AND local_id = ? AND odoo_record_id IS NULL LIMIT 1",
-        (account_id, link_id),
-        fetch=True,
-        commit=False,
-    )
-    return bool(rows)
 
 
 def _process_single_queue_item(db_path, account_id, queue_item, client, config_path="field_config.json"):

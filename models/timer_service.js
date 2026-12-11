@@ -6,7 +6,6 @@
 
 .import "logger.js" as Logger
 .import "timesheet.js" as Model
-.import "utils.js" as Utils
 
 var timerRunning = false;
 var startTime = 0; // Epoch milliseconds

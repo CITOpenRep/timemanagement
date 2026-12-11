@@ -25,25 +25,6 @@ import sqlite3
 import os
 
 
-def initialize_app_settings_db(db_path="app_settings.db"):
-    """
-    Initialize the application settings database by checking if it exists.
-
-    Args:
-        db_path (str): Path to the SQLite database file, defaults to "app_settings.db"
-
-    Note:
-        Currently only checks for database existence and prints status messages.
-        Does not create tables or perform actual initialization.
-        If database doesn't exist, prints creation message.
-        If database exists, prints confirmation message.
-    """
-    if not os.path.exists(db_path):
-        print(f"Creating new database at {db_path}")
-    else:
-        print(f"Database already exists at {db_path}. Checking tables...")
-
-
 # Default AutoSync settings
 DEFAULT_SETTINGS = {
     "autosync_enabled": "true",

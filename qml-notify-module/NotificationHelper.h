@@ -20,18 +20,6 @@ public:
     //Update notification counter on icon
     Q_INVOKABLE bool updateCount(const int count);
 
-    // Start the background daemon
-    Q_INVOKABLE void startDaemon();
-    
-    // Kill and restart the background daemon
-    Q_INVOKABLE void restartDaemon();
-    
-    // Check if daemon is running and healthy
-    Q_INVOKABLE bool isDaemonHealthy();
-    
-    // Ensure daemon is running (start if not running or unhealthy)
-    Q_INVOKABLE void ensureDaemonRunning();
-
     // Retrieve the push token from the system push service
     Q_INVOKABLE QString get_push_token();
     

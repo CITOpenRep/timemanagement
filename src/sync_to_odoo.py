@@ -23,18 +23,14 @@
 
 
 import json
-import sqlite3
 import logging
-from odoo_client import OdooClient
 from common import (
     sanitize_datetime,
     safe_sql_execute,
-    open_db_connection,
     add_notification,
     clear_sync_notifications,
     get_cached_model_schema,
     save_cached_model_schema,
-    invalidate_cached_model_schema,
 )
 from pathlib import Path
 from datetime import datetime, timezone

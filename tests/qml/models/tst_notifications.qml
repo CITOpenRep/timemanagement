@@ -29,71 +29,25 @@ Item {
             clearTestData();
         }
 
+        function insertTestNotification(accountId, type, message, payload) {
+            var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
+            db.transaction(function (tx) {
+                tx.executeSql(
+                    "INSERT INTO notification (account_id, message, type, payload, read_status) VALUES (?, ?, ?, ?, 0)",
+                    [accountId, message, type, JSON.stringify(payload)]
+                );
+            });
+        }
+
         function cleanup() {
             clearTestData();
         }
 
-        // --- 1. Notification Creation and Details ---
-
-        function test_addNotification_and_getDetails() {
-            var payload = { taskId: 123, priority: "high" };
-            NotificationsModel.addNotification(999, "Task", "New task assigned", payload);
-
-            var unread = NotificationsModel.getUnreadNotifications();
-            verify(unread.length > 0);
-
-            var found = null;
-            for (var i = 0; i < unread.length; i++) {
-                if (unread[i].account_id === 999 && unread[i].message === "New task assigned") {
-                    found = unread[i];
-                    break;
-                }
-            }
-            verify(found !== null);
-            compare(found.type, "Task");
-            compare(found.read_status, 0);
-
-            var details = NotificationsModel.getDetailsOfNotification(found.id);
-            verify(details !== null);
-            compare(details.id, found.id);
-            compare(details.message, "New task assigned");
-
-            var parsedPayload = JSON.parse(details.payload);
-            compare(parsedPayload.taskId, 123);
-        }
-
-        // --- 2. Read Status and Counts ---
-
-        function test_readStatusAndCounts() {
-            NotificationsModel.addNotification(999, "Project", "Project milestone met", { projectId: 10 });
-            NotificationsModel.addNotification(999, "Activity", "Meeting scheduled", { activityId: 20 });
-
-            var unreadCountBefore = NotificationsModel.getUnreadCount();
-            verify(unreadCountBefore >= 2);
-
-            var unreadList = NotificationsModel.getUnreadNotifications();
-            var targetId = unreadList[0].id;
-
-            NotificationsModel.markAsRead(targetId);
-            var details = NotificationsModel.getDetailsOfNotification(targetId);
-            compare(details.read_status, 1);
-
-            NotificationsModel.markAllAsRead();
-            compare(NotificationsModel.getUnreadCount(), 0);
-
-            // Delete all read notifications
-            NotificationsModel.deleteAllRead();
-            var detailsAfterDelete = NotificationsModel.getDetailsOfNotification(targetId);
-            compare(detailsAfterDelete, null);
-        }
-
-        // --- 3. Sync vs Normal Notifications ---
+        // --- 1. Sync vs Normal Notifications ---
 
         function test_syncVsNormalNotifications() {
-            NotificationsModel.addNotification(999, "Task", "Normal task notification", { id: 1 });
-            NotificationsModel.addNotification(999, "Sync", "Sync failed on network timeout", { error: "timeout" });
-
-            verify(NotificationsModel.hasSyncNotifications());
+            insertTestNotification(999, "Task", "Normal task notification", { id: 1 });
+            insertTestNotification(999, "Sync", "Sync failed on network timeout", { error: "timeout" });
 
             var normalList = NotificationsModel.getUnreadNormalNotifications();
             verify(normalList.length >= 1);
@@ -117,21 +71,22 @@ Item {
             compare(NotificationsModel.getUnreadNormalCount(), normalCount);
         }
 
-        // --- 4. Deletion ---
+        // --- 2. Deletion ---
 
         function test_deleteNotification_and_deleteAll() {
-            NotificationsModel.addNotification(999, "Task", "Task to delete", {});
+            insertTestNotification(999, "Task", "Task to delete", {});
             var unread = NotificationsModel.getUnreadNotifications();
             verify(unread.length > 0);
 
+            var beforeCount = unread.length;
             var noteId = unread[0].id;
             NotificationsModel.deleteNotification(noteId);
-            compare(NotificationsModel.getDetailsOfNotification(noteId), null);
+            compare(NotificationsModel.getUnreadNotifications().length, beforeCount - 1);
 
-            NotificationsModel.addNotification(999, "Task", "Task A", {});
-            NotificationsModel.addNotification(999, "Task", "Task B", {});
+            insertTestNotification(999, "Task", "Task A", {});
+            insertTestNotification(999, "Task", "Task B", {});
             NotificationsModel.deleteAllNotifications();
-            compare(NotificationsModel.getUnreadCount(), 0);
+            compare(NotificationsModel.getUnreadNotifications().length, 0);
         }
 
         function test_avatarDataUri_and_dbEnrichment() {
@@ -156,8 +111,8 @@ Item {
                 );
             });
 
-            NotificationsModel.addNotification(999, "Task", "Task Photo", { assigner_id: 501 });
-            NotificationsModel.addNotification(999, "Task", "Task SVG", { assigner_id: 502, assigner_avatar: svgB64 });
+            insertTestNotification(999, "Task", "Task Photo", { assigner_id: 501 });
+            insertTestNotification(999, "Task", "Task SVG", { assigner_id: 502, assigner_avatar: svgB64 });
 
             var list = NotificationsModel.getUnreadNormalNotifications();
             var photoItem = null;

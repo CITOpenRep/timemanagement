@@ -23,7 +23,6 @@ Item {
             db.transaction(function (tx) {
                 tx.executeSql("DELETE FROM project_project_app WHERE account_id = 999 OR id >= 90000");
                 tx.executeSql("DELETE FROM project_update_app WHERE account_id = 999 OR id >= 90000");
-                tx.executeSql("DELETE FROM dl_cache_app WHERE record_id >= 90000");
             });
         }
 
@@ -33,21 +32,6 @@ Item {
 
         function cleanup() {
             clearTestData();
-        }
-
-        // --- 1. Cache Functions ---
-
-        function test_cacheOperations() {
-            compare(ProjectModel.isPresentInCache(90001), false);
-            compare(ProjectModel.getFromCache(90001), null);
-
-            ProjectModel.putInCache(90001, "SGVsbG8gV29ybGQ="); // base64
-            compare(ProjectModel.isPresentInCache(90001), true);
-            compare(ProjectModel.getFromCache(90001), "SGVsbG8gV29ybGQ=");
-
-            ProjectModel.putInCache(90002, "VXBkYXRlZA==");
-            compare(ProjectModel.isPresentInCache(90002), true);
-            compare(ProjectModel.getFromCache(90002), "VXBkYXRlZA==");
         }
 
         // --- 2. ID Mapping and Details ---

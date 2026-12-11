@@ -23,16 +23,12 @@
 
 
 import json
-import sqlite3
 import re
 from functools import lru_cache
-from xmlrpc.client import ServerProxy
-from odoo_client import OdooClient
 import logging
 from datetime import timezone
 from datetime import datetime
 from common import (
-    sanitize_datetime,
     safe_sql_execute,
     open_db_connection,
     add_notification,

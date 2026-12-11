@@ -67,13 +67,6 @@ Item {
             verify(true);
         }
 
-        function test_purgeCache() {
-            DbInit.initializeDatabase();
-            // Verify cache purge executes safely
-            DbInit.purgeCache();
-            verify(true);
-        }
-
         function test_syncDraftFlags() {
             DbInit.initializeDatabase();
 
