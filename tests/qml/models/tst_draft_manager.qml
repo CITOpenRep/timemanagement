@@ -193,5 +193,93 @@ Item {
             compare(summary.byType.task, 1);
             compare(summary.byType.timesheet, 1);
         }
+
+        function test_accountSwitchKeepsDraftKeyedWithoutStranding() {
+            var res = DraftManager.saveDraft({
+                draftType: "task",
+                recordId: 901,
+                accountId: 0,
+                formData: { name: "Draft Under Account 0" },
+                originalData: { name: "Original" }
+            });
+            verify(res.success);
+
+            var updatedRes = DraftManager.saveDraft({
+                draftType: "task",
+                recordId: 901,
+                accountId: 3,
+                formData: { name: "Draft Under Account 3" },
+                originalData: { name: "Original" }
+            });
+            verify(updatedRes.success);
+            compare(updatedRes.draftId, res.draftId);
+            compare(DraftManager.getAllDrafts(-1).length, 1);
+
+            var loaded = DraftManager.loadDraft({
+                draftType: "task",
+                recordId: 901,
+                accountId: 0
+            });
+            verify(loaded.success);
+            compare(loaded.draft.formData.name, "Draft Under Account 3");
+            compare(loaded.draft.accountId, 3);
+        }
+
+        function test_singleNewRecordSlotAcrossAccountChanges() {
+            var r1 = DraftManager.saveDraft({
+                draftType: "timesheet",
+                recordId: 0,
+                accountId: 0,
+                formData: { description: "First draft" },
+                originalData: { description: "" }
+            });
+            var r2 = DraftManager.saveDraft({
+                draftType: "timesheet",
+                recordId: null,
+                accountId: 2,
+                formData: { description: "Updated with account 2" },
+                originalData: { description: "" }
+            });
+            verify(r1.success && r2.success);
+            compare(r2.draftId, r1.draftId);
+            compare(DraftManager.getAllDrafts(-1).length, 1);
+
+            var loaded = DraftManager.loadDraft({ draftId: r2.draftId });
+            verify(loaded.success);
+            compare(loaded.draft.isNewRecord, true);
+            compare(loaded.draft.title, "Updated with account 2");
+        }
+
+        function test_cleanupAndSyncAllEntityTypes() {
+            var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
+            db.transaction(function(tx) {
+                tx.executeSql("INSERT OR REPLACE INTO project_project_app (id, name, account_id, status, has_draft) VALUES (711, 'Deleted Proj', 0, 'deleted', 1)");
+                tx.executeSql("INSERT OR REPLACE INTO mail_activity_app (id, summary, account_id, status, has_draft) VALUES (712, 'Deleted Act', 0, 'deleted', 1)");
+                tx.executeSql("INSERT OR REPLACE INTO project_update_app (id, name, account_id, status, has_draft) VALUES (713, 'Active Update', 0, 'updated', 0)");
+            });
+
+            DraftManager.saveDraft({ draftType: "project", recordId: 711, accountId: 0, formData: { name: "X" }, originalData: {} });
+            DraftManager.saveDraft({ draftType: "activity", recordId: 712, accountId: 0, formData: { summary: "Y" }, originalData: {} });
+            DraftManager.saveDraft({ draftType: "project_update", recordId: 713, accountId: 0, formData: { name: "Z" }, originalData: {} });
+
+            var cleanProj = DraftManager.cleanupDraftsForDeletedRecords("project");
+            var cleanAct = DraftManager.cleanupDraftsForDeletedRecords("activity");
+            verify(cleanProj.success);
+            verify(cleanAct.success);
+            compare(cleanProj.deletedCount, 1);
+            compare(cleanAct.deletedCount, 1);
+
+            var syncRes = DraftManager.syncHasDraftFlags();
+            verify(syncRes.success);
+            compare(DraftManager.getAllDrafts(-1).length, 1);
+
+            db.transaction(function(tx) {
+                var rsUpdate = tx.executeSql("SELECT has_draft FROM project_update_app WHERE id = 713");
+                compare(rsUpdate.rows.item(0).has_draft, 1);
+                tx.executeSql("DELETE FROM project_project_app WHERE id = 711");
+                tx.executeSql("DELETE FROM mail_activity_app WHERE id = 712");
+                tx.executeSql("DELETE FROM project_update_app WHERE id = 713");
+            });
+        }
     }
 }
