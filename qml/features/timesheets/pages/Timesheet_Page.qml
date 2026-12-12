@@ -135,6 +135,7 @@ Page {
                 onTriggered: timesheetListHeader.toggleSearchVisibility()
             },
             Action {
+                objectName: "timesheet_filters_action"
                 property bool isActive: filterPanel.expanded || filterPanel.activeFilterCount > 0
                 iconName: "filters"
                 text: i18n.dtr("ubtms", "Filters & Group By")
@@ -234,6 +235,7 @@ Page {
 
     TimesheetFilterPanel {
         id: filterPanel
+        z: 5
         anchors.top: timesheetListHeader.bottom
         anchors.left: parent.left
         anchors.right: parent.right

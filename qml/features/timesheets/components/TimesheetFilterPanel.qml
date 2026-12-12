@@ -15,9 +15,9 @@ Item {
     id: root
     width: parent ? parent.width : units.gu(45)
     clip: true
-    implicitHeight: (expanded || hasAnySummaryBar) ? contentColumn.implicitHeight : 0
+    visible: expanded || hasAnySummaryBar
+    implicitHeight: (expanded ? drawerRect.height : 0) + (hasAnySummaryBar ? summaryRect.height : 0)
     height: implicitHeight
-    visible: height > 0
 
     property bool expanded: false
     property bool onlyMyTimesheets: false
@@ -153,9 +153,10 @@ Item {
 
         // Expandable Odoo-style Filter & Group By drawer
         Rectangle {
+            id: drawerRect
             width: parent.width
             visible: root.expanded
-            height: visible ? panelCol.implicitHeight + units.gu(2.5) : 0
+            height: root.expanded ? (panelCol.implicitHeight + units.gu(2.5)) : 0
             color: root.isDark ? "#232326" : "#F6F6F7"
 
             Column {
@@ -327,9 +328,10 @@ Item {
 
         // Active Odoo-style facet chips + aggregate total strip
         Rectangle {
+            id: summaryRect
             width: parent.width
             visible: root.hasAnySummaryBar
-            height: visible ? units.gu(4.6) : 0
+            height: root.hasAnySummaryBar ? units.gu(4.6) : 0
             color: root.isDark ? "#1C1C1E" : "#FAFAFC"
 
             RowLayout {

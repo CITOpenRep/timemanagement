@@ -134,5 +134,27 @@ MainView {
             compare(groupToggleSpy.count, 1);
             compare(groupToggleSpy.signalArguments[0][0], "2026-12-07");
         }
+
+        function test_expandCollapseUpdatesVisibilityAndHeight() {
+            compare(panel.visible, false);
+            compare(panel.height, 0);
+
+            panel.expanded = true;
+            wait(50);
+            compare(panel.visible, true);
+            verify(panel.height > units.gu(15), "Expanded drawer should expand panel height, got " + panel.height);
+            var openHeight = panel.height;
+
+            panel.onlyMyTimesheets = true;
+            panel.expanded = false;
+            wait(50);
+            compare(panel.visible, true);
+            verify(panel.height > 0 && panel.height < openHeight, "Summary strip should remain visible when filter active");
+
+            panel.resetOdooFilters();
+            wait(50);
+            compare(panel.visible, false);
+            compare(panel.height, 0);
+        }
     }
 }
