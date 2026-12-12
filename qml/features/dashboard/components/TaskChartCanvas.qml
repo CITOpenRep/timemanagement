@@ -57,14 +57,16 @@ Item {
 
         // Bars & Grid Column
         Item {
+            id: barsArea
             Layout.fillWidth: true
             Layout.fillHeight: true
+            readonly property real plotWidth: Math.max(units.gu(6), width - units.gu(7))
 
             // Grid Lines & X-Axis
             Repeater {
                 model: 5
                 Item {
-                    x: parent.width * (index / 4)
+                    x: barsArea.plotWidth * (index / 4)
                     height: parent.height - units.gu(3)
                     width: units.dp(1)
 
@@ -72,7 +74,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         color: root.isDark ? Qt.rgba(1,1,1,0.1) : Qt.rgba(0,0,0,0.1)
-                        visible: index > 0 // hide the 0 line to avoid overlapping the axis
+                        visible: index > 0
                     }
 
                     // Axis Label
@@ -87,13 +89,13 @@ Item {
                 }
             }
 
-            // Left axis line (stronger)
+            // Left baseline
             Rectangle {
                 anchors.left: parent.left
                 anchors.top: parent.top
                 height: parent.height - units.gu(3)
-                width: units.dp(2)
-                color: Theme.palette.normal.backgroundText
+                width: units.dp(1)
+                color: root.isDark ? Qt.rgba(1,1,1,0.18) : Qt.rgba(0,0,0,0.18)
                 z: 1
             }
 
@@ -109,14 +111,15 @@ Item {
                         width: parent.width
                         height: units.gu(3)
                         
-                        property real fraction: Number(modelData.totalHours || 0) / root.maxHours
+                        property real fraction: Math.min(1, Math.max(0, Number(modelData.totalHours || 0) / root.maxHours))
                         property color barColor: root.barColors[index % root.barColors.length]
 
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                             anchors.left: parent.left
+                            anchors.leftMargin: units.dp(1)
                             height: parent.height
-                            width: Math.max(units.dp(2), Math.min(parent.width * fraction, parent.width - units.gu(6)))
+                            width: Math.max(units.dp(3), barsArea.plotWidth * fraction - units.dp(1))
                             radius: units.dp(4)
                             
                             // Flatten left corners
@@ -136,7 +139,7 @@ Item {
                         // Label displaying hours at the end of the bar
                         Label {
                             anchors.left: parent.left
-                            anchors.leftMargin: Math.max(units.dp(2), Math.min(parent.width * fraction, parent.width - units.gu(6))) + units.dp(8)
+                            anchors.leftMargin: Math.max(units.dp(3), barsArea.plotWidth * fraction) + units.dp(8)
                             anchors.verticalCenter: parent.verticalCenter
                             text: ChartUtils.formatHours(modelData.totalHours || 0)
                             color: Theme.palette.normal.baseText
