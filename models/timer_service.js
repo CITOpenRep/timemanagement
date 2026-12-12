@@ -36,7 +36,8 @@ function start(timesheetId) {
         if (paused && (timesheetId === undefined || activeTimesheetId === timesheetId)) {
             // Resume if paused on the same timesheet
             resume();
-            return;
+            result.id = activeTimesheetId;
+            return result;
         }
         if (activeTimesheetId !== null && timesheetId !== undefined && activeTimesheetId !== timesheetId) {
             // Switching to a new timesheet while paused or running:
@@ -53,7 +54,8 @@ function start(timesheetId) {
         // If already running on the same timesheet and not paused, ignore redundant start
         else if (!paused && activeTimesheetId === timesheetId) {
             Logger.debug("Timer_service", "Timer already running on timesheet ID:", timesheetId)
-            return;
+            result.id = activeTimesheetId;
+            return result;
         }
     }
 

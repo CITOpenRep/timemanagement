@@ -56,10 +56,29 @@ Rectangle {
     // BackendBridge for real-time sync communication (connect to global bridge)
     property var backendBridge: null
 
+    function _syncTimerSignals(currentlyRunning, currentlyPaused, currentTimesheetId) {
+        if (currentlyRunning && (!globalTimer.previousRunningState || currentTimesheetId !== globalTimer.previousTimesheetId)) {
+            globalTimer.timerStarted();
+        } else if (!currentlyRunning && globalTimer.previousRunningState) {
+            globalTimer.timerStopped();
+        }
+
+        if (currentlyPaused && !globalTimer.previousPausedState) {
+            globalTimer.timerPaused();
+        } else if (!currentlyPaused && globalTimer.previousPausedState) {
+            globalTimer.timerResumed();
+        }
+
+        globalTimer.previousRunningState = currentlyRunning;
+        globalTimer.previousTimesheetId = currentTimesheetId;
+        globalTimer.previousPausedState = currentlyPaused;
+    }
+
     // Public function to immediately sync UI state with TimerService
     function refreshDisplay() {
         const currentlyRunning = enableTimesheetTimer ? TimerService.isRunning() : false;
         const currentlyPaused = enableTimesheetTimer ? TimerService.isPaused() : false;
+        const currentTimesheetId = TimerService.getActiveTimesheetId() !== null ? TimerService.getActiveTimesheetId() : -1;
         isTimerRunning = currentlyRunning;
         isTimerPaused = currentlyPaused;
         if (currentlyRunning) {
@@ -67,10 +86,12 @@ Rectangle {
             var cleanName = rawName ? Utils.cleanText(Utils.stripHtmlTags(rawName)) : "";
             activeTitle = (cleanName && cleanName.trim() !== "") ? cleanName.trim() : "/";
             activeTime = TimerService.getElapsedTime();
+            globalTimer.elapsedDisplay = activeTime + " " + activeTitle;
             globalTimer.visible = true;
         } else if (!isSyncing) {
             globalTimer.visible = false;
         }
+        _syncTimerSignals(currentlyRunning, currentlyPaused, currentTimesheetId);
     }
 
     // Connect to the global backend bridge when available
@@ -238,24 +259,7 @@ Rectangle {
                 globalTimer.visible = false;
             }
 
-            // Emit started/stopped signals
-            if (currentlyRunning && (!globalTimer.previousRunningState || currentTimesheetId !== globalTimer.previousTimesheetId)) {
-                globalTimer.timerStarted();
-            } else if (!currentlyRunning && globalTimer.previousRunningState) {
-                globalTimer.timerStopped();
-            }
-
-            // Emit paused/resumed signals
-            if (currentlyPaused && !globalTimer.previousPausedState) {
-                globalTimer.timerPaused();
-            } else if (!currentlyPaused && globalTimer.previousPausedState) {
-                globalTimer.timerResumed();
-            }
-
-            // Update previous states
-            globalTimer.previousRunningState = currentlyRunning;
-            globalTimer.previousTimesheetId = currentTimesheetId;
-            globalTimer.previousPausedState = currentlyPaused;
+            _syncTimerSignals(currentlyRunning, currentlyPaused, currentTimesheetId);
         }
     }
 
@@ -454,6 +458,7 @@ Rectangle {
                         TimerService.start(TimerService.getActiveTimesheetId());
                     else
                         TimerService.pause();
+                    globalTimer.refreshDisplay();
                 }
             }
         }
@@ -533,6 +538,7 @@ Rectangle {
             if (status === "saved" && targetId > 0) {
                 TimeSheet.markTimesheetAsSavedById(targetId);
             }
+            globalTimer.refreshDisplay();
         }
 
         onFinalized: function (success, message) {

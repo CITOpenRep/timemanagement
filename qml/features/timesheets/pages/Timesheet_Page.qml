@@ -162,13 +162,17 @@ Page {
             fetch_timesheets_list();
         }
         onTimerStarted: {
-            fetch_timesheets_list();
+            if (currentFilter === "active") {
+                fetch_timesheets_list();
+            } else {
+                _syncActiveTimerInModel();
+            }
         }
         onTimerPaused: {
-            fetch_timesheets_list();
+            _syncActiveTimerInModel();
         }
         onTimerResumed: {
-            fetch_timesheets_list();
+            _syncActiveTimerInModel();
         }
     }
 
@@ -307,7 +311,8 @@ Page {
             'date': row.date || "",
             'user': row.user || "",
             'status': row.status || "",
-            'activetimer': (currentFilter === "active" || currentFilter === "all") && (String(TimerService.getActiveTimesheetId()) === String(row.id)) && row.status === "active",
+            'activetimer': TimerService.isRunning() && (String(TimerService.getActiveTimesheetId()) === String(row.id)),
+            'timer_paused': TimerService.isRunning() && (String(TimerService.getActiveTimesheetId()) === String(row.id)) && TimerService.isPaused(),
             'color_pallet': (typeof row.color_pallet !== "undefined" && row.color_pallet !== null && row.color_pallet !== "") ? Number(row.color_pallet) : 0,
             'has_draft': row.has_draft || 0
         };
@@ -334,6 +339,7 @@ Page {
             'user': "",
             'status': "",
             'activetimer': false,
+            'timer_paused': false,
             'color_pallet': 0,
             'has_draft': 0
         };
@@ -360,6 +366,7 @@ Page {
             'user': "",
             'status': "",
             'activetimer': false,
+            'timer_paused': false,
             'color_pallet': 0,
             'has_draft': 0
         };
@@ -367,6 +374,34 @@ Page {
 
     function _appendEntryRow(t) {
         timesheetModel.append(_buildEntryRowObj(t));
+    }
+
+    function _syncActiveTimerInModel() {
+        var activeIdStr = String(TimerService.getActiveTimesheetId());
+        var running = TimerService.isRunning();
+        var paused = TimerService.isPaused();
+        for (var i = 0; i < timesheetModel.count; i++) {
+            var row = timesheetModel.get(i);
+            if (row.itemType !== "entry") continue;
+            var wasActive = Boolean(row.activetimer);
+            var isMatch = running && (String(row.id) === activeIdStr);
+            var targetPaused = isMatch && paused;
+            if (wasActive && !isMatch && row.id > 0) {
+                var details = Model.getTimeSheetDetails(row.id);
+                if (details && details.spentHours !== undefined) {
+                    timesheetModel.setProperty(i, "spentHours", details.spentHours);
+                }
+                if (details && details.status !== undefined) {
+                    timesheetModel.setProperty(i, "status", details.status);
+                }
+            } else if (isMatch && row.status !== "active") {
+                timesheetModel.setProperty(i, "status", "active");
+            }
+            if (wasActive !== isMatch || Boolean(row.timer_paused) !== targetPaused) {
+                timesheetModel.setProperty(i, "activetimer", isMatch);
+                timesheetModel.setProperty(i, "timer_paused", targetPaused);
+            }
+        }
     }
 
     function _appendGroupToModel(grp) {
@@ -667,6 +702,7 @@ Page {
                         user: model.user
                         status: model.status
                         timer_on: model.activetimer
+                        timer_paused: Boolean(model.timer_paused)
                         colorPallet: model.color_pallet
                         hasDraft: model.has_draft === 1
 
