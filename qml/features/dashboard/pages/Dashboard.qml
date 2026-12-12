@@ -634,31 +634,34 @@ Page {
         }
     }
 
+    function _syncForAccountEvent(accountId, accountName, forceRefresh, onlyIfAccountChanged) {
+        if (!mainPage.visible) {
+            lastFilterAccountId = -999999;
+            lastRefreshAccountId = -999999;
+            return;
+        }
+        updateDashboardHeader(accountName);
+        if (!onlyIfAccountChanged || lastFilterAccountId !== accountId) {
+            initUserFilterForCurrentAccount(accountId);
+        }
+        refreshData(forceRefresh);
+    }
+
     Connections {
         target: typeof accountPicker !== "undefined" ? accountPicker : null
-        onSelectedAccountIdChanged: {
-            updateDashboardHeader(accountPicker.selectedAccountName);
-            initUserFilterForCurrentAccount(accountPicker.selectedAccountId);
-            refreshData();
-        }
+        onSelectedAccountIdChanged: _syncForAccountEvent(accountPicker.selectedAccountId, accountPicker.selectedAccountName, false, false)
         onAccepted: function (accountId, accountName) {
-            updateDashboardHeader(accountName);
-            initUserFilterForCurrentAccount(accountId);
-            refreshData();
+            _syncForAccountEvent(accountId, accountName, false, true);
         }
     }
 
     Connections {
         target: (typeof mainView !== "undefined" && mainView) ? mainView : ((typeof rootApp !== "undefined" && rootApp) ? rootApp : null)
         onGlobalAccountChanged: function (accountId, accountName) {
-            updateDashboardHeader(accountName);
-            initUserFilterForCurrentAccount(accountId);
-            refreshData(true);
+            _syncForAccountEvent(accountId, accountName, true, false);
         }
         onAccountDataRefreshRequested: function (accountId) {
-            updateDashboardHeader();
-            initUserFilterForCurrentAccount(accountId);
-            refreshData(true);
+            _syncForAccountEvent(accountId, "", true, false);
         }
         onGlobalDashboardUserChanged: function (userId, userName) {
             selectedUserId = userId;
@@ -682,8 +685,7 @@ Page {
                 var currentAccId = (typeof accountPicker !== "undefined" && accountPicker && accountPicker.selectedAccountId !== undefined)
                     ? accountPicker.selectedAccountId
                     : -1;
-                initUserFilterForCurrentAccount(currentAccId);
-                refreshData(true);
+                _syncForAccountEvent(currentAccId, "", true, false);
             }
         }
     }

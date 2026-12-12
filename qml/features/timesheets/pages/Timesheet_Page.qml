@@ -48,6 +48,8 @@ Page {
     property var expandedGroups: ({})
     property var groupPageLimits: ({})
     property var groupedResultCache: []
+    property int groupBatchSize: 50
+    property int visibleGroupLimit: 50
 
     readonly property bool hasAnyFilterOrSearch: currentSearchQuery !== "" || filterPanel.activeFilterCount > 0
 
@@ -284,9 +286,9 @@ Page {
         loadingTimer.start();
     }
 
-    function _appendEntryRow(t) {
+    function _buildEntryRowObj(t) {
         var row = t || {};
-        timesheetModel.append({
+        return {
             'itemType': "entry",
             'groupKey': "",
             'groupTitle': "",
@@ -308,85 +310,192 @@ Page {
             'activetimer': (currentFilter === "active" || currentFilter === "all") && (String(TimerService.getActiveTimesheetId()) === String(row.id)) && row.status === "active",
             'color_pallet': (typeof row.color_pallet !== "undefined" && row.color_pallet !== null && row.color_pallet !== "") ? Number(row.color_pallet) : 0,
             'has_draft': row.has_draft || 0
-        });
+        };
+    }
+
+    function _buildGroupHeaderRowObj(grp, expanded) {
+        return {
+            'itemType': "groupHeader",
+            'groupKey': grp.groupKey,
+            'groupTitle': grp.groupTitle,
+            'groupCount': grp.count,
+            'groupTotalHours': grp.totalHours,
+            'isExpanded': expanded,
+            'remainingCount': 0,
+            'name': "",
+            'id': -1,
+            'instance': "",
+            'account_id': -1,
+            'project': "",
+            'spentHours': "0:00",
+            'quadrant': "Do",
+            'task': "",
+            'date': "",
+            'user': "",
+            'status': "",
+            'activetimer': false,
+            'color_pallet': 0,
+            'has_draft': 0
+        };
+    }
+
+    function _buildLoadMoreRowObj(rowType, key, remaining) {
+        return {
+            'itemType': rowType,
+            'groupKey': key,
+            'groupTitle': "",
+            'groupCount': remaining,
+            'groupTotalHours': "0:00",
+            'isExpanded': true,
+            'remainingCount': remaining,
+            'name': "",
+            'id': -1,
+            'instance': "",
+            'account_id': -1,
+            'project': "",
+            'spentHours': "0:00",
+            'quadrant': "Do",
+            'task': "",
+            'date': "",
+            'user': "",
+            'status': "",
+            'activetimer': false,
+            'color_pallet': 0,
+            'has_draft': 0
+        };
+    }
+
+    function _appendEntryRow(t) {
+        timesheetModel.append(_buildEntryRowObj(t));
+    }
+
+    function _appendGroupToModel(grp) {
+        var expanded = expandedGroups[grp.groupKey] !== false;
+        timesheetModel.append(_buildGroupHeaderRowObj(grp, expanded));
+        if (!expanded) return;
+
+        var groupLimit = groupPageLimits[grp.groupKey] || pageSize;
+        var visibleCount = Math.min(groupLimit, grp.items.length);
+        for (var idx = 0; idx < visibleCount; idx++) {
+            timesheetModel.append(_buildEntryRowObj(grp.items[idx]));
+        }
+        if (grp.items.length > visibleCount) {
+            timesheetModel.append(_buildLoadMoreRowObj("loadMoreGroup", grp.groupKey, grp.items.length - visibleCount));
+        }
+    }
+
+    function _findGroupInCache(groupKey) {
+        for (var g = 0; g < groupedResultCache.length; g++) {
+            if (groupedResultCache[g].groupKey === groupKey) return groupedResultCache[g];
+        }
+        return null;
+    }
+
+    function _findModelIndex(itemType, groupKey) {
+        for (var i = 0; i < timesheetModel.count; i++) {
+            var row = timesheetModel.get(i);
+            if (row.itemType === itemType && (groupKey === undefined || row.groupKey === groupKey)) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     function _rebuildGroupedModel() {
         timesheetModel.clear();
-        for (var g = 0; g < groupedResultCache.length; g++) {
-            var grp = groupedResultCache[g];
-            var expanded = expandedGroups[grp.groupKey] !== false;
-            timesheetModel.append({
-                'itemType': "groupHeader",
-                'groupKey': grp.groupKey,
-                'groupTitle': grp.groupTitle,
-                'groupCount': grp.count,
-                'groupTotalHours': grp.totalHours,
-                'isExpanded': expanded,
-                'remainingCount': 0,
-                'name': "",
-                'id': -1,
-                'instance': "",
-                'account_id': -1,
-                'project': "",
-                'spentHours': "0:00",
-                'quadrant': "Do",
-                'task': "",
-                'date': "",
-                'user': "",
-                'status': "",
-                'activetimer': false,
-                'color_pallet': 0,
-                'has_draft': 0
-            });
-
-            if (expanded) {
-                var groupLimit = groupPageLimits[grp.groupKey] || pageSize;
-                var visibleCount = Math.min(groupLimit, grp.items.length);
-                for (var idx = 0; idx < visibleCount; idx++) {
-                    _appendEntryRow(grp.items[idx]);
-                }
-                if (grp.items.length > visibleCount) {
-                    timesheetModel.append({
-                        'itemType': "loadMoreGroup",
-                        'groupKey': grp.groupKey,
-                        'groupTitle': "",
-                        'groupCount': grp.items.length - visibleCount,
-                        'groupTotalHours': "0:00",
-                        'isExpanded': true,
-                        'remainingCount': grp.items.length - visibleCount,
-                        'name': "",
-                        'id': -1,
-                        'instance': "",
-                        'account_id': -1,
-                        'project': "",
-                        'spentHours': "0:00",
-                        'quadrant': "Do",
-                        'task': "",
-                        'date': "",
-                        'user': "",
-                        'status': "",
-                        'activetimer': false,
-                        'color_pallet': 0,
-                        'has_draft': 0
-                    });
-                }
-            }
+        var groupEnd = Math.min(visibleGroupLimit, groupedResultCache.length);
+        for (var g = 0; g < groupEnd; g++) {
+            _appendGroupToModel(groupedResultCache[g]);
+        }
+        if (groupedResultCache.length > groupEnd) {
+            timesheetModel.append(_buildLoadMoreRowObj("loadMoreGroups", "__more_groups__", groupedResultCache.length - groupEnd));
         }
     }
 
     function toggleGroupExpanded(groupKey) {
         var next = Object.assign({}, expandedGroups);
-        next[groupKey] = (next[groupKey] === false);
+        var nowExpanded = (next[groupKey] === false);
+        next[groupKey] = nowExpanded;
         expandedGroups = next;
-        _rebuildGroupedModel();
+
+        var hIdx = _findModelIndex("groupHeader", groupKey);
+        if (hIdx < 0) {
+            _rebuildGroupedModel();
+            return;
+        }
+        timesheetModel.setProperty(hIdx, "isExpanded", nowExpanded);
+
+        if (!nowExpanded) {
+            var removeCount = 0;
+            while (hIdx + 1 + removeCount < timesheetModel.count) {
+                var rowType = timesheetModel.get(hIdx + 1 + removeCount).itemType;
+                if (rowType === "groupHeader" || rowType === "loadMoreGroups") break;
+                removeCount++;
+            }
+            if (removeCount > 0) {
+                timesheetModel.remove(hIdx + 1, removeCount);
+            }
+            return;
+        }
+
+        var grp = _findGroupInCache(groupKey);
+        if (!grp) return;
+        var groupLimit = groupPageLimits[groupKey] || pageSize;
+        var visibleCount = Math.min(groupLimit, grp.items.length);
+        var insertPos = hIdx + 1;
+        for (var idx = 0; idx < visibleCount; idx++) {
+            timesheetModel.insert(insertPos++, _buildEntryRowObj(grp.items[idx]));
+        }
+        if (grp.items.length > visibleCount) {
+            timesheetModel.insert(insertPos, _buildLoadMoreRowObj("loadMoreGroup", grp.groupKey, grp.items.length - visibleCount));
+        }
     }
 
     function loadMoreInGroup(groupKey) {
+        var oldLimit = groupPageLimits[groupKey] || pageSize;
+        var newLimit = oldLimit + pageSize;
         var next = Object.assign({}, groupPageLimits);
-        next[groupKey] = (next[groupKey] || pageSize) + pageSize;
+        next[groupKey] = newLimit;
         groupPageLimits = next;
-        _rebuildGroupedModel();
+
+        var mIdx = _findModelIndex("loadMoreGroup", groupKey);
+        var grp = _findGroupInCache(groupKey);
+        if (mIdx < 0 || !grp) {
+            _rebuildGroupedModel();
+            return;
+        }
+
+        var endIdx = Math.min(newLimit, grp.items.length);
+        for (var idx = oldLimit; idx < endIdx; idx++) {
+            timesheetModel.insert(mIdx++, _buildEntryRowObj(grp.items[idx]));
+        }
+        var remaining = grp.items.length - endIdx;
+        if (remaining > 0) {
+            timesheetModel.setProperty(mIdx, "remainingCount", remaining);
+        } else {
+            timesheetModel.remove(mIdx, 1);
+        }
+    }
+
+    function loadMoreGroups() {
+        if (visibleGroupLimit >= groupedResultCache.length) return;
+        var mIdx = _findModelIndex("loadMoreGroups");
+        if (mIdx < 0) {
+            visibleGroupLimit = Math.min(groupedResultCache.length, visibleGroupLimit + groupBatchSize);
+            _rebuildGroupedModel();
+            return;
+        }
+
+        var startGroup = visibleGroupLimit;
+        var endGroup = Math.min(groupedResultCache.length, startGroup + groupBatchSize);
+        visibleGroupLimit = endGroup;
+        timesheetModel.remove(mIdx, 1);
+        for (var g = startGroup; g < endGroup; g++) {
+            _appendGroupToModel(groupedResultCache[g]);
+        }
+        if (groupedResultCache.length > endGroup) {
+            timesheetModel.append(_buildLoadMoreRowObj("loadMoreGroups", "__more_groups__", groupedResultCache.length - endGroup));
+        }
     }
 
     function _doLoadTimesheets() {
@@ -395,6 +504,9 @@ Page {
         if (isNaN(filterAccountId)) filterAccountId = -1;
         if (currentFilter === undefined || currentFilter === null || String(currentFilter) === "") {
             currentFilter = "all";
+        }
+        if (currentOffset === 0) {
+            visibleGroupLimit = groupBatchSize;
         }
 
         var bounds = filterPanel.currentDateBounds();
@@ -409,7 +521,8 @@ Page {
             searchQuery: currentSearchQuery,
             groupBy: filterPanel.groupBy,
             limit: pageSize,
-            offset: currentOffset
+            offset: currentOffset,
+            includeTotals: !(filterPanel.groupBy === "none" && currentSearchQuery === "")
         });
 
         if (filterPanel.groupBy !== "none") {
@@ -465,8 +578,11 @@ Page {
         }
 
         onAtYEndChanged: {
-            if (timesheetlist.atYEnd && filterPanel.groupBy === "none" && !isLoadingMore && !isLoading && hasMoreItems) {
+            if (!timesheetlist.atYEnd || isLoadingMore || isLoading) return;
+            if (filterPanel.groupBy === "none" && hasMoreItems) {
                 loadMoreTimesheets();
+            } else if (filterPanel.groupBy !== "none" && visibleGroupLimit < groupedResultCache.length) {
+                loadMoreGroups();
             }
         }
 
@@ -480,7 +596,9 @@ Page {
                 width: rowWrapper.width
                 sourceComponent: model.itemType === "groupHeader"
                     ? groupHeaderComponent
-                    : (model.itemType === "loadMoreGroup" ? loadMoreGroupComponent : cardComponent)
+                    : ((model.itemType === "loadMoreGroup" || model.itemType === "loadMoreGroups")
+                        ? loadMoreGroupComponent
+                        : cardComponent)
             }
 
             Component {
@@ -516,7 +634,9 @@ Page {
 
                         Label {
                             anchors.centerIn: parent
-                            text: i18n.dtr("ubtms", "Show more (%1 remaining)").arg(model.remainingCount)
+                            text: model.itemType === "loadMoreGroups"
+                                ? i18n.dtr("ubtms", "Show more groups (%1 remaining)").arg(model.remainingCount)
+                                : i18n.dtr("ubtms", "Show more (%1 remaining)").arg(model.remainingCount)
                             color: LomiriColors.blue
                             font.bold: true
                             font.pixelSize: units.gu(1.4)
@@ -525,7 +645,13 @@ Page {
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: timesheets.loadMoreInGroup(model.groupKey)
+                            onClicked: {
+                                if (model.itemType === "loadMoreGroups") {
+                                    timesheets.loadMoreGroups();
+                                } else {
+                                    timesheets.loadMoreInGroup(model.groupKey);
+                                }
+                            }
                         }
                     }
                 }

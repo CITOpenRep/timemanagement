@@ -150,7 +150,7 @@ function fetchTimesheetsByStatus(status, accountId) {
                     name: row.name || '',
                     spentHours: Utils.convertDecimalHoursToHHMM(row.unit_amount),
                     project: projectName,
-                    quadrant: quadrantMap[row.quadrant_id] || "Unknown",
+                    quadrant: _QUADRANT_MAP[row.quadrant_id] || "Unknown",
                     date: row.record_date,
                     status: row.status,
                     task: taskName,
@@ -237,7 +237,7 @@ function fetchTimesheetsForAllAccounts(status) {
                     name: row.name || '',
                     spentHours: Utils.convertDecimalHoursToHHMM(row.unit_amount),
                     project: projectName,
-                    quadrant: quadrantMap[row.quadrant_id] || "Unknown",
+                    quadrant: _QUADRANT_MAP[row.quadrant_id] || "Unknown",
                     date: row.record_date,
                     status: row.status,
                     task: taskName,
@@ -327,7 +327,7 @@ function fetchTimesheetsByStatusPaginated(status, accountId, limit, offset) {
                     name: row.name || '',
                     spentHours: Utils.convertDecimalHoursToHHMM(row.unit_amount),
                     project: projectName,
-                    quadrant: quadrantMap[row.quadrant_id] || "Unknown",
+                    quadrant: _QUADRANT_MAP[row.quadrant_id] || "Unknown",
                     date: row.record_date,
                     status: row.status,
                     task: taskName,
@@ -416,7 +416,7 @@ function fetchTimesheetsForAllAccountsPaginated(status, limit, offset) {
                     name: row.name || '',
                     spentHours: Utils.convertDecimalHoursToHHMM(row.unit_amount),
                     project: projectName,
-                    quadrant: quadrantMap[row.quadrant_id] || "Unknown",
+                    quadrant: _QUADRANT_MAP[row.quadrant_id] || "Unknown",
                     date: row.record_date,
                     status: row.status,
                     task: taskName,
@@ -542,7 +542,7 @@ function getTimesheetsForTask(taskOdooRecordId, accountId, status, startDate, en
                     name: row.name || '',
                     spentHours: Utils.convertDecimalHoursToHHMM(row.unit_amount),
                     project: projectName,
-                    quadrant: quadrantMap[row.quadrant_id] || "Unknown",
+                    quadrant: _QUADRANT_MAP[row.quadrant_id] || "Unknown",
                     date: row.record_date,
                     status: row.status,
                     task: taskName,
@@ -646,7 +646,7 @@ function getTimesheetsForTaskPaginated(taskOdooRecordId, accountId, status, limi
                     name: row.name || '',
                     spentHours: Utils.convertDecimalHoursToHHMM(row.unit_amount),
                     project: projectName,
-                    quadrant: quadrantMap[row.quadrant_id] || "Unknown",
+                    quadrant: _QUADRANT_MAP[row.quadrant_id] || "Unknown",
                     date: row.record_date,
                     status: row.status,
                     task: taskName,
@@ -1722,9 +1722,15 @@ function _getISOWeekInfo(dateObj) {
     };
 }
 
+var _SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+var _FULL_MONTHS = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+];
+var _QUADRANT_MAP = { 0: "Unknown", 1: "Do", 2: "Plan", 3: "Delegate", 4: "Delete" };
+
 function _formatShortMonthDay(dateObj, includeYear) {
-    var shortMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    var base = shortMonths[dateObj.getMonth()] + " " + _padTwo(dateObj.getDate());
+    var base = _SHORT_MONTHS[dateObj.getMonth()] + " " + _padTwo(dateObj.getDate());
     return includeYear ? (base + ", " + dateObj.getFullYear()) : base;
 }
 
@@ -1734,10 +1740,6 @@ function _formatShortMonthDay(dateObj, includeYear) {
  */
 function getGroupInfoForTimesheet(entry, groupBy) {
     var mode = String(groupBy || "none");
-    var fullMonths = [
-        "January", "February", "March", "April", "May", "June",
-        "July", "August", "September", "October", "November", "December"
-    ];
 
     if (mode === "week" || mode === "month" || mode === "year") {
         var parsedDate = parseLocalISODate(entry.date);
@@ -1764,7 +1766,7 @@ function getGroupInfoForTimesheet(entry, groupBy) {
             var mKey = parsedDate.getFullYear() + "-" + _padTwo(parsedDate.getMonth() + 1);
             return {
                 groupKey: mKey,
-                groupTitle: fullMonths[parsedDate.getMonth()] + " " + parsedDate.getFullYear(),
+                groupTitle: _FULL_MONTHS[parsedDate.getMonth()] + " " + parsedDate.getFullYear(),
                 isEmptyBucket: false,
                 sortKey: mKey
             };
@@ -1906,12 +1908,85 @@ function _buildMyTimesheetsSQL(tx, accountId) {
     return { clause: "(" + branches.join(" OR ") + ")", params: params };
 }
 
-function _buildTimesheetLookupMaps(tx) {
+function _collectUniqueKeys(objMap) {
+    var keys = [];
+    for (var k in objMap) {
+        if (objMap.hasOwnProperty(k)) keys.push(objMap[k]);
+    }
+    return keys;
+}
+
+function _buildPlaceholders(count) {
+    var parts = [];
+    for (var i = 0; i < count; i++) parts.push("?");
+    return parts.join(",");
+}
+
+function _fetchRowsByDualIds(tx, fullSql, odooSqlPrefix, localSqlPrefix, idList, onRow) {
+    if (!idList || idList.length === 0) return;
+    if (idList.length > 400) {
+        var fullRs = tx.executeSql(fullSql);
+        for (var f = 0; f < fullRs.rows.length; f++) onRow(fullRs.rows.item(f));
+        return;
+    }
+    var seenRowIds = {};
+    var chunkSize = 200;
+    for (var start = 0; start < idList.length; start += chunkSize) {
+        var chunk = idList.slice(start, start + chunkSize);
+        var ph = _buildPlaceholders(chunk.length);
+        var sql = odooSqlPrefix.replace("__IDS__", ph) + " UNION " + localSqlPrefix.replace("__IDS__", ph);
+        var rs = tx.executeSql(sql, chunk.concat(chunk));
+        for (var r = 0; r < rs.rows.length; r++) {
+            var item = rs.rows.item(r);
+            if (!seenRowIds[item.id]) {
+                seenRowIds[item.id] = true;
+                onRow(item);
+            }
+        }
+    }
+}
+
+function _buildTargetedLookupMaps(tx, rows) {
     var projMap = {};
     var projFallback = {};
-    var projRs = tx.executeSql("SELECT id, account_id, odoo_record_id, name, parent_id, color_pallet FROM project_project_app");
-    for (var i = 0; i < projRs.rows.length; i++) {
-        var pr = projRs.rows.item(i);
+    var taskMap = {};
+    var taskFallback = {};
+    var acctMap = {};
+    var userMap = {};
+    var userFallback = {};
+
+    if (!rows || rows.length === 0) {
+        return {
+            projMap: projMap,
+            projFallback: projFallback,
+            taskMap: taskMap,
+            taskFallback: taskFallback,
+            acctMap: acctMap,
+            userMap: userMap,
+            userFallback: userFallback
+        };
+    }
+
+    var neededProjIds = {};
+    var neededTaskIds = {};
+    var neededUserIds = {};
+    for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        if (row.project_id > 0) neededProjIds[row.project_id] = row.project_id;
+        if (row.sub_project_id > 0) neededProjIds[row.sub_project_id] = row.sub_project_id;
+        if (row.task_id > 0) neededTaskIds[row.task_id] = row.task_id;
+        if (row.sub_task_id > 0) neededTaskIds[row.sub_task_id] = row.sub_task_id;
+        if (row.account_id !== 0 && row.user_id > 0) neededUserIds[row.user_id] = row.user_id;
+    }
+
+    var acctRs = tx.executeSql("SELECT id, name FROM users");
+    for (var k = 0; k < acctRs.rows.length; k++) {
+        var ar = acctRs.rows.item(k);
+        acctMap[ar.id] = ar.name || "";
+    }
+
+    var extraProjParents = {};
+    function storeProjectRow(pr) {
         var pInfo = {
             name: pr.name || "",
             parent_id: pr.parent_id || 0,
@@ -1925,13 +2000,33 @@ function _buildTimesheetLookupMaps(tx) {
             projMap[pr.account_id + ":" + pr.id] = pInfo;
             if (!projFallback[pr.id]) projFallback[pr.id] = pInfo;
         }
+        if (pr.parent_id > 0 && !neededProjIds[pr.parent_id]) {
+            extraProjParents[pr.parent_id] = pr.parent_id;
+        }
     }
 
-    var taskMap = {};
-    var taskFallback = {};
-    var taskRs = tx.executeSql("SELECT id, account_id, odoo_record_id, name, parent_id FROM project_task_app");
-    for (var j = 0; j < taskRs.rows.length; j++) {
-        var tr = taskRs.rows.item(j);
+    var projIdList = _collectUniqueKeys(neededProjIds);
+    _fetchRowsByDualIds(
+        tx,
+        "SELECT id, account_id, odoo_record_id, name, parent_id, color_pallet FROM project_project_app",
+        "SELECT id, account_id, odoo_record_id, name, parent_id, color_pallet FROM project_project_app WHERE odoo_record_id IN (__IDS__)",
+        "SELECT id, account_id, odoo_record_id, name, parent_id, color_pallet FROM project_project_app WHERE id IN (__IDS__)",
+        projIdList,
+        storeProjectRow
+    );
+    if (projIdList.length <= 400) {
+        _fetchRowsByDualIds(
+            tx,
+            "SELECT id, account_id, odoo_record_id, name, parent_id, color_pallet FROM project_project_app",
+            "SELECT id, account_id, odoo_record_id, name, parent_id, color_pallet FROM project_project_app WHERE odoo_record_id IN (__IDS__)",
+            "SELECT id, account_id, odoo_record_id, name, parent_id, color_pallet FROM project_project_app WHERE id IN (__IDS__)",
+            _collectUniqueKeys(extraProjParents),
+            storeProjectRow
+        );
+    }
+
+    var extraTaskParents = {};
+    function storeTaskRow(tr) {
         var tInfo = { name: tr.name || "", parent_id: tr.parent_id || 0 };
         if (tr.odoo_record_id) {
             taskMap[tr.account_id + ":" + tr.odoo_record_id] = tInfo;
@@ -1941,29 +2036,48 @@ function _buildTimesheetLookupMaps(tx) {
             taskMap[tr.account_id + ":" + tr.id] = tInfo;
             if (!taskFallback[tr.id]) taskFallback[tr.id] = tInfo;
         }
-    }
-
-    var acctMap = {};
-    var acctRs = tx.executeSql("SELECT id, name FROM users");
-    for (var k = 0; k < acctRs.rows.length; k++) {
-        var ar = acctRs.rows.item(k);
-        acctMap[ar.id] = ar.name || "";
-    }
-
-    var userMap = {};
-    var userFallback = {};
-    var userRs = tx.executeSql("SELECT id, account_id, odoo_record_id, name, login FROM res_users_app");
-    for (var m = 0; m < userRs.rows.length; m++) {
-        var ur = userRs.rows.item(m);
-        var uDisplay = ur.name || ur.login || "";
-        if (ur.odoo_record_id) {
-            userMap[ur.account_id + ":" + ur.odoo_record_id] = uDisplay;
-            if (!userFallback[ur.odoo_record_id]) userFallback[ur.odoo_record_id] = uDisplay;
-        }
-        if (ur.id) {
-            userMap[ur.account_id + ":" + ur.id] = uDisplay;
+        if (tr.parent_id > 0 && !neededTaskIds[tr.parent_id]) {
+            extraTaskParents[tr.parent_id] = tr.parent_id;
         }
     }
+
+    var taskIdList = _collectUniqueKeys(neededTaskIds);
+    _fetchRowsByDualIds(
+        tx,
+        "SELECT id, account_id, odoo_record_id, name, parent_id FROM project_task_app",
+        "SELECT id, account_id, odoo_record_id, name, parent_id FROM project_task_app WHERE odoo_record_id IN (__IDS__)",
+        "SELECT id, account_id, odoo_record_id, name, parent_id FROM project_task_app WHERE id IN (__IDS__)",
+        taskIdList,
+        storeTaskRow
+    );
+    if (taskIdList.length <= 400) {
+        _fetchRowsByDualIds(
+            tx,
+            "SELECT id, account_id, odoo_record_id, name, parent_id FROM project_task_app",
+            "SELECT id, account_id, odoo_record_id, name, parent_id FROM project_task_app WHERE odoo_record_id IN (__IDS__)",
+            "SELECT id, account_id, odoo_record_id, name, parent_id FROM project_task_app WHERE id IN (__IDS__)",
+            _collectUniqueKeys(extraTaskParents),
+            storeTaskRow
+        );
+    }
+
+    _fetchRowsByDualIds(
+        tx,
+        "SELECT id, account_id, odoo_record_id, name, login FROM res_users_app",
+        "SELECT id, account_id, odoo_record_id, name, login FROM res_users_app WHERE odoo_record_id IN (__IDS__)",
+        "SELECT id, account_id, odoo_record_id, name, login FROM res_users_app WHERE id IN (__IDS__)",
+        _collectUniqueKeys(neededUserIds),
+        function (ur) {
+            var uDisplay = ur.name || ur.login || "";
+            if (ur.odoo_record_id) {
+                userMap[ur.account_id + ":" + ur.odoo_record_id] = uDisplay;
+                if (!userFallback[ur.odoo_record_id]) userFallback[ur.odoo_record_id] = uDisplay;
+            }
+            if (ur.id) {
+                userMap[ur.account_id + ":" + ur.id] = uDisplay;
+            }
+        }
+    );
 
     return {
         projMap: projMap,
@@ -1997,7 +2111,6 @@ function _lookupHierarchyName(primaryId, parentFallbackId, accountId, scopedMap,
 }
 
 function _enrichTimesheetRow(row, maps) {
-    var quadrantMap = { 0: "Unknown", 1: "Do", 2: "Plan", 3: "Delegate", 4: "Delete" };
     var acctId = (row.account_id !== undefined && row.account_id !== null) ? row.account_id : 0;
 
     var effProjId = (row.sub_project_id && row.sub_project_id > 0) ? row.sub_project_id : row.project_id;
@@ -2039,7 +2152,7 @@ function _enrichTimesheetRow(row, maps) {
         unit_amount: decHours,
         project: projInfo.label,
         hasProject: projInfo.found,
-        quadrant: quadrantMap[row.quadrant_id] || "Unknown",
+        quadrant: _QUADRANT_MAP[row.quadrant_id] || "Unknown",
         date: row.record_date || "",
         status: row.status || "",
         task: taskInfo.label,
@@ -2070,6 +2183,7 @@ function queryTimesheets(options) {
     var groupBy = options.groupBy ? String(options.groupBy) : "none";
     var limit = options.limit ? parseInt(options.limit, 10) : 30;
     var offset = options.offset ? parseInt(options.offset, 10) : 0;
+    var includeTotals = options.includeTotals !== false;
 
     var out = {
         items: [],
@@ -2082,7 +2196,7 @@ function queryTimesheets(options) {
 
     try {
         var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
-        db.transaction(function (tx) {
+        db.readTransaction(function (tx) {
             var clauses = [];
             var params = [];
 
@@ -2132,30 +2246,44 @@ function queryTimesheets(options) {
 
             // Fast SQL-paginated path when neither search nor grouping requires full scan
             if (groupBy === "none" && searchQuery === "") {
-                var aggRs = tx.executeSql("SELECT COUNT(*) AS cnt, COALESCE(SUM(a.unit_amount), 0) AS sum_hrs FROM account_analytic_line_app a " + whereSQL, params);
-                if (aggRs.rows.length > 0) {
-                    out.totalCount = aggRs.rows.item(0).cnt || 0;
-                    out.totalDecimalHours = Number(aggRs.rows.item(0).sum_hrs || 0);
-                    out.totalHours = _formatDecimalHoursHHMM(out.totalDecimalHours);
+                var fetchLimit = includeTotals ? limit : (limit + 1);
+                if (includeTotals) {
+                    var aggRs = tx.executeSql("SELECT COUNT(*) AS cnt, COALESCE(SUM(a.unit_amount), 0) AS sum_hrs FROM account_analytic_line_app a " + whereSQL, params);
+                    if (aggRs.rows.length > 0) {
+                        out.totalCount = aggRs.rows.item(0).cnt || 0;
+                        out.totalDecimalHours = Number(aggRs.rows.item(0).sum_hrs || 0);
+                        out.totalHours = _formatDecimalHoursHHMM(out.totalDecimalHours);
+                    }
                 }
 
-                var maps = _buildTimesheetLookupMaps(tx);
-                var pageParams = params.concat([limit, offset]);
+                var pageParams = params.concat([fetchLimit, offset]);
                 var pageRs = tx.executeSql("SELECT a.* FROM account_analytic_line_app a " + whereSQL + " " + orderSQL + " LIMIT ? OFFSET ?", pageParams);
-                for (var r = 0; r < pageRs.rows.length; r++) {
-                    out.items.push(_enrichTimesheetRow(pageRs.rows.item(r), maps));
+                var pageCount = Math.min(pageRs.rows.length, limit);
+                var pageRawRows = [];
+                for (var r = 0; r < pageCount; r++) {
+                    pageRawRows.push(pageRs.rows.item(r));
                 }
-                out.hasMore = (offset + out.items.length) < out.totalCount;
+                var maps = _buildTargetedLookupMaps(tx, pageRawRows);
+                for (var rr = 0; rr < pageRawRows.length; rr++) {
+                    out.items.push(_enrichTimesheetRow(pageRawRows[rr], maps));
+                }
+                out.hasMore = includeTotals
+                    ? ((offset + out.items.length) < out.totalCount)
+                    : (pageRs.rows.length > limit);
                 return;
             }
 
-            var fullMaps = _buildTimesheetLookupMaps(tx);
             var fullRs = tx.executeSql("SELECT a.* FROM account_analytic_line_app a " + whereSQL + " " + orderSQL, params);
+            var fullRawRows = [];
+            for (var fi = 0; fi < fullRs.rows.length; fi++) {
+                fullRawRows.push(fullRs.rows.item(fi));
+            }
+            var fullMaps = _buildTargetedLookupMaps(tx, fullRawRows);
             var matched = [];
             var sumHours = 0;
 
-            for (var i = 0; i < fullRs.rows.length; i++) {
-                var enriched = _enrichTimesheetRow(fullRs.rows.item(i), fullMaps);
+            for (var i = 0; i < fullRawRows.length; i++) {
+                var enriched = _enrichTimesheetRow(fullRawRows[i], fullMaps);
                 if (searchQuery !== "") {
                     var matchesDesc = enriched.name.toLowerCase().indexOf(searchQuery) !== -1;
                     var matchesProj = (enriched.hasProject && enriched.project.toLowerCase().indexOf(searchQuery) !== -1);
@@ -2181,9 +2309,21 @@ function queryTimesheets(options) {
 
             var groupIndex = {};
             var groupList = [];
+            var dateGroupCache = {};
+            var isTimeGroup = (groupBy === "week" || groupBy === "month" || groupBy === "year");
             for (var g = 0; g < matched.length; g++) {
                 var entry = matched[g];
-                var info = getGroupInfoForTimesheet(entry, groupBy);
+                var info;
+                if (isTimeGroup) {
+                    var dKey = entry.date ? String(entry.date).trim().substring(0, 10) : "";
+                    info = dateGroupCache[dKey];
+                    if (!info) {
+                        info = getGroupInfoForTimesheet(entry, groupBy);
+                        dateGroupCache[dKey] = info;
+                    }
+                } else {
+                    info = getGroupInfoForTimesheet(entry, groupBy);
+                }
                 var bucket = groupIndex[info.groupKey];
                 if (!bucket) {
                     bucket = {

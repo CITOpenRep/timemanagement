@@ -707,6 +707,44 @@ function initializeDatabase(force) {
         Logger.error("Dbinit", "Error creating form_drafts indexes:", e)
     }
 
+    // Create query performance indexes for multi-account list/filter/chart workloads
+    try {
+        tx.executeSql(
+            "CREATE INDEX IF NOT EXISTS idx_aal_acct_status_mod " +
+            "ON account_analytic_line_app (account_id, status, last_modified, record_date)"
+        );
+        tx.executeSql(
+            "CREATE INDEX IF NOT EXISTS idx_aal_status_mod " +
+            "ON account_analytic_line_app (status, last_modified, record_date)"
+        );
+        tx.executeSql(
+            "CREATE INDEX IF NOT EXISTS idx_aal_date " +
+            "ON account_analytic_line_app (record_date)"
+        );
+        tx.executeSql(
+            "CREATE INDEX IF NOT EXISTS idx_aal_task_sub " +
+            "ON account_analytic_line_app (task_id, sub_task_id)"
+        );
+        tx.executeSql(
+            "CREATE INDEX IF NOT EXISTS idx_aal_user " +
+            "ON account_analytic_line_app (user_id)"
+        );
+        tx.executeSql(
+            "CREATE INDEX IF NOT EXISTS idx_proj_acct_odoo " +
+            "ON project_project_app (account_id, odoo_record_id)"
+        );
+        tx.executeSql(
+            "CREATE INDEX IF NOT EXISTS idx_task_acct_odoo " +
+            "ON project_task_app (account_id, odoo_record_id)"
+        );
+        tx.executeSql(
+            "CREATE INDEX IF NOT EXISTS idx_res_users_acct_odoo " +
+            "ON res_users_app (account_id, odoo_record_id)"
+        );
+    } catch (idxErr) {
+        Logger.error("Dbinit", "Error creating performance indexes:", idxErr)
+    }
+
     });
 
     initializeAutoSyncSettings();

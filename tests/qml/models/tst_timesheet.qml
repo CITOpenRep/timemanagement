@@ -434,5 +434,68 @@ Item {
             compare(byUser.groups[1].groupTitle, "Bob QA");
             compare(byUser.groups[1].totalHours, "1:30");
         }
+
+        function test_queryTimesheets_allAccountsPaginationAndGrouping() {
+            var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
+            db.transaction(function (tx) {
+                tx.executeSql("INSERT INTO users (id, name, link, database, username) VALUES (?, ?, ?, ?, ?)",
+                    [998, "AcctA", "https://a.example.com", "dba", "alice"]);
+                tx.executeSql("INSERT INTO users (id, name, link, database, username) VALUES (?, ?, ?, ?, ?)",
+                    [999, "AcctB", "https://b.example.com", "dbb", "bob"]);
+                tx.executeSql("INSERT INTO res_users_app (id, account_id, odoo_record_id, name, login, active) VALUES (?, ?, ?, ?, ?, 1)",
+                    [90801, 998, 501, "Alice Dev", "alice"]);
+                tx.executeSql("INSERT INTO res_users_app (id, account_id, odoo_record_id, name, login, active) VALUES (?, ?, ?, ?, ?, 1)",
+                    [90802, 999, 502, "Bob QA", "bob"]);
+                tx.executeSql("INSERT INTO project_project_app (id, account_id, odoo_record_id, name, color_pallet) VALUES (?, ?, ?, ?, ?)",
+                    [90810, 998, 1001, "ParentProj", 4]);
+                tx.executeSql("INSERT INTO project_project_app (id, account_id, odoo_record_id, name, parent_id) VALUES (?, ?, ?, ?, ?)",
+                    [90811, 998, 1002, "ChildProj", 1001]);
+                tx.executeSql("INSERT INTO project_task_app (id, account_id, odoo_record_id, name, project_id) VALUES (?, ?, ?, ?, ?)",
+                    [90820, 999, 2001, "Shared Task", 1001]);
+
+                tx.executeSql("INSERT INTO account_analytic_line_app (id, account_id, project_id, task_id, user_id, name, unit_amount, record_date, last_modified, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [90920, 998, 1002, 0, 501, "Log A1", 1.0, "2099-01-05", "2099-01-05 10:00:00", "updated"]);
+                tx.executeSql("INSERT INTO account_analytic_line_app (id, account_id, project_id, task_id, user_id, name, unit_amount, record_date, last_modified, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [90921, 998, 1002, 0, 501, "Log A2", 2.0, "2099-01-06", "2099-01-06 10:00:00", "updated"]);
+                tx.executeSql("INSERT INTO account_analytic_line_app (id, account_id, project_id, task_id, user_id, name, unit_amount, record_date, last_modified, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [90922, 999, 1001, 2001, 502, "Log B1", 1.5, "2099-01-07", "2099-01-07 10:00:00", "updated"]);
+            });
+
+            var p1 = TimesheetModel.queryTimesheets({
+                accountId: -1,
+                startDate: "2099-01-01",
+                endDate: "2099-01-31",
+                includeTotals: false,
+                limit: 2,
+                offset: 0
+            });
+            compare(p1.items.length, 2);
+            compare(p1.hasMore, true);
+            compare(p1.items[0].task, "Shared Task");
+            compare(p1.items[1].project, "ParentProj / ChildProj");
+
+            var p2 = TimesheetModel.queryTimesheets({
+                accountId: -1,
+                startDate: "2099-01-01",
+                endDate: "2099-01-31",
+                includeTotals: false,
+                limit: 2,
+                offset: 2
+            });
+            compare(p2.items.length, 1);
+            compare(p2.hasMore, false);
+            compare(p2.items[0].color_pallet, 4);
+
+            var weekRes = TimesheetModel.queryTimesheets({
+                accountId: -1,
+                startDate: "2099-01-01",
+                endDate: "2099-01-31",
+                groupBy: "week"
+            });
+            compare(weekRes.totalCount, 3);
+            compare(weekRes.totalHours, "4:30");
+            compare(weekRes.groups.length, 1);
+            compare(weekRes.groups[0].groupKey, "2099-01-05");
+        }
     }
 }
