@@ -65,7 +65,6 @@ Page {
 
     // Loading state property
     property bool isLoading: false
-    property bool hasLoaded: false
 
     // Pagination properties
     property int pageSize: 30
@@ -100,7 +99,7 @@ Page {
             objectName: "timesheetHeaderTitleWithSync"
             title: timesheetsheader.title
             subtitle: filterPanel.summaryText
-            showNormalSubtitle: timesheets.hasLoaded && filterPanel.summaryText !== ""
+            showNormalSubtitle: filterPanel.summaryText !== ""
 
             MouseArea {
                 objectName: "timesheetHeaderSubtitleTapArea"
@@ -413,9 +412,6 @@ Page {
             offset: currentOffset
         });
 
-        filterPanel.totalCount = res.totalCount;
-        filterPanel.totalHours = res.totalHours;
-
         if (filterPanel.groupBy !== "none") {
             groupedResultCache = res.groups || [];
             var nextExpanded = Object.assign({}, expandedGroups);
@@ -438,7 +434,6 @@ Page {
             hasMoreItems = res.hasMore;
         }
 
-        hasLoaded = true;
         isLoading = false;
         isLoadingMore = false;
     }

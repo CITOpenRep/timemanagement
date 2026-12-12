@@ -26,8 +26,6 @@ Item {
     property string customEndDate: ""
     property string groupBy: "none"
     property string searchQuery: ""
-    property int totalCount: 0
-    property string totalHours: "0:00"
 
     readonly property bool isDark: typeof theme !== "undefined"
         ? (theme.name === "Ubuntu.Components.Themes.SuruDark")
@@ -58,7 +56,7 @@ Item {
     }
 
     readonly property string summaryText: {
-        var parts = [root.totalCount + " • " + root.totalHours + " H"];
+        var parts = [];
         if (root.onlyMyTimesheets) {
             parts.push(i18n.dtr("ubtms", "My Timesheets"));
         }

@@ -54,8 +54,6 @@ MainView {
             panel.customEndDate = "";
             panel.groupBy = "none";
             panel.searchQuery = "";
-            panel.totalCount = 0;
-            panel.totalHours = "0:00";
 
             filterChangedSpy.clear();
             clearAllSpy.clear();
@@ -64,15 +62,11 @@ MainView {
 
         function test_initialAndSummaryText() {
             compare(panel.activeFilterCount, 0);
-            compare(panel.summaryText, "0 • 0:00 H");
-
-            panel.totalCount = 495;
-            panel.totalHours = "2810:10";
-            compare(panel.summaryText, "495 • 2810:10 H");
+            compare(panel.summaryText, "");
 
             panel.onlyMyTimesheets = true;
             compare(panel.activeFilterCount, 1);
-            compare(panel.summaryText, "495 • 2810:10 H • My Timesheets");
+            compare(panel.summaryText, "My Timesheets");
 
             panel.selectDatePreset("last_month");
             compare(panel.activeFilterCount, 2);
@@ -80,15 +74,17 @@ MainView {
 
             panel.groupBy = "task";
             compare(panel.activeFilterCount, 3);
-            compare(panel.summaryText, "495 • 2810:10 H • My Timesheets • Last Month • Group: Task");
+            compare(panel.summaryText, "My Timesheets • Last Month • Group: Task");
 
             panel.searchQuery = "review";
-            compare(panel.summaryText, "495 • 2810:10 H • My Timesheets • Last Month • Group: Task • \"review\"");
+            compare(panel.summaryText, "My Timesheets • Last Month • Group: Task • \"review\"");
 
             panel.resetOdooFilters();
+            panel.searchQuery = "";
             compare(panel.onlyMyTimesheets, false);
             compare(panel.datePreset, "all");
             compare(panel.groupBy, "none");
+            compare(panel.summaryText, "");
             compare(clearAllSpy.count, 1);
         }
 
