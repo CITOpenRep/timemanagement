@@ -21,9 +21,11 @@ Item {
         function clearTestData() {
             var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
             db.transaction(function (tx) {
-                tx.executeSql("DELETE FROM account_analytic_line_app WHERE account_id = 999 OR id >= 90000");
-                tx.executeSql("DELETE FROM project_task_app WHERE account_id = 999 OR id >= 90000");
-                tx.executeSql("DELETE FROM project_project_app WHERE account_id = 999 OR id >= 90000");
+                tx.executeSql("DELETE FROM account_analytic_line_app WHERE account_id IN (998, 999) OR id >= 90000");
+                tx.executeSql("DELETE FROM project_task_app WHERE account_id IN (998, 999) OR id >= 90000");
+                tx.executeSql("DELETE FROM project_project_app WHERE account_id IN (998, 999) OR id >= 90000");
+                tx.executeSql("DELETE FROM res_users_app WHERE account_id IN (998, 999) OR id >= 90000");
+                tx.executeSql("DELETE FROM users WHERE id IN (998, 999)");
             });
         }
 
@@ -257,6 +259,180 @@ Item {
             var all = TimesheetModel.fetchTimesheetsByStatus("all", 999);
             // "all" returns non-deleted records
             compare(all.length, 2);
+        }
+
+        // --- 7. Odoo Date Presets, Filtering, Search, and Grouping ---
+
+        function test_odooDatePresetsAndLocalParsing() {
+            var ref = new Date(2026, 0, 14); // Wed Jan 14, 2026
+            compare(TimesheetModel.getDateRangeForPreset("today", ref).startDate, "2026-01-14");
+            compare(TimesheetModel.getDateRangeForPreset("this_week", ref).startDate, "2026-01-12");
+            compare(TimesheetModel.getDateRangeForPreset("this_week", ref).endDate, "2026-01-18");
+
+            // Sunday boundary check: Sun Jan 18 stays in Mon Jan 12..Sun Jan 18
+            var sun = new Date(2026, 0, 18);
+            compare(TimesheetModel.getDateRangeForPreset("this_week", sun).startDate, "2026-01-12");
+
+            // Last month from January rolls cleanly back to December of previous year
+            var lastMonth = TimesheetModel.getDateRangeForPreset("last_month", ref);
+            compare(lastMonth.startDate, "2025-12-01");
+            compare(lastMonth.endDate, "2025-12-31");
+
+            var thisYear = TimesheetModel.getDateRangeForPreset("this_year", ref);
+            compare(thisYear.startDate, "2026-01-01");
+            compare(thisYear.endDate, "2026-12-31");
+
+            var parsed = TimesheetModel.parseLocalISODate("2026-02-28 14:30:00");
+            verify(parsed !== null);
+            compare(parsed.getFullYear(), 2026);
+            compare(parsed.getMonth(), 1);
+            compare(parsed.getDate(), 28);
+            compare(TimesheetModel.parseLocalISODate("2026-02-31"), null);
+        }
+
+        function test_queryTimesheets_myFilterDateAndSearch() {
+            var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
+            db.transaction(function (tx) {
+                tx.executeSql("INSERT INTO users (id, name, link, database, username) VALUES (?, ?, ?, ?, ?)",
+                    [998, "RemoteAcct", "https://odoo.example.com", "db1", "alice"]);
+                tx.executeSql("INSERT INTO res_users_app (id, account_id, odoo_record_id, name, login, active) VALUES (?, ?, ?, ?, ?, 1)",
+                    [90801, 998, 501, "Alice Dev", "alice"]);
+                tx.executeSql("INSERT INTO res_users_app (id, account_id, odoo_record_id, name, login, active) VALUES (?, ?, ?, ?, ?, 1)",
+                    [90802, 998, 502, "Bob QA", "bob"]);
+
+                tx.executeSql("INSERT INTO project_project_app (id, account_id, odoo_record_id, name) VALUES (?, ?, ?, ?)",
+                    [90810, 998, 1001, "Mobile App"]);
+                tx.executeSql("INSERT INTO project_task_app (id, account_id, odoo_record_id, name, project_id) VALUES (?, ?, ?, ?, ?)",
+                    [90820, 998, 2001, "Odoo Filters", 1001]);
+
+                // Alice recent entry
+                tx.executeSql(
+                    "INSERT INTO account_analytic_line_app (id, account_id, project_id, task_id, user_id, name, unit_amount, record_date, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [90901, 998, 1001, 2001, 501, "Build search bar", 2.5, "2026-12-10", "updated"]
+                );
+                // Bob entry on same day
+                tx.executeSql(
+                    "INSERT INTO account_analytic_line_app (id, account_id, project_id, task_id, user_id, name, unit_amount, record_date, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [90902, 998, 1001, 2001, 502, "Write QA checklist", 1.25, "2026-12-10", "updated"]
+                );
+                // Alice older month entry
+                tx.executeSql(
+                    "INSERT INTO account_analytic_line_app (id, account_id, project_id, task_id, user_id, name, unit_amount, record_date, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [90903, 998, 1001, 2001, 501, "Legacy fix", 3.0, "2026-11-15", "draft"]
+                );
+            });
+
+            // All entries in account 998
+            var resAll = TimesheetModel.queryTimesheets({ accountId: 998 });
+            compare(resAll.totalCount, 3);
+            compare(resAll.totalHours, "6:45");
+
+            // My Timesheets filter returns only Alice (501)
+            var resMine = TimesheetModel.queryTimesheets({ accountId: 998, onlyMyTimesheets: true });
+            compare(resMine.totalCount, 2);
+            compare(resMine.totalHours, "5:30");
+
+            // Date bounds combined with My Timesheets
+            var resDecMine = TimesheetModel.queryTimesheets({
+                accountId: 998,
+                onlyMyTimesheets: true,
+                startDate: "2026-12-01",
+                endDate: "2026-12-31"
+            });
+            compare(resDecMine.totalCount, 1);
+            compare(resDecMine.items[0].id, 90901);
+
+            // Search matches description, task name, project name, or user
+            var resDescSearch = TimesheetModel.queryTimesheets({ accountId: 998, searchQuery: "checklist" });
+            compare(resDescSearch.totalCount, 1);
+            compare(resDescSearch.items[0].id, 90902);
+
+            var resTaskSearch = TimesheetModel.queryTimesheets({ accountId: 998, searchQuery: "Odoo Filters" });
+            compare(resTaskSearch.totalCount, 3);
+
+            var resProjSearch = TimesheetModel.queryTimesheets({ accountId: 998, searchQuery: "mobile app" });
+            compare(resProjSearch.totalCount, 3);
+
+            // Task drilldown filter respects My Timesheets + Date filters
+            var resTaskDrill = TimesheetModel.queryTimesheets({
+                accountId: 998,
+                taskOdooRecordId: 2001,
+                taskAccountId: 998,
+                onlyMyTimesheets: true,
+                startDate: "2026-12-01",
+                endDate: "2026-12-31"
+            });
+            compare(resTaskDrill.totalCount, 1);
+            compare(resTaskDrill.items[0].id, 90901);
+        }
+
+        function test_queryTimesheets_groupingModes() {
+            var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
+            db.transaction(function (tx) {
+                tx.executeSql("INSERT INTO users (id, name, link, database, username) VALUES (?, ?, ?, ?, ?)",
+                    [998, "RemoteAcct", "https://odoo.example.com", "db1", "alice"]);
+                tx.executeSql("INSERT INTO res_users_app (id, account_id, odoo_record_id, name, login, active) VALUES (?, ?, ?, ?, ?, 1)",
+                    [90801, 998, 501, "Alice Dev", "alice"]);
+                tx.executeSql("INSERT INTO res_users_app (id, account_id, odoo_record_id, name, login, active) VALUES (?, ?, ?, ?, ?, 1)",
+                    [90802, 998, 502, "Bob QA", "bob"]);
+                tx.executeSql("INSERT INTO project_project_app (id, account_id, odoo_record_id, name) VALUES (?, ?, ?, ?)",
+                    [90810, 998, 1001, "Alpha"]);
+                tx.executeSql("INSERT INTO project_project_app (id, account_id, odoo_record_id, name) VALUES (?, ?, ?, ?)",
+                    [90811, 998, 1002, "Beta"]);
+                tx.executeSql("INSERT INTO project_task_app (id, account_id, odoo_record_id, name, project_id) VALUES (?, ?, ?, ?, ?)",
+                    [90820, 998, 2001, "Task One", 1001]);
+
+                // Cross-year ISO week (Mon Dec 29 2025 .. Sun Jan 04 2026)
+                tx.executeSql("INSERT INTO account_analytic_line_app (id, account_id, project_id, task_id, user_id, name, unit_amount, record_date, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [90910, 998, 1001, 2001, 501, "Year-end log", 2.0, "2025-12-30", "updated"]);
+                tx.executeSql("INSERT INTO account_analytic_line_app (id, account_id, project_id, task_id, user_id, name, unit_amount, record_date, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [90911, 998, 1002, 0, 502, "Jan 2 log", 1.5, "2026-01-02", "updated"]);
+                tx.executeSql("INSERT INTO account_analytic_line_app (id, account_id, project_id, task_id, user_id, name, unit_amount, record_date, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [90912, 998, 0, 0, 501, "Undated log", 0.5, "", "draft"]);
+            });
+
+            // Week grouping combines Dec 30 2025 & Jan 2 2026 in the same Mon-Sun week; No Date sorts last
+            var byWeek = TimesheetModel.queryTimesheets({ accountId: 998, groupBy: "week" });
+            compare(byWeek.groups.length, 2);
+            compare(byWeek.groups[0].groupKey, "2025-12-29");
+            compare(byWeek.groups[0].count, 2);
+            compare(byWeek.groups[0].totalHours, "3:30");
+            compare(byWeek.groups[1].groupTitle, "No Date");
+
+            // Month grouping: Jan 2026 first, then Dec 2025, then No Date
+            var byMonth = TimesheetModel.queryTimesheets({ accountId: 998, groupBy: "month" });
+            compare(byMonth.groups.length, 3);
+            compare(byMonth.groups[0].groupTitle, "January 2026");
+            compare(byMonth.groups[1].groupTitle, "December 2025");
+            compare(byMonth.groups[2].groupTitle, "No Date");
+
+            // Year grouping
+            var byYear = TimesheetModel.queryTimesheets({ accountId: 998, groupBy: "year" });
+            compare(byYear.groups[0].groupTitle, "2026");
+            compare(byYear.groups[1].groupTitle, "2025");
+            compare(byYear.groups[2].groupTitle, "No Date");
+
+            // Project grouping (Alpha, Beta, No Project)
+            var byProject = TimesheetModel.queryTimesheets({ accountId: 998, groupBy: "project" });
+            compare(byProject.groups.length, 3);
+            compare(byProject.groups[0].groupTitle, "Alpha");
+            compare(byProject.groups[1].groupTitle, "Beta");
+            compare(byProject.groups[2].groupTitle, "No Project");
+
+            // Task grouping (Task One, No Task)
+            var byTask = TimesheetModel.queryTimesheets({ accountId: 998, groupBy: "task" });
+            compare(byTask.groups.length, 2);
+            compare(byTask.groups[0].groupTitle, "Task One");
+            compare(byTask.groups[1].groupTitle, "No Task");
+            compare(byTask.groups[1].totalHours, "2:00");
+
+            // User grouping (Alice Dev 2:30, Bob QA 1:30)
+            var byUser = TimesheetModel.queryTimesheets({ accountId: 998, groupBy: "user" });
+            compare(byUser.groups.length, 2);
+            compare(byUser.groups[0].groupTitle, "Alice Dev");
+            compare(byUser.groups[0].totalHours, "2:30");
+            compare(byUser.groups[1].groupTitle, "Bob QA");
+            compare(byUser.groups[1].totalHours, "1:30");
         }
     }
 }

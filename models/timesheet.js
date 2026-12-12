@@ -1607,3 +1607,624 @@ function getTimesheetUnitAmount(timesheetId) {
     }
     return unitAmount;
 }
+
+function _padTwo(num) {
+    return num < 10 ? "0" + num : String(num);
+}
+
+/**
+ * Formats a Date object as a local YYYY-MM-DD calendar string.
+ */
+function formatLocalISODate(dateObj) {
+    if (!dateObj || isNaN(dateObj.getTime())) {
+        return "";
+    }
+    return dateObj.getFullYear() + "-" + _padTwo(dateObj.getMonth() + 1) + "-" + _padTwo(dateObj.getDate());
+}
+
+/**
+ * Parses a YYYY-MM-DD (or YYYY-MM-DD HH:MM:SS) date string into a local Date
+ * without timezone shifting.
+ */
+function parseLocalISODate(dateStr) {
+    if (!dateStr || typeof dateStr !== "string") {
+        return null;
+    }
+    var trimmed = dateStr.trim();
+    if (trimmed.length < 10) {
+        return null;
+    }
+    var datePart = trimmed.substring(0, 10);
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datePart);
+    if (!match) {
+        return null;
+    }
+    var year = parseInt(match[1], 10);
+    var month = parseInt(match[2], 10) - 1;
+    var day = parseInt(match[3], 10);
+    var parsed = new Date(year, month, day);
+    if (isNaN(parsed.getTime()) || parsed.getFullYear() !== year || parsed.getMonth() !== month || parsed.getDate() !== day) {
+        return null;
+    }
+    return parsed;
+}
+
+/**
+ * Resolves Odoo-style preset date bounds (Monday-start weeks).
+ */
+function getDateRangeForPreset(presetKey, referenceDate) {
+    var base = referenceDate ? new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate()) : new Date();
+    base.setHours(0, 0, 0, 0);
+
+    var key = String(presetKey || "all");
+    var start = null;
+    var end = null;
+    var label = "All Time";
+
+    if (key === "today") {
+        start = new Date(base);
+        end = new Date(base);
+        label = "Today";
+    } else if (key === "this_week") {
+        var dow = base.getDay();
+        var daysFromMon = dow === 0 ? 6 : dow - 1;
+        start = new Date(base);
+        start.setDate(base.getDate() - daysFromMon);
+        end = new Date(start);
+        end.setDate(start.getDate() + 6);
+        label = "This Week";
+    } else if (key === "this_month") {
+        start = new Date(base.getFullYear(), base.getMonth(), 1);
+        end = new Date(base.getFullYear(), base.getMonth() + 1, 0);
+        label = "This Month";
+    } else if (key === "last_month") {
+        start = new Date(base.getFullYear(), base.getMonth() - 1, 1);
+        end = new Date(base.getFullYear(), base.getMonth(), 0);
+        label = "Last Month";
+    } else if (key === "this_year") {
+        start = new Date(base.getFullYear(), 0, 1);
+        end = new Date(base.getFullYear(), 11, 31);
+        label = "This Year";
+    }
+
+    return {
+        presetKey: key,
+        startDate: start ? formatLocalISODate(start) : "",
+        endDate: end ? formatLocalISODate(end) : "",
+        label: label
+    };
+}
+
+function _formatDecimalHoursHHMM(decimalHours) {
+    var totalMinutes = Math.max(0, Math.round((Number(decimalHours) || 0) * 60));
+    var hours = Math.floor(totalMinutes / 60);
+    var mins = totalMinutes % 60;
+    return hours + ":" + _padTwo(mins);
+}
+
+function _getISOWeekInfo(dateObj) {
+    // Shift to nearest Thursday to determine ISO week-year accurately across New Year
+    var d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+    var dayNum = d.getDay() || 7; // Mon=1 .. Sun=7
+    var monday = new Date(d);
+    monday.setDate(d.getDate() - dayNum + 1);
+    var sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+
+    d.setDate(d.getDate() + 4 - dayNum);
+    var yearStart = new Date(d.getFullYear(), 0, 1);
+    var weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+    return {
+        isoYear: d.getFullYear(),
+        weekNo: weekNo,
+        monday: monday,
+        sunday: sunday
+    };
+}
+
+function _formatShortMonthDay(dateObj, includeYear) {
+    var shortMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    var base = shortMonths[dateObj.getMonth()] + " " + _padTwo(dateObj.getDate());
+    return includeYear ? (base + ", " + dateObj.getFullYear()) : base;
+}
+
+/**
+ * Computes deterministic groupKey, human-readable groupTitle, and sortRank
+ * matching Odoo's Week / Month / Year / Project / Task / User groupings.
+ */
+function getGroupInfoForTimesheet(entry, groupBy) {
+    var mode = String(groupBy || "none");
+    var fullMonths = [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+    ];
+
+    if (mode === "week" || mode === "month" || mode === "year") {
+        var parsedDate = parseLocalISODate(entry.date);
+        if (!parsedDate) {
+            return {
+                groupKey: "__no_date__",
+                groupTitle: "No Date",
+                isEmptyBucket: true,
+                sortKey: ""
+            };
+        }
+
+        if (mode === "year") {
+            var yKey = String(parsedDate.getFullYear());
+            return {
+                groupKey: yKey,
+                groupTitle: yKey,
+                isEmptyBucket: false,
+                sortKey: yKey
+            };
+        }
+
+        if (mode === "month") {
+            var mKey = parsedDate.getFullYear() + "-" + _padTwo(parsedDate.getMonth() + 1);
+            return {
+                groupKey: mKey,
+                groupTitle: fullMonths[parsedDate.getMonth()] + " " + parsedDate.getFullYear(),
+                isEmptyBucket: false,
+                sortKey: mKey
+            };
+        }
+
+        var weekInfo = _getISOWeekInfo(parsedDate);
+        var monIso = formatLocalISODate(weekInfo.monday);
+        var crossYear = weekInfo.monday.getFullYear() !== weekInfo.sunday.getFullYear();
+        var rangeText = crossYear
+            ? (_formatShortMonthDay(weekInfo.monday, true) + " - " + _formatShortMonthDay(weekInfo.sunday, true))
+            : (_formatShortMonthDay(weekInfo.monday, false) + " - " + _formatShortMonthDay(weekInfo.sunday, false) + ", " + weekInfo.sunday.getFullYear());
+        return {
+            groupKey: monIso,
+            groupTitle: "W" + _padTwo(weekInfo.weekNo) + " (" + rangeText + ")",
+            isEmptyBucket: false,
+            sortKey: monIso
+        };
+    }
+
+    if (mode === "project") {
+        var hasProj = entry.hasProject === true;
+        var pName = hasProj ? String(entry.project || "").trim() : "";
+        if (!pName) {
+            return {
+                groupKey: "__no_project__",
+                groupTitle: "No Project",
+                isEmptyBucket: true,
+                sortKey: ""
+            };
+        }
+        return {
+            groupKey: "proj:" + pName.toLowerCase(),
+            groupTitle: pName,
+            isEmptyBucket: false,
+            sortKey: pName.toLowerCase()
+        };
+    }
+
+    if (mode === "task") {
+        var tName = String(entry.task || "").trim();
+        if (!tName) {
+            return {
+                groupKey: "__no_task__",
+                groupTitle: "No Task",
+                isEmptyBucket: true,
+                sortKey: ""
+            };
+        }
+        return {
+            groupKey: "task:" + tName.toLowerCase(),
+            groupTitle: tName,
+            isEmptyBucket: false,
+            sortKey: tName.toLowerCase()
+        };
+    }
+
+    if (mode === "user") {
+        var uName = String(entry.user || "").trim();
+        if (!uName) {
+            return {
+                groupKey: "__no_user__",
+                groupTitle: "Unassigned",
+                isEmptyBucket: true,
+                sortKey: ""
+            };
+        }
+        return {
+            groupKey: "user:" + uName.toLowerCase(),
+            groupTitle: uName,
+            isEmptyBucket: false,
+            sortKey: uName.toLowerCase()
+        };
+    }
+
+    return {
+        groupKey: "all",
+        groupTitle: "",
+        isEmptyBucket: false,
+        sortKey: ""
+    };
+}
+
+function _resolveCurrentUserOdooIdInTx(tx, accountId) {
+    if (accountId === 0) {
+        return 1;
+    }
+    var userRow = tx.executeSql("SELECT username FROM users WHERE id = ? LIMIT 1", [accountId]);
+    if (userRow.rows.length === 0) {
+        return null;
+    }
+    var username = userRow.rows.item(0).username || "";
+    var matchRs = tx.executeSql(
+        "SELECT odoo_record_id FROM res_users_app WHERE (LOWER(login) = LOWER(?) OR LOWER(email) = LOWER(?) OR LOWER(work_email) = LOWER(?)) AND account_id = ? LIMIT 1",
+        [username, username, username, accountId]
+    );
+    if (matchRs.rows.length > 0 && matchRs.rows.item(0).odoo_record_id > 0) {
+        return matchRs.rows.item(0).odoo_record_id;
+    }
+    var fallbackRs = tx.executeSql(
+        "SELECT odoo_record_id FROM res_users_app WHERE account_id = ? AND (active = 1 OR active IS NULL) AND odoo_record_id IS NOT NULL AND odoo_record_id > 0 ORDER BY id ASC LIMIT 1",
+        [accountId]
+    );
+    if (fallbackRs.rows.length > 0) {
+        return fallbackRs.rows.item(0).odoo_record_id;
+    }
+    return null;
+}
+
+function _buildMyTimesheetsSQL(tx, accountId) {
+    if (accountId >= 0) {
+        if (accountId === 0) {
+            return { clause: "(a.user_id = 1 OR a.user_id IS NULL)", params: [] };
+        }
+        var uid = _resolveCurrentUserOdooIdInTx(tx, accountId);
+        if (uid && uid > 0) {
+            return { clause: "a.user_id = ?", params: [uid] };
+        }
+        return { clause: "1 = 0", params: [] };
+    }
+
+    var acctRs = tx.executeSql("SELECT id FROM users");
+    var branches = [];
+    var params = [];
+    for (var i = 0; i < acctRs.rows.length; i++) {
+        var aid = acctRs.rows.item(i).id;
+        if (aid === 0) {
+            branches.push("(a.account_id = 0 AND (a.user_id = 1 OR a.user_id IS NULL))");
+        } else {
+            var remoteUid = _resolveCurrentUserOdooIdInTx(tx, aid);
+            if (remoteUid && remoteUid > 0) {
+                branches.push("(a.account_id = ? AND a.user_id = ?)");
+                params.push(aid, remoteUid);
+            }
+        }
+    }
+    if (branches.length === 0) {
+        return { clause: "1 = 0", params: [] };
+    }
+    return { clause: "(" + branches.join(" OR ") + ")", params: params };
+}
+
+function _buildTimesheetLookupMaps(tx) {
+    var projMap = {};
+    var projFallback = {};
+    var projRs = tx.executeSql("SELECT id, account_id, odoo_record_id, name, parent_id, color_pallet FROM project_project_app");
+    for (var i = 0; i < projRs.rows.length; i++) {
+        var pr = projRs.rows.item(i);
+        var pInfo = {
+            name: pr.name || "",
+            parent_id: pr.parent_id || 0,
+            color: parseInt(pr.color_pallet, 10) || 0
+        };
+        if (pr.odoo_record_id) {
+            projMap[pr.account_id + ":" + pr.odoo_record_id] = pInfo;
+            if (!projFallback[pr.odoo_record_id]) projFallback[pr.odoo_record_id] = pInfo;
+        }
+        if (pr.id) {
+            projMap[pr.account_id + ":" + pr.id] = pInfo;
+            if (!projFallback[pr.id]) projFallback[pr.id] = pInfo;
+        }
+    }
+
+    var taskMap = {};
+    var taskFallback = {};
+    var taskRs = tx.executeSql("SELECT id, account_id, odoo_record_id, name, parent_id FROM project_task_app");
+    for (var j = 0; j < taskRs.rows.length; j++) {
+        var tr = taskRs.rows.item(j);
+        var tInfo = { name: tr.name || "", parent_id: tr.parent_id || 0 };
+        if (tr.odoo_record_id) {
+            taskMap[tr.account_id + ":" + tr.odoo_record_id] = tInfo;
+            if (!taskFallback[tr.odoo_record_id]) taskFallback[tr.odoo_record_id] = tInfo;
+        }
+        if (tr.id) {
+            taskMap[tr.account_id + ":" + tr.id] = tInfo;
+            if (!taskFallback[tr.id]) taskFallback[tr.id] = tInfo;
+        }
+    }
+
+    var acctMap = {};
+    var acctRs = tx.executeSql("SELECT id, name FROM users");
+    for (var k = 0; k < acctRs.rows.length; k++) {
+        var ar = acctRs.rows.item(k);
+        acctMap[ar.id] = ar.name || "";
+    }
+
+    var userMap = {};
+    var userFallback = {};
+    var userRs = tx.executeSql("SELECT id, account_id, odoo_record_id, name, login FROM res_users_app");
+    for (var m = 0; m < userRs.rows.length; m++) {
+        var ur = userRs.rows.item(m);
+        var uDisplay = ur.name || ur.login || "";
+        if (ur.odoo_record_id) {
+            userMap[ur.account_id + ":" + ur.odoo_record_id] = uDisplay;
+            if (!userFallback[ur.odoo_record_id]) userFallback[ur.odoo_record_id] = uDisplay;
+        }
+        if (ur.id) {
+            userMap[ur.account_id + ":" + ur.id] = uDisplay;
+        }
+    }
+
+    return {
+        projMap: projMap,
+        projFallback: projFallback,
+        taskMap: taskMap,
+        taskFallback: taskFallback,
+        acctMap: acctMap,
+        userMap: userMap,
+        userFallback: userFallback
+    };
+}
+
+function _lookupHierarchyName(primaryId, parentFallbackId, accountId, scopedMap, fallbackMap, fallbackDefault) {
+    if (!primaryId) {
+        return { found: false, label: fallbackDefault, color: 0 };
+    }
+    var item = scopedMap[accountId + ":" + primaryId] || fallbackMap[primaryId];
+    if (!item) {
+        return { found: false, label: fallbackDefault, color: 0 };
+    }
+    var parentId = item.parent_id || (parentFallbackId && parentFallbackId !== primaryId ? parentFallbackId : 0);
+    var color = item.color || 0;
+    if (parentId && parentId > 0 && parentId !== primaryId) {
+        var parentItem = scopedMap[accountId + ":" + parentId] || fallbackMap[parentId];
+        if (parentItem && parentItem.name) {
+            color = color || parentItem.color || 0;
+            return { found: true, label: parentItem.name + " / " + item.name, color: color };
+        }
+    }
+    return { found: true, label: item.name, color: color };
+}
+
+function _enrichTimesheetRow(row, maps) {
+    var quadrantMap = { 0: "Unknown", 1: "Do", 2: "Plan", 3: "Delegate", 4: "Delete" };
+    var acctId = (row.account_id !== undefined && row.account_id !== null) ? row.account_id : 0;
+
+    var effProjId = (row.sub_project_id && row.sub_project_id > 0) ? row.sub_project_id : row.project_id;
+    var projInfo = _lookupHierarchyName(
+        effProjId,
+        row.sub_project_id ? row.project_id : 0,
+        acctId,
+        maps.projMap,
+        maps.projFallback,
+        "Unknown Project"
+    );
+
+    var effTaskId = (row.sub_task_id && row.sub_task_id > 0) ? row.sub_task_id : row.task_id;
+    var taskInfo = _lookupHierarchyName(
+        effTaskId,
+        row.sub_task_id ? row.task_id : 0,
+        acctId,
+        maps.taskMap,
+        maps.taskFallback,
+        ""
+    );
+
+    var userName = "";
+    if (acctId === 0) {
+        userName = "Local User";
+    } else if (row.user_id !== undefined && row.user_id !== null) {
+        userName = maps.userMap[acctId + ":" + row.user_id] || maps.userFallback[row.user_id] || "";
+    }
+
+    var decHours = Number(row.unit_amount);
+    if (isNaN(decHours) || decHours < 0) decHours = 0;
+
+    return {
+        id: row.id,
+        instance: maps.acctMap[acctId] || "",
+        account_id: acctId,
+        name: row.name || "",
+        spentHours: _formatDecimalHoursHHMM(decHours),
+        unit_amount: decHours,
+        project: projInfo.label,
+        hasProject: projInfo.found,
+        quadrant: quadrantMap[row.quadrant_id] || "Unknown",
+        date: row.record_date || "",
+        status: row.status || "",
+        task: taskInfo.label,
+        hasTask: taskInfo.found,
+        user: userName,
+        timer_type: row.timer_type || "manual",
+        color_pallet: projInfo.color,
+        has_draft: row.has_draft || 0
+    };
+}
+
+/**
+ * Unified Odoo-style query supporting status tabs, account scope, task scope,
+ * "My Timesheets", date bounds, text search (description/project/task/user),
+ * accurate totals, and Week/Month/Year/Project/Task/User grouping.
+ */
+function queryTimesheets(options) {
+    options = options || {};
+    var accountId = (options.accountId !== undefined && options.accountId !== null) ? parseInt(options.accountId, 10) : -1;
+    if (isNaN(accountId)) accountId = -1;
+    var status = options.status ? String(options.status).toLowerCase() : "all";
+    var taskOdooRecordId = options.taskOdooRecordId ? parseInt(options.taskOdooRecordId, 10) : -1;
+    var taskAccountId = (options.taskAccountId !== undefined && options.taskAccountId !== null) ? parseInt(options.taskAccountId, 10) : -1;
+    var onlyMyTimesheets = options.onlyMyTimesheets === true;
+    var startDate = options.startDate ? String(options.startDate).trim() : "";
+    var endDate = options.endDate ? String(options.endDate).trim() : "";
+    var searchQuery = options.searchQuery ? String(options.searchQuery).trim().toLowerCase() : "";
+    var groupBy = options.groupBy ? String(options.groupBy) : "none";
+    var limit = options.limit ? parseInt(options.limit, 10) : 30;
+    var offset = options.offset ? parseInt(options.offset, 10) : 0;
+
+    var out = {
+        items: [],
+        groups: [],
+        totalCount: 0,
+        totalDecimalHours: 0,
+        totalHours: "0:00",
+        hasMore: false
+    };
+
+    try {
+        var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
+        db.transaction(function (tx) {
+            var clauses = [];
+            var params = [];
+
+            if (taskOdooRecordId > 0) {
+                clauses.push("(a.task_id = ? OR a.sub_task_id = ?)");
+                params.push(taskOdooRecordId, taskOdooRecordId);
+                if (taskAccountId >= 0) {
+                    clauses.push("a.account_id = ?");
+                    params.push(taskAccountId);
+                }
+            } else if (accountId >= 0) {
+                clauses.push("a.account_id = ?");
+                params.push(accountId);
+            }
+
+            if (!status || status === "all") {
+                clauses.push("(a.status IS NULL OR a.status != 'deleted')");
+            } else if (status === "draft") {
+                clauses.push("(a.status = 'draft' OR a.status = 'saved')");
+            } else {
+                clauses.push("a.status = ?");
+                params.push(status);
+            }
+
+            if (onlyMyTimesheets) {
+                var effectiveAcct = (taskOdooRecordId > 0 && taskAccountId >= 0) ? taskAccountId : accountId;
+                var mySql = _buildMyTimesheetsSQL(tx, effectiveAcct);
+                clauses.push(mySql.clause);
+                for (var u = 0; u < mySql.params.length; u++) {
+                    params.push(mySql.params[u]);
+                }
+            }
+
+            if (startDate !== "") {
+                clauses.push("a.record_date IS NOT NULL AND a.record_date != '' AND DATE(a.record_date) >= DATE(?)");
+                params.push(startDate);
+            }
+            if (endDate !== "") {
+                clauses.push("a.record_date IS NOT NULL AND a.record_date != '' AND DATE(a.record_date) <= DATE(?)");
+                params.push(endDate);
+            }
+
+            var whereSQL = clauses.length > 0 ? ("WHERE " + clauses.join(" AND ")) : "";
+            var orderSQL = (groupBy === "week" || groupBy === "month" || groupBy === "year")
+                ? "ORDER BY COALESCE(a.record_date, '') DESC, COALESCE(a.last_modified, a.record_date) DESC, a.id DESC"
+                : "ORDER BY COALESCE(a.last_modified, a.record_date) DESC, a.id DESC";
+
+            // Fast SQL-paginated path when neither search nor grouping requires full scan
+            if (groupBy === "none" && searchQuery === "") {
+                var aggRs = tx.executeSql("SELECT COUNT(*) AS cnt, COALESCE(SUM(a.unit_amount), 0) AS sum_hrs FROM account_analytic_line_app a " + whereSQL, params);
+                if (aggRs.rows.length > 0) {
+                    out.totalCount = aggRs.rows.item(0).cnt || 0;
+                    out.totalDecimalHours = Number(aggRs.rows.item(0).sum_hrs || 0);
+                    out.totalHours = _formatDecimalHoursHHMM(out.totalDecimalHours);
+                }
+
+                var maps = _buildTimesheetLookupMaps(tx);
+                var pageParams = params.concat([limit, offset]);
+                var pageRs = tx.executeSql("SELECT a.* FROM account_analytic_line_app a " + whereSQL + " " + orderSQL + " LIMIT ? OFFSET ?", pageParams);
+                for (var r = 0; r < pageRs.rows.length; r++) {
+                    out.items.push(_enrichTimesheetRow(pageRs.rows.item(r), maps));
+                }
+                out.hasMore = (offset + out.items.length) < out.totalCount;
+                return;
+            }
+
+            var fullMaps = _buildTimesheetLookupMaps(tx);
+            var fullRs = tx.executeSql("SELECT a.* FROM account_analytic_line_app a " + whereSQL + " " + orderSQL, params);
+            var matched = [];
+            var sumHours = 0;
+
+            for (var i = 0; i < fullRs.rows.length; i++) {
+                var enriched = _enrichTimesheetRow(fullRs.rows.item(i), fullMaps);
+                if (searchQuery !== "") {
+                    var matchesDesc = enriched.name.toLowerCase().indexOf(searchQuery) !== -1;
+                    var matchesProj = (enriched.hasProject && enriched.project.toLowerCase().indexOf(searchQuery) !== -1);
+                    var matchesTask = (enriched.hasTask && enriched.task.toLowerCase().indexOf(searchQuery) !== -1);
+                    var matchesUser = (enriched.user && enriched.user.toLowerCase().indexOf(searchQuery) !== -1);
+                    if (!matchesDesc && !matchesProj && !matchesTask && !matchesUser) {
+                        continue;
+                    }
+                }
+                matched.push(enriched);
+                sumHours += enriched.unit_amount;
+            }
+
+            out.totalCount = matched.length;
+            out.totalDecimalHours = sumHours;
+            out.totalHours = _formatDecimalHoursHHMM(sumHours);
+
+            if (groupBy === "none") {
+                out.items = matched.slice(offset, offset + limit);
+                out.hasMore = (offset + out.items.length) < out.totalCount;
+                return;
+            }
+
+            var groupIndex = {};
+            var groupList = [];
+            for (var g = 0; g < matched.length; g++) {
+                var entry = matched[g];
+                var info = getGroupInfoForTimesheet(entry, groupBy);
+                var bucket = groupIndex[info.groupKey];
+                if (!bucket) {
+                    bucket = {
+                        groupKey: info.groupKey,
+                        groupTitle: info.groupTitle,
+                        isEmptyBucket: info.isEmptyBucket,
+                        sortKey: info.sortKey,
+                        count: 0,
+                        totalDecimalHours: 0,
+                        totalHours: "0:00",
+                        items: []
+                    };
+                    groupIndex[info.groupKey] = bucket;
+                    groupList.push(bucket);
+                }
+                bucket.items.push(entry);
+                bucket.count += 1;
+                bucket.totalDecimalHours += entry.unit_amount;
+            }
+
+            for (var b = 0; b < groupList.length; b++) {
+                groupList[b].totalHours = _formatDecimalHoursHHMM(groupList[b].totalDecimalHours);
+            }
+
+            var isTimeGroup = (groupBy === "week" || groupBy === "month" || groupBy === "year");
+            groupList.sort(function (a, b) {
+                if (a.isEmptyBucket !== b.isEmptyBucket) {
+                    return a.isEmptyBucket ? 1 : -1;
+                }
+                if (isTimeGroup) {
+                    return b.sortKey.localeCompare(a.sortKey);
+                }
+                return a.sortKey.localeCompare(b.sortKey);
+            });
+
+            out.groups = groupList;
+        });
+    } catch (e) {
+        Logger.error("Timesheet", "Error in queryTimesheets:", e.message);
+        DBCommon.logException("queryTimesheets", e);
+    }
+
+    return out;
+}

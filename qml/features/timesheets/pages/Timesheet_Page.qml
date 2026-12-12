@@ -41,7 +41,15 @@ Page {
     title: i18n.dtr("ubtms", "Timesheets")
 
     property string currentFilter: "all"
+    property string currentSearchQuery: ""
     property bool workpersonaSwitchState: true
+
+    // Group expand/collapse state and cached grouped results
+    property var expandedGroups: ({})
+    property var groupPageLimits: ({})
+    property var groupedResultCache: []
+
+    readonly property bool hasAnyFilterOrSearch: currentSearchQuery !== "" || filterPanel.activeFilterCount > 0
 
     // SEPARATED CONCERNS:
     // 1. selectedAccountId - ONLY for filtering/viewing data (from account selector)
@@ -63,6 +71,26 @@ Page {
     property int currentOffset: 0
     property bool hasMoreItems: true
     property bool isLoadingMore: false
+
+    function createNewTimesheet() {
+        var targetAccountId = (selectedAccountId >= 0) ? selectedAccountId : defaultAccountId;
+        if (targetAccountId < 0) {
+            targetAccountId = 0;
+        }
+        var targetUserId = Account.getCurrentUserOdooId(targetAccountId);
+        if (targetAccountId === 0 && (!targetUserId || targetUserId <= 0)) {
+            targetUserId = 1;
+        }
+        var result = Model.createTimesheet(targetAccountId, targetUserId);
+        if (result.success) {
+            apLayout.addPageToNextColumn(timesheets, Qt.resolvedUrl("Timesheet.qml"), {
+                "recordid": result.id,
+                "isReadOnly": false
+            });
+        } else {
+            notifPopup.open("Error", result.error, "error");
+        }
+    }
 
     header: PageHeader {
         id: timesheetsheader
@@ -88,33 +116,30 @@ Page {
             }
         ]
 
+        trailingActionBar.numberOfSlots: 3
+        trailingActionBar.delegate: Component {
+            HeaderActionButton {
+                action: modelData
+            }
+        }
         trailingActionBar.actions: [
             Action {
                 iconName: "reminder-new"
-                text: "New"
-                onTriggered: {
-                    var targetAccountId = (selectedAccountId >= 0) ? selectedAccountId : defaultAccountId;
-                    if (targetAccountId < 0) {
-                        targetAccountId = 0;
-                    }
-                    var targetUserId = Account.getCurrentUserOdooId(targetAccountId);
-                    if (targetAccountId === 0 && (!targetUserId || targetUserId <= 0)) {
-                        targetUserId = 1;
-                    }
-                    const result = Model.createTimesheet(targetAccountId, targetUserId);
-                    if (result.success) {
-                        apLayout.addPageToNextColumn(timesheets, Qt.resolvedUrl("Timesheet.qml"), {
-                            "recordid": result.id,
-                            "isReadOnly": false
-                        });
-                    } else {
-                        notifPopup.open("Error", result.error, "error");
-                    }
-                }
+                text: i18n.dtr("ubtms", "New")
+                onTriggered: timesheets.createNewTimesheet()
+            },
+            Action {
+                property bool isActive: timesheetListHeader.showSearchBox || currentSearchQuery !== ""
+                iconName: "search"
+                text: i18n.dtr("ubtms", "Search")
+                onTriggered: timesheetListHeader.toggleSearchVisibility()
+            },
+            Action {
+                property bool isActive: filterPanel.expanded || filterPanel.activeFilterCount > 0
+                iconName: "filters"
+                text: i18n.dtr("ubtms", "Filters & Group By")
+                onTriggered: filterPanel.expanded = !filterPanel.expanded
             }
-         
-
-
         ]
     }
 
@@ -191,11 +216,42 @@ Page {
         filter7: ""
 
         showSearchBox: false
+        searchPlaceholderText: i18n.dtr("ubtms", "Search description, project, or task...")
         currentFilter: timesheets.currentFilter
 
         onFilterSelected: {
             timesheets.currentFilter = filterKey;
             fetch_timesheets_list();
+        }
+        onCustomSearch: {
+            var nextQuery = (query || "").trim();
+            if (timesheets.currentSearchQuery !== nextQuery) {
+                timesheets.currentSearchQuery = nextQuery;
+                fetch_timesheets_list();
+            }
+        }
+    }
+
+    TimesheetFilterPanel {
+        id: filterPanel
+        anchors.top: timesheetListHeader.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        searchQuery: timesheets.currentSearchQuery
+        onFilterStateChanged: {
+            timesheets.groupPageLimits = ({});
+            fetch_timesheets_list();
+        }
+        onClearSearchRequested: {
+            timesheets.currentSearchQuery = "";
+            timesheetListHeader.searchText = "";
+            fetch_timesheets_list();
+        }
+        onClearAllRequested: {
+            timesheets.currentSearchQuery = "";
+            timesheetListHeader.searchText = "";
+            timesheets.expandedGroups = ({});
+            timesheets.groupPageLimits = ({});
         }
     }
 
@@ -221,66 +277,159 @@ Page {
         loadingTimer.start();
     }
 
+    function _appendEntryRow(t) {
+        var row = t || {};
+        timesheetModel.append({
+            'itemType': "entry",
+            'groupKey': "",
+            'groupTitle': "",
+            'groupCount': 0,
+            'groupTotalHours': "0:00",
+            'isExpanded': false,
+            'remainingCount': 0,
+            'name': row.name || "",
+            'id': row.id || -1,
+            'instance': row.instance || "",
+            'account_id': row.account_id !== undefined ? row.account_id : -1,
+            'project': row.project || "",
+            'spentHours': row.spentHours || "0:00",
+            'quadrant': row.quadrant || "Do",
+            'task': row.task || "",
+            'date': row.date || "",
+            'user': row.user || "",
+            'status': row.status || "",
+            'activetimer': (currentFilter === "active" || currentFilter === "all") && (String(TimerService.getActiveTimesheetId()) === String(row.id)) && row.status === "active",
+            'color_pallet': (typeof row.color_pallet !== "undefined" && row.color_pallet !== null && row.color_pallet !== "") ? Number(row.color_pallet) : 0,
+            'has_draft': row.has_draft || 0
+        });
+    }
+
+    function _rebuildGroupedModel() {
+        timesheetModel.clear();
+        for (var g = 0; g < groupedResultCache.length; g++) {
+            var grp = groupedResultCache[g];
+            var expanded = expandedGroups[grp.groupKey] !== false;
+            timesheetModel.append({
+                'itemType': "groupHeader",
+                'groupKey': grp.groupKey,
+                'groupTitle': grp.groupTitle,
+                'groupCount': grp.count,
+                'groupTotalHours': grp.totalHours,
+                'isExpanded': expanded,
+                'remainingCount': 0,
+                'name': "",
+                'id': -1,
+                'instance': "",
+                'account_id': -1,
+                'project': "",
+                'spentHours': "0:00",
+                'quadrant': "Do",
+                'task': "",
+                'date': "",
+                'user': "",
+                'status': "",
+                'activetimer': false,
+                'color_pallet': 0,
+                'has_draft': 0
+            });
+
+            if (expanded) {
+                var groupLimit = groupPageLimits[grp.groupKey] || pageSize;
+                var visibleCount = Math.min(groupLimit, grp.items.length);
+                for (var idx = 0; idx < visibleCount; idx++) {
+                    _appendEntryRow(grp.items[idx]);
+                }
+                if (grp.items.length > visibleCount) {
+                    timesheetModel.append({
+                        'itemType': "loadMoreGroup",
+                        'groupKey': grp.groupKey,
+                        'groupTitle': "",
+                        'groupCount': grp.items.length - visibleCount,
+                        'groupTotalHours': "0:00",
+                        'isExpanded': true,
+                        'remainingCount': grp.items.length - visibleCount,
+                        'name': "",
+                        'id': -1,
+                        'instance': "",
+                        'account_id': -1,
+                        'project': "",
+                        'spentHours': "0:00",
+                        'quadrant': "Do",
+                        'task': "",
+                        'date': "",
+                        'user': "",
+                        'status': "",
+                        'activetimer': false,
+                        'color_pallet': 0,
+                        'has_draft': 0
+                    });
+                }
+            }
+        }
+    }
+
+    function toggleGroupExpanded(groupKey) {
+        var next = Object.assign({}, expandedGroups);
+        next[groupKey] = (next[groupKey] === false);
+        expandedGroups = next;
+        _rebuildGroupedModel();
+    }
+
+    function loadMoreInGroup(groupKey) {
+        var next = Object.assign({}, groupPageLimits);
+        next[groupKey] = (next[groupKey] || pageSize) + pageSize;
+        groupPageLimits = next;
+        _rebuildGroupedModel();
+    }
+
     function _doLoadTimesheets() {
-        // Always read the current account filter directly from accountPicker
-        // to ensure we respect the latest selection (selectedAccountId binding
-        // can break if imperatively assigned elsewhere).
         var rawAccountId = selectedAccountId;
-        var filterAccountId = String(rawAccountId);
+        var filterAccountId = parseInt(rawAccountId, 10);
+        if (isNaN(filterAccountId)) filterAccountId = -1;
         if (currentFilter === undefined || currentFilter === null || String(currentFilter) === "") {
             currentFilter = "all";
         }
-        //console.log("Filtering timesheets for account:", filterAccountId, "filter:", currentFilter);
-        //console.log("Default account for creation:", defaultAccountId);
 
-        var timesheets_list = [];
+        var bounds = filterPanel.currentDateBounds();
+        var res = Model.queryTimesheets({
+            accountId: filterAccountId,
+            status: currentFilter,
+            taskOdooRecordId: (filterByTask && taskOdooRecordId > 0) ? taskOdooRecordId : -1,
+            taskAccountId: (filterByTask && taskOdooRecordId > 0) ? taskAccountId : -1,
+            onlyMyTimesheets: filterPanel.onlyMyTimesheets,
+            startDate: bounds.startDate,
+            endDate: bounds.endDate,
+            searchQuery: currentSearchQuery,
+            groupBy: filterPanel.groupBy,
+            limit: pageSize,
+            offset: currentOffset
+        });
 
-        // Check if we're filtering by task - now uses paginated version
-        if (filterByTask && taskOdooRecordId > 0) {
-            //console.log("Filtering timesheets by task:", taskOdooRecordId, "account:", taskAccountId, "status:", currentFilter);
-            timesheets_list = Model.getTimesheetsForTaskPaginated(taskOdooRecordId, taskAccountId, currentFilter, pageSize, currentOffset);
-        }
-        // Use paginated fetch method depending on account selector choice
-        else if (filterAccountId === "-1") {
-            //console.log("Account selector: All accounts selected — fetching paginated timesheets");
-            timesheets_list = Model.fetchTimesheetsForAllAccountsPaginated(currentFilter, pageSize, currentOffset);
-        } else {
-            //console.log("Account selector: Single account selected — fetching paginated timesheets for account", filterAccountId);
-            timesheets_list = Model.fetchTimesheetsByStatusPaginated(currentFilter, filterAccountId, pageSize, currentOffset);
-        }
+        filterPanel.totalCount = res.totalCount;
+        filterPanel.totalHours = res.totalHours;
 
-        if (!timesheets_list || !timesheets_list.length) {
-            //console.log("No timesheets returned from model (length 0 or undefined).");
+        if (filterPanel.groupBy !== "none") {
+            groupedResultCache = res.groups || [];
+            var nextExpanded = Object.assign({}, expandedGroups);
+            var expandAllByDefault = (res.totalCount <= 25 || groupedResultCache.length <= 1);
+            for (var g = 0; g < groupedResultCache.length; g++) {
+                var key = groupedResultCache[g].groupKey;
+                if (nextExpanded[key] === undefined) {
+                    nextExpanded[key] = expandAllByDefault || (g === 0);
+                }
+            }
+            expandedGroups = nextExpanded;
             hasMoreItems = false;
+            _rebuildGroupedModel();
         } else {
-            //console.log("Retrieved", timesheets_list.length, "timesheets");
-            // If we got fewer items than pageSize, there are no more items
-            hasMoreItems = timesheets_list.length >= pageSize;
+            groupedResultCache = [];
+            var items = res.items || [];
+            for (var i = 0; i < items.length; i++) {
+                _appendEntryRow(items[i]);
+            }
+            hasMoreItems = res.hasMore;
         }
 
-        for (var timesheet = 0; timesheet < (timesheets_list ? timesheets_list.length : 0); timesheet++) {
-            var t = timesheets_list[timesheet] || {};
-            timesheetModel.append({
-                'name': t.name,
-                'id': t.id,
-                'instance': t.instance,
-                'account_id': t.account_id !== undefined ? t.account_id : -1,
-                'project': t.project,
-                'spentHours': t.spentHours,
-                'quadrant': t.quadrant || "Do",
-                'task': t.task || "",
-                'date': t.date,
-                'user': t.user,
-                'status': t.status,
-                // preserve timer behavior (normalize comparison to string to be safe)
-                'activetimer': (currentFilter === "active") && (String(TimerService.getActiveTimesheetId()) === String(t.id)),
-                // IMPORTANT: keep the same key name that your delegate expects
-                'color_pallet': (typeof t.color_pallet !== "undefined" && t.color_pallet !== null && t.color_pallet !== "") ? Number(t.color_pallet) : 0,
-                'has_draft': t.has_draft || 0
-            });
-        }
-
-        //console.log("Populated timesheetModel with", timesheetModel.count, "items");
         isLoading = false;
         isLoadingMore = false;
     }
@@ -296,89 +445,158 @@ Page {
 
     ListView {
         id: timesheetlist
-        anchors.top: timesheetListHeader.bottom
+        anchors.top: filterPanel.bottom
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.topMargin: units.gu(1)
+        anchors.topMargin: units.gu(0.5)
         model: timesheetModel
         clip: true
 
         footer: LoadMoreFooter {
+            visible: filterPanel.groupBy === "none"
             isLoading: isLoadingMore
-            hasMore: hasMoreItems
+            hasMore: hasMoreItems && filterPanel.groupBy === "none"
             onLoadMore: loadMoreTimesheets()
         }
 
         onAtYEndChanged: {
-            if (timesheetlist.atYEnd && !isLoadingMore && !isLoading && hasMoreItems) {
-                //console.log("Reached end of list, loading more timesheets...");
+            if (timesheetlist.atYEnd && filterPanel.groupBy === "none" && !isLoadingMore && !isLoading && hasMoreItems) {
                 loadMoreTimesheets();
             }
         }
 
-        delegate: TimeSheetDetailsCard {
-            width: parent.width
-            name: model.name
-            instance: model.instance
-            accountId: model.account_id
-            project: model.project
-            spentHours: model.spentHours
-            date: model.date || ""
-            quadrant: model.quadrant
-            task: model.task
-            recordId: model.id
-            user: model.user
-            status: model.status
-            timer_on: model.activetimer
-            colorPallet: model.color_pallet
-            hasDraft: model.has_draft === 1
+        delegate: Item {
+            id: rowWrapper
+            width: ListView.view ? ListView.view.width : timesheetlist.width
+            height: delegateLoader.item ? delegateLoader.item.height : 0
 
-            onEditRequested: {
-                apLayout.addPageToNextColumn(timesheets, Qt.resolvedUrl("Timesheet.qml"), {
-                    "recordid": model.id,
-                    "isReadOnly": false
-                });
+            Loader {
+                id: delegateLoader
+                width: rowWrapper.width
+                sourceComponent: model.itemType === "groupHeader"
+                    ? groupHeaderComponent
+                    : (model.itemType === "loadMoreGroup" ? loadMoreGroupComponent : cardComponent)
             }
-            onViewRequested: {
-                apLayout.addPageToNextColumn(timesheets, Qt.resolvedUrl("Timesheet.qml"), {
-                    "recordid": model.id,
-                    "isReadOnly": true
-                });
-            }
-            onDeleteRequested: {
-                var result = Model.markTimesheetAsDeleted(model.id);
-                if (!result.success) {
-                    notifPopup.open("Error", result.message, "error");
-                } else {
-                    notifPopup.open("Deleted", result.message, "success");
-                    fetch_timesheets_list();
+
+            Component {
+                id: groupHeaderComponent
+                TimesheetGroupHeader {
+                    width: rowWrapper.width
+                    groupKey: model.groupKey
+                    groupTitle: model.groupTitle
+                    itemCount: model.groupCount
+                    totalHours: model.groupTotalHours
+                    groupBy: filterPanel.groupBy
+                    isExpanded: model.isExpanded
+                    onToggled: function(key) {
+                        timesheets.toggleGroupExpanded(key);
+                    }
                 }
             }
-            onRefresh: {
-                fetch_timesheets_list();
+
+            Component {
+                id: loadMoreGroupComponent
+                Item {
+                    width: rowWrapper.width
+                    height: units.gu(4.6)
+
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.leftMargin: units.gu(2)
+                        anchors.rightMargin: units.gu(2)
+                        anchors.topMargin: units.gu(0.4)
+                        anchors.bottomMargin: units.gu(0.4)
+                        radius: units.gu(0.8)
+                        color: filterPanel.isDark ? "#2C2C2E" : "#F2F2F7"
+
+                        Label {
+                            anchors.centerIn: parent
+                            text: i18n.dtr("ubtms", "Show more (%1 remaining)").arg(model.remainingCount)
+                            color: LomiriColors.blue
+                            font.bold: true
+                            font.pixelSize: units.gu(1.4)
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: timesheets.loadMoreInGroup(model.groupKey)
+                        }
+                    }
+                }
+            }
+
+            Component {
+                id: cardComponent
+                Item {
+                    width: rowWrapper.width
+                    height: entryCard.height
+
+                    TimeSheetDetailsCard {
+                        id: entryCard
+                        width: parent.width
+                        name: model.name
+                        instance: model.instance
+                        accountId: model.account_id
+                        project: model.project
+                        spentHours: model.spentHours
+                        date: model.date || ""
+                        quadrant: model.quadrant
+                        task: model.task
+                        recordId: model.id
+                        user: model.user
+                        status: model.status
+                        timer_on: model.activetimer
+                        colorPallet: model.color_pallet
+                        hasDraft: model.has_draft === 1
+
+                        onEditRequested: {
+                            apLayout.addPageToNextColumn(timesheets, Qt.resolvedUrl("Timesheet.qml"), {
+                                "recordid": model.id,
+                                "isReadOnly": false
+                            });
+                        }
+                        onViewRequested: {
+                            apLayout.addPageToNextColumn(timesheets, Qt.resolvedUrl("Timesheet.qml"), {
+                                "recordid": model.id,
+                                "isReadOnly": true
+                            });
+                        }
+                        onDeleteRequested: {
+                            var result = Model.markTimesheetAsDeleted(model.id);
+                            if (!result.success) {
+                                notifPopup.open("Error", result.message, "error");
+                            } else {
+                                notifPopup.open("Deleted", result.message, "success");
+                                fetch_timesheets_list();
+                            }
+                        }
+                        onRefresh: {
+                            fetch_timesheets_list();
+                        }
+                    }
+                }
             }
         }
+    }
 
-        EmptyState {
-            anchors.centerIn: parent
-            visible: timesheetModel.count === 0 && !isLoading
-            iconName: "alarm-clock"
-            title: i18n.dtr("ubtms", "No timesheets")
-            subtitle: currentSearchQuery !== ""
-                ? i18n.dtr("ubtms", "Try a different search or date filter.")
-                : i18n.dtr("ubtms", "Log work hours by creating a new timesheet.")
-            actionText: currentSearchQuery !== ""
-                ? i18n.dtr("ubtms", "Clear search")
-                : i18n.dtr("ubtms", "New Timesheet")
-            onActionTriggered: {
-                if (currentSearchQuery !== "") {
-                    currentSearchQuery = "";
-                    timesheetListHeader.searchText = "";
-                    fetch_timesheets_list();
-                } else {
-                    fabMenu.menuItemSelected(0);
-                }
+    EmptyState {
+        anchors.centerIn: timesheetlist
+        visible: timesheetModel.count === 0 && !isLoading
+        iconName: "alarm-clock"
+        title: i18n.dtr("ubtms", "No timesheets")
+        subtitle: timesheets.hasAnyFilterOrSearch
+            ? i18n.dtr("ubtms", "Try adjusting your search or active filters.")
+            : i18n.dtr("ubtms", "Log work hours by creating a new timesheet.")
+        actionText: timesheets.hasAnyFilterOrSearch
+            ? i18n.dtr("ubtms", "Clear filters")
+            : i18n.dtr("ubtms", "New Timesheet")
+        onActionTriggered: {
+            if (timesheets.hasAnyFilterOrSearch) {
+                filterPanel.resetOdooFilters();
+            } else {
+                fabMenu.menuItemSelected(0);
             }
         }
     }
@@ -391,27 +609,11 @@ Page {
             {
                 label: i18n.dtr("ubtms", "Create Timesheet"),
                 iconName: "alarm-clock"
-            },
+            }
         ]
         onMenuItemSelected: {
             if (index === 0) {
-                var targetAccountId = (selectedAccountId >= 0) ? selectedAccountId : defaultAccountId;
-                if (targetAccountId < 0) {
-                    targetAccountId = 0;
-                }
-                var targetUserId = Account.getCurrentUserOdooId(targetAccountId);
-                if (targetAccountId === 0 && (!targetUserId || targetUserId <= 0)) {
-                    targetUserId = 1;
-                }
-                const result = Model.createTimesheet(targetAccountId, targetUserId);
-                if (result.success) {
-                    apLayout.addPageToNextColumn(timesheets, Qt.resolvedUrl("Timesheet.qml"), {
-                        "recordid": result.id,
-                        "isReadOnly": false
-                    });
-                } else {
-                    notifPopup.open("Error", result.error,"error");
-                }
+                timesheets.createNewTimesheet();
             }
         }
     }
