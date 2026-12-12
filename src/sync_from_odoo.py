@@ -571,8 +571,6 @@ def sync_model(
                 conditions = ["account_id = ?", "last_modified IS NOT NULL"]
                 if "odoo_record_id" in columns:
                     conditions.append("odoo_record_id IS NOT NULL")
-                if "has_draft" in columns:
-                    conditions.append("has_draft = 0")
                 
                 conditions_str = " AND ".join(conditions)
                 max_mod_sql = f"SELECT MAX(last_modified) FROM {table_name} WHERE {conditions_str}"
@@ -899,15 +897,12 @@ def process_odoo_records(
         columns = [row[1] for row in cursor.fetchall()]
         has_last_modified = "last_modified" in columns
         has_status = "status" in columns
-        has_draft_flag = "has_draft" in columns
 
         select_fields = ["id"]
         if has_last_modified:
             select_fields.append("last_modified")
         if has_status:
             select_fields.append("status")
-        if has_draft_flag:
-            select_fields.append("has_draft")
 
         check_sql = f"SELECT {', '.join(select_fields)} FROM {table_name} WHERE odoo_record_id = ? AND account_id = ?"
 
@@ -918,7 +913,6 @@ def process_odoo_records(
             local_id = None
             local_last_modified = None
             local_status = None
-            local_has_draft = False
 
             cursor.execute(check_sql, (odoo_id, account_id))
             row = cursor.fetchone()
@@ -930,21 +924,12 @@ def process_odoo_records(
                     field_index += 1
                 if has_status:
                     local_status = row[field_index]
-                    field_index += 1
-                if has_draft_flag:
-                    local_has_draft = bool(row[field_index])
 
             odoo_write_date = rec.get("write_date")
 
             if local_status in ("updated", "created") or (local_id is not None and local_id in queued_local_ids):
                 log.info(
                     f"[SKIP] {model_name} id={odoo_id} has pending local changes (status={local_status}) - keeping local record."
-                )
-                continue
-
-            if local_has_draft:
-                log.info(
-                    f"[SKIP] {model_name} id={odoo_id} has an unsaved draft - skipping background overwrite."
                 )
                 continue
 

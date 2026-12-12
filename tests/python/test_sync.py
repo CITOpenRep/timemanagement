@@ -949,6 +949,68 @@ class TestMultiAccountBackgroundQueue:
         assert sync_module.save_push_token(db_path, "tok_two") is True
         assert len(cleanup_calls) == 1
 
+    def test_process_odoo_records_pulls_updates_when_has_draft(self, tmp_path, monkeypatch):
+        import sqlite3
+        import sync_from_odoo
+
+        db_path = str(tmp_path / "test_pull_has_draft.sqlite")
+        conn = sqlite3.connect(db_path)
+        cur = conn.cursor()
+        cur.execute("""
+            CREATE TABLE project_task_app (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT,
+                account_id INTEGER,
+                last_modified TEXT,
+                status TEXT DEFAULT '',
+                has_draft INTEGER DEFAULT 0,
+                odoo_record_id INTEGER,
+                UNIQUE (odoo_record_id, account_id)
+            )
+        """)
+        cur.execute("""
+            CREATE TABLE sync_queue (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                account_id INTEGER NOT NULL,
+                model_name TEXT NOT NULL,
+                table_name TEXT NOT NULL,
+                local_id INTEGER NOT NULL,
+                odoo_record_id INTEGER,
+                operation TEXT NOT NULL DEFAULT 'upsert',
+                status TEXT NOT NULL DEFAULT 'pending'
+            )
+        """)
+        cur.execute("""
+            INSERT INTO project_task_app (name, account_id, last_modified, status, has_draft, odoo_record_id)
+            VALUES ('Old Server Name', 1, '2026-12-01 09:00:00', 'synced', 1, 700)
+        """)
+        conn.commit()
+        conn.close()
+
+        monkeypatch.setattr(
+            sync_from_odoo,
+            "load_field_mapping",
+            lambda m, cfg: {"id": "odoo_record_id", "name": "name", "write_date": "last_modified"},
+        )
+
+        fetched = sync_from_odoo.process_odoo_records(
+            records=[{"id": 700, "name": "Updated On Odoo", "write_date": "2026-12-10 12:00:00"}],
+            table_name="project_task_app",
+            model_name="project.task",
+            account_id=1,
+            config_path="unused.json",
+            db_path=db_path,
+        )
+        assert 700 in fetched
+
+        conn = sqlite3.connect(db_path)
+        cur = conn.cursor()
+        cur.execute("SELECT name, has_draft FROM project_task_app WHERE odoo_record_id = 700")
+        row = cur.fetchone()
+        conn.close()
+
+        assert row == ("Updated On Odoo", 1)
+
 
 
 
