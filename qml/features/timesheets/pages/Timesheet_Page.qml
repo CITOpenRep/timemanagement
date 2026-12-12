@@ -619,39 +619,28 @@ Page {
 
             Component {
                 id: loadMoreGroupComponent
-                Item {
+                ListItem {
                     width: rowWrapper.width
-                    height: units.gu(4.6)
+                    height: units.gu(5.0)
+                    color: "transparent"
+                    highlightColor: Qt.rgba(LomiriColors.blue.r, LomiriColors.blue.g, LomiriColors.blue.b, 0.10)
+                    divider.visible: true
 
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.leftMargin: units.gu(2)
-                        anchors.rightMargin: units.gu(2)
-                        anchors.topMargin: units.gu(0.4)
-                        anchors.bottomMargin: units.gu(0.4)
-                        radius: units.gu(0.8)
-                        color: filterPanel.isDark ? "#2C2C2E" : "#F2F2F7"
+                    Label {
+                        anchors.centerIn: parent
+                        text: model.itemType === "loadMoreGroups"
+                            ? i18n.dtr("ubtms", "Show more groups (%1 remaining)").arg(model.remainingCount)
+                            : i18n.dtr("ubtms", "Show more (%1 remaining)").arg(model.remainingCount)
+                        color: LomiriColors.blue
+                        font.weight: Font.DemiBold
+                        textSize: Label.Small
+                    }
 
-                        Label {
-                            anchors.centerIn: parent
-                            text: model.itemType === "loadMoreGroups"
-                                ? i18n.dtr("ubtms", "Show more groups (%1 remaining)").arg(model.remainingCount)
-                                : i18n.dtr("ubtms", "Show more (%1 remaining)").arg(model.remainingCount)
-                            color: LomiriColors.blue
-                            font.bold: true
-                            font.pixelSize: units.gu(1.4)
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (model.itemType === "loadMoreGroups") {
-                                    timesheets.loadMoreGroups();
-                                } else {
-                                    timesheets.loadMoreInGroup(model.groupKey);
-                                }
-                            }
+                    onClicked: {
+                        if (model.itemType === "loadMoreGroups") {
+                            timesheets.loadMoreGroups();
+                        } else {
+                            timesheets.loadMoreInGroup(model.groupKey);
                         }
                     }
                 }

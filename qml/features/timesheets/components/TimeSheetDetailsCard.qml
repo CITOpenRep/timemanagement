@@ -24,7 +24,7 @@
 import QtQuick 2.12
 import QtQuick.Controls 2.2
 import Lomiri.Components 1.3
-import QtQuick.Layouts 1.1
+import QtQuick.Layouts 1.3
 import "../../../../models/utils.js" as Utils
 import "../../../../models/constants.js" as AppConst
 import "../../../../models/timer_service.js" as TimerService
@@ -33,7 +33,12 @@ import "../../../components"
 
 ListItem {
     id: timesheetItem
-    height: units.gu(12)
+    height: itemLayout.height + units.dp(1)
+    color: timer_on
+        ? Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, 0.08)
+        : "transparent"
+    highlightColor: Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, 0.14)
+    divider.visible: true
 
     property string name: ""
     property string project: ""
@@ -50,31 +55,109 @@ ListItem {
     property bool timer_paused: false
     property int colorPallet: 0
     property bool hasDraft: false // Indicates if this timesheet has unsaved draft changes
+    property string liveElapsedTime: ""
+    property bool _syncedFromTimerService: false
+
+    readonly property bool isDark: typeof theme !== "undefined" && theme && theme.name === "Ubuntu.Components.Themes.SuruDark"
+    readonly property bool isPlayPauseInlineVisible: recordId > 0 && (
+        timer_on || accountId === 0 || instance === "Local" || instance === "local"
+        || status === "draft" || status === "saved" || status === "updated" || status === "active"
+    )
+    readonly property string rawProjectColor: colorPallet > 0 ? Utils.getColorFromOdooIndex(colorPallet) : "transparent"
+    readonly property bool hasAccentColor: timer_on || (rawProjectColor !== "" && rawProjectColor !== "transparent")
+    readonly property color accentColor: {
+        if (timer_on) return LomiriColors.orange;
+        if (hasAccentColor) return rawProjectColor;
+        return "transparent";
+    }
+    readonly property string displayedTimeText: {
+        if (liveElapsedTime !== "") return liveElapsedTime;
+        if (timer_on && /^\d+:\d{2}$/.test(spentHours)) return spentHours + ":00";
+        return spentHours + " H";
+    }
+    readonly property string normalizedQuadrant: {
+        var q = (typeof quadrant === "string") ? quadrant.trim() : "";
+        if (!q || q === "Unknown") return "";
+        if (q.indexOf("Do First") === 0 || q === "Do") return "Do";
+        if (q.indexOf("Do Later") === 0 || q === "Delegate") return "Delegate";
+        if (q.indexOf("Don't do") === 0 || q === "Delete") return "Delete";
+        return q;
+    }
+    readonly property string projectTaskLine: {
+        var proj = (project && project.trim() !== "") ? project.trim() : i18n.dtr("ubtms", "No Project");
+        var inst = (instance && instance.trim() !== "") ? " (" + instance.trim() + ")" : "";
+        var tsk = (typeof task === "string" && task.trim() !== "") ? " / " + task.trim() : "";
+        return proj + inst + tsk;
+    }
+    readonly property string metaSummaryLine: {
+        var who = (user && user.trim() !== "") ? user.trim() : i18n.dtr("ubtms", "Unknown User");
+        var when = date ? " \u00b7 " + date : "";
+        var quad = normalizedQuadrant ? " \u00b7 " + normalizedQuadrant : "";
+        return who + when + quad;
+    }
+    readonly property string settledStatusText: {
+        if (timer_on) return timer_paused ? i18n.dtr("ubtms", "Paused") : i18n.dtr("ubtms", "Running");
+        if (status === "draft") return i18n.dtr("ubtms", "Draft");
+        if (status === "saved" || accountId === 0 || instance === "Local" || instance === "local") return i18n.dtr("ubtms", "Saved");
+        return i18n.dtr("ubtms", "Synced");
+    }
+    readonly property color settledStatusColor: {
+        if (timer_on) return LomiriColors.orange;
+        if (status === "draft") return "#F59E0B";
+        return LomiriColors.green;
+    }
 
     signal editRequested(int recordId)
     signal viewRequested(int recordId)
     signal deleteRequested(int recordId)
     signal refresh
 
+    function syncTimerState() {
+        var activeId = TimerService.getActiveTimesheetId();
+        if (recordId > 0 && TimerService.isRunning() && recordId === activeId) {
+            _syncedFromTimerService = true;
+            timer_on = true;
+            timer_paused = TimerService.isPaused();
+            liveElapsedTime = TimerService.getElapsedTime();
+        } else if (_syncedFromTimerService || (timer_on && TimerService.isRunning() && recordId !== activeId)) {
+            _syncedFromTimerService = false;
+            timer_on = false;
+            timer_paused = false;
+            liveElapsedTime = "";
+        }
+    }
+
+    function _notifyGlobalTimer() {
+        if (typeof globalTimerWidget !== "undefined" && globalTimerWidget && typeof globalTimerWidget.refreshDisplay === "function") {
+            globalTimerWidget.refreshDisplay();
+        }
+    }
+
+    function _showError(titleText, msgText) {
+        if (typeof notifPopup !== "undefined" && notifPopup) {
+            notifPopup.open(titleText, msgText, "error");
+        }
+    }
+
     function play_pause_workflow() {
-        if (recordId === TimerService.getActiveTimesheetId()) {
-            if (TimerService.isRunning() && !TimerService.isPaused()) {
-                // If running and not paused, pause it
+        var result = null;
+        if (recordId === TimerService.getActiveTimesheetId() && TimerService.isRunning()) {
+            if (!TimerService.isPaused()) {
                 TimerService.pause();
-            } else if (TimerService.isPaused()) {
-                // If paused, resume it
-                const result = TimerService.start(recordId);
-                if (!result.success) {
-                    notifPopup.open("Error", result.error, "error");
+            } else {
+                result = TimerService.start(recordId);
+                if (result && !result.success) {
+                    _showError("Error", result.error);
                 }
             }
         } else {
-            // Start this timesheet, pausing any other running one
-            const result = TimerService.start(recordId);
-            if (!result.success) {
-                notifPopup.open("Error", result.error, "error");
+            result = TimerService.start(recordId);
+            if (result && !result.success) {
+                _showError("Error", result.error);
             }
         }
+        syncTimerState();
+        _notifyGlobalTimer();
     }
 
     function stop_workflow() {
@@ -83,6 +166,8 @@ ListItem {
             if (accountId === 0 || instance === "Local" || instance === "local") {
                 Timesheet.markTimesheetAsSavedById(recordId);
             }
+            syncTimerState();
+            _notifyGlobalTimer();
             timesheetItem.refresh();
         }
     }
@@ -90,45 +175,52 @@ ListItem {
     function save_workflow() {
         if (TimerService.isRunning() && (recordId === TimerService.getActiveTimesheetId())) {
             TimerService.stop();
+            syncTimerState();
+            _notifyGlobalTimer();
         }
         const result = Timesheet.markTimesheetAsReadyById(recordId);
         if (result.success) {
-            if (accountId === 0 || instance === "Local" || instance === "local") {
-                notifPopup.open("Saved", "Timesheet has been saved successfully", "success");
-            } else {
-                notifPopup.open("Success", "Timesheet is now ready to be synced to Odoo", "success");
-                if (accountId > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
-                    mainView.triggerDebouncedSync(accountId, "account.analytic.line", recordId);
+            if (typeof notifPopup !== "undefined" && notifPopup) {
+                if (accountId === 0 || instance === "Local" || instance === "local") {
+                    notifPopup.open("Saved", "Timesheet has been saved successfully", "success");
+                } else {
+                    notifPopup.open("Success", "Timesheet is now ready to be synced to Odoo", "success");
+                    if (accountId > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
+                        mainView.triggerDebouncedSync(accountId, "account.analytic.line", recordId);
+                    }
                 }
             }
             timesheetItem.refresh();
         } else {
-            notifPopup.open("Update needed", result.error || "Both Project and Task must be selected before syncing", "error");
+            _showError("Update needed", result.error || "Both Project and Task must be selected before syncing");
         }
     }
 
-    Connections {
-        target: globalTimerWidget
+    Component.onCompleted: syncTimerState()
+    onRecordIdChanged: syncTimerState()
+    onTimer_onChanged: {
+        if (timer_on && recordId > 0 && TimerService.isRunning() && recordId === TimerService.getActiveTimesheetId()) {
+            liveElapsedTime = TimerService.getElapsedTime();
+        } else if (!timer_on) {
+            liveElapsedTime = "";
+        }
+    }
 
-        onTimerStopped: {
-            timer_on = false;
-            timer_paused = false;
-        }
-        onTimerStarted: {
-            if (recordId === TimerService.getActiveTimesheetId()) {
-                timer_on = true;
-            }
-        }
-        onTimerPaused: {
-            if (recordId === TimerService.getActiveTimesheetId()) {
-                timer_paused = true;
-            }
-        }
-        onTimerResumed: {
-            if (recordId === TimerService.getActiveTimesheetId()) {
-                timer_paused = false;
-            }
-        }
+    Timer {
+        id: liveSecondTimer
+        interval: 1000
+        repeat: true
+        running: timesheetItem.timer_on && !timesheetItem.timer_paused && timesheetItem.recordId > 0 && timesheetItem.recordId === TimerService.getActiveTimesheetId()
+        onTriggered: timesheetItem.syncTimerState()
+    }
+
+    Connections {
+        target: typeof globalTimerWidget !== "undefined" ? globalTimerWidget : null
+
+        onTimerStopped: syncTimerState()
+        onTimerStarted: syncTimerState()
+        onTimerPaused: syncTimerState()
+        onTimerResumed: syncTimerState()
     }
 
     leadingActions: ListItemActions {
@@ -149,15 +241,13 @@ ListItem {
             Action {
                 id: playpauseaction
                 iconSource: {
-                    if (recordId === TimerService.getActiveTimesheetId()) {
-                        if (TimerService.isPaused()) {
-                            return "../../../images/play.png";
-                        } else {
-                            return "../../../images/pause.png";
-                        }
-                    } else {
-                        return "../../../images/play.png";
+                    if (timesheetItem.timer_on && !timesheetItem.timer_paused) {
+                        return "../../../images/pause.png";
                     }
+                    if (recordId === TimerService.getActiveTimesheetId() && TimerService.isRunning() && !TimerService.isPaused()) {
+                        return "../../../images/pause.png";
+                    }
+                    return "../../../images/play.png";
                 }
                 visible: recordId > 0
                 text: i18n.dtr("ubtms", "update Timesheet")
@@ -168,7 +258,7 @@ ListItem {
             Action {
                 id: startstopaction
                 iconSource: "../../../images/stop.png"
-                visible: ((recordId === TimerService.getActiveTimesheetId()) && (TimerService.isRunning()))
+                visible: timesheetItem.timer_on || ((recordId === TimerService.getActiveTimesheetId()) && (TimerService.isRunning()))
                 text: i18n.dtr("ubtms", "update Timesheet")
                 onTriggered: {
                     stop_workflow();
@@ -176,7 +266,7 @@ ListItem {
             },
             Action {
                 id: readyAction
-                visible: (recordId !== TimerService.getActiveTimesheetId()) && status !== "saved" && status !== "updated" && status !== "synced" && (accountId > 0 || (accountId < 0 && instance !== "Local" && instance !== "local"))
+                visible: !timesheetItem.timer_on && (recordId !== TimerService.getActiveTimesheetId()) && status !== "saved" && status !== "updated" && status !== "synced" && (accountId > 0 || (accountId < 0 && instance !== "Local" && instance !== "local"))
                 iconName: "tick"
                 text: i18n.dtr("ubtms", "Mark Ready for Sync")
                 onTriggered: {
@@ -189,162 +279,172 @@ ListItem {
     clip: true
 
     Rectangle {
-        anchors.fill: parent
-        color: "transparent"
+        id: coloripalletwidget
+        objectName: "accentBar"
+        visible: timesheetItem.hasAccentColor
+        anchors.left: parent.left
+        anchors.leftMargin: units.gu(0.6)
+        anchors.top: parent.top
+        anchors.topMargin: units.gu(1.2)
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: units.gu(1.2)
+        width: units.dp(3.5)
+        radius: units.dp(1.75)
+        color: timesheetItem.accentColor
+    }
 
-        // subtle color fade on the left
-        Rectangle {
-            id: coloripalletwidget
-            width: parent.width * 0.025
-            height: parent.height
-            anchors.left: parent.left
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop {
-                    position: 0.0
-                    color: Utils.getColorFromOdooIndex(colorPallet)
-                }
-                GradientStop {
-                    position: 1.0
-                    color: Qt.rgba(Utils.getColorFromOdooIndex(colorPallet).r, Utils.getColorFromOdooIndex(colorPallet).g, Utils.getColorFromOdooIndex(colorPallet).b, 0.0)
-                }
-            }
-        }
+    ListItemLayout {
+        id: itemLayout
+        objectName: "timesheetItemLayout"
+        anchors.left: parent.left
+        anchors.right: parent.right
+        padding.top: units.gu(1.3)
+        padding.bottom: units.gu(1.3)
 
-        // Animated dot
-        Rectangle {
-            id: indicator
-            width: units.gu(2)
-            height: units.gu(2)
-            radius: units.gu(1)
-            color: timer_on ? "#ffa500" : "transparent"
-            anchors.left: coloripalletwidget.right
-            anchors.leftMargin: units.gu(0.5)
-            anchors.verticalCenter: parent.verticalCenter
-            visible: timer_on
-            SequentialAnimation on opacity {
-                loops: Animation.Infinite
-                running: indicator.visible
-                NumberAnimation {
-                    from: 0.3
-                    to: 1
-                    duration: 800
-                    easing.type: Easing.InOutQuad
-                }
-                NumberAnimation {
-                    from: 1
-                    to: 0.3
-                    duration: 800
-                    easing.type: Easing.InOutQuad
-                }
-            }
-        }
+        title.text: (name && name.trim() !== "") ? name : i18n.dtr("ubtms", "No Description")
+        title.textFormat: Text.PlainText
+        title.font.weight: timer_on ? Font.Bold : Font.DemiBold
+        title.maximumLineCount: 1
+        title.elide: Text.ElideRight
+        title.color: timer_on ? LomiriColors.orange : theme.palette.normal.backgroundText
 
+        subtitle.text: timesheetItem.projectTaskLine
+        subtitle.textFormat: Text.PlainText
+        subtitle.maximumLineCount: 1
+        subtitle.elide: Text.ElideRight
+        subtitle.color: theme.palette.normal.backgroundSecondaryText
 
-        Row {
-            anchors.left: indicator.right
-            anchors.right: parent.right
-            anchors.leftMargin: units.gu(0.5)
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: units.gu(1)
+        summary.text: timesheetItem.metaSummaryLine
+        summary.textFormat: Text.PlainText
+        summary.maximumLineCount: 1
+        summary.elide: Text.ElideRight
 
-            
-            // Left Column
-            Column {
-                width: parent.width * 0.6  // Reduced from 0.65 to account for color bar and indicator
-                spacing: units.gu(0.5)
-                
+        Item {
+            SlotsLayout.position: SlotsLayout.Trailing
+            width: trailingColumn.implicitWidth
+            height: trailingColumn.implicitHeight
 
-                Text {
-                    text: {
-                        var t = Utils.truncateText(name, 30);
-                        return t !== "" ? t : "No Description";
+            ColumnLayout {
+                id: trailingColumn
+                spacing: units.gu(0.45)
+
+                RowLayout {
+                    Layout.alignment: Qt.AlignRight
+                    spacing: units.gu(0.55)
+
+                    Label {
+                        id: timeDisplayLabel
+                        objectName: "timeDisplayLabel"
+                        Layout.alignment: Qt.AlignVCenter
+                        text: timesheetItem.displayedTimeText
+                        textSize: Label.Medium
+                        font.bold: true
+                        color: timesheetItem.timer_on
+                            ? LomiriColors.orange
+                            : theme.palette.normal.backgroundText
                     }
-                    textFormat: Text.PlainText
-                    font.pixelSize: units.gu(AppConst.FontSizes.ListHeading)
-                    elide: Text.ElideRight
-                    width: parent.width
-                    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#222"
+
+                    Item {
+                        id: inlinePlayPauseButton
+                        objectName: "inlinePlayPauseButton"
+                        z: 2
+                        visible: timesheetItem.isPlayPauseInlineVisible
+                        Layout.preferredWidth: units.gu(2.8)
+                        Layout.preferredHeight: units.gu(2.8)
+                        Layout.alignment: Qt.AlignVCenter
+
+                        Icon {
+                            id: inlinePlayPauseIcon
+                            objectName: "inlinePlayPauseIcon"
+                            anchors.centerIn: parent
+                            width: units.gu(1.9)
+                            height: units.gu(1.9)
+                            name: (timesheetItem.timer_on && !timesheetItem.timer_paused)
+                                ? "media-playback-pause"
+                                : "media-playback-start"
+                            color: timesheetItem.timer_on
+                                ? LomiriColors.orange
+                                : theme.palette.normal.backgroundText
+                        }
+
+                        MouseArea {
+                            objectName: "inlinePlayPauseMouseArea"
+                            anchors.fill: parent
+                            anchors.margins: -units.gu(0.8)
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: play_pause_workflow()
+                        }
+                    }
                 }
 
-                Text {
-                    text: (project ? Utils.truncateText(project, 30) + (instance ? " (" + instance + ")" : "") : "No Project" + (instance ? " (" + instance + ")" : ""))
-                    font.pixelSize: units.gu(AppConst.FontSizes.ListSubHeading)
-                    elide: Text.ElideRight
-                    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#222"
-                }
-                Text {
-                    text: (typeof task === "string" && task.trim() !== "") ? Utils.truncateText(task, 30) : "No Task"
-                    font.pixelSize: units.gu(AppConst.FontSizes.ListSubHeading)
-                    elide: Text.ElideRight
-                    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#222"
-                }
-                Text {
-                    text: (user ? user : "Unknown User")
-                    font.pixelSize: units.gu(AppConst.FontSizes.ListSubHeading)
-                    elide: Text.ElideRight
-                    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#222"
-                }
-            }
+                RowLayout {
+                    Layout.alignment: Qt.AlignRight
+                    spacing: units.gu(0.45)
 
-            // Right Column
-            Column {
-                width: parent.width * 0.3  // Increased from 0.25 to account for layout changes
-                spacing: units.gu(0.5)
-                anchors.verticalCenter: parent.verticalCenter
+                    Label {
+                        id: draftIndicator
+                        objectName: "draftIndicator"
+                        visible: hasDraft
+                        Layout.alignment: Qt.AlignVCenter
+                        text: i18n.dtr("ubtms", "DRAFT")
+                        textSize: Label.XSmall
+                        font.bold: true
+                        color: LomiriColors.orange
+                    }
+
+                    SyncStatusBadge {
+                        id: pendingSyncIndicator
+                        Layout.alignment: Qt.AlignVCenter
+                        accountId: timesheetItem.accountId
+                        modelName: "account.analytic.line"
+                        localId: timesheetItem.recordId
+                        rawStatus: timesheetItem.status
+                        hasDraft: timesheetItem.hasDraft
+                    }
+
+                    RowLayout {
+                        id: settledStatusRow
+                        objectName: "settledStatusRow"
+                        visible: !hasDraft && !pendingSyncIndicator.visible
+                        Layout.alignment: Qt.AlignVCenter
+                        spacing: units.gu(0.45)
 
                         Rectangle {
-    id: draftIndicator
-    visible: hasDraft
-    width: draftLabel.width + units.gu(1.2)
-    height: units.gu(2)
-    radius: height / 2
-    color: "#FFF3E0"
-    border.color: "#FF9800"
-    border.width: units.gu(0.15)
-anchors.right: parent.right
+                            id: indicator
+                            Layout.preferredWidth: units.dp(6)
+                            Layout.preferredHeight: units.dp(6)
+                            Layout.alignment: Qt.AlignVCenter
+                            radius: width / 2
+                            color: timesheetItem.settledStatusColor
 
-    
-    Text {
-        id: draftLabel
-        text: i18n.dtr("ubtms", "DRAFT")
-        font.pixelSize: units.gu(1.1)
-        font.bold: true
-        color: "#F57C00"
-        anchors.centerIn: parent
-    }
-}
+                            SequentialAnimation on opacity {
+                                loops: Animation.Infinite
+                                running: timesheetItem.timer_on && !timesheetItem.timer_paused
+                                NumberAnimation {
+                                    from: 0.35
+                                    to: 1.0
+                                    duration: 750
+                                    easing.type: Easing.InOutQuad
+                                }
+                                NumberAnimation {
+                                    from: 1.0
+                                    to: 0.35
+                                    duration: 750
+                                    easing.type: Easing.InOutQuad
+                                }
+                            }
+                        }
 
-                SyncStatusBadge {
-                    id: pendingSyncIndicator
-                    accountId: timesheetItem.accountId
-                    modelName: "account.analytic.line"
-                    localId: timesheetItem.recordId
-                    rawStatus: timesheetItem.status
-                    hasDraft: timesheetItem.hasDraft
-                    anchors.right: parent.right
-                }
-
-                Text {
-                    text: spentHours + " H"
-                    font.pixelSize: units.gu(AppConst.FontSizes.ListSubSubHeading)
-                    horizontalAlignment: Text.AlignRight
-                    width: parent.width
-                    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#222"
-                }
-
-                Text {
-                    text: date
-                    font.pixelSize: units.gu(AppConst.FontSizes.ListSubSubHeading)
-                    horizontalAlignment: Text.AlignRight
-                    width: parent.width
-                    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#222"
-                }
-
-                EHowerIndicator {
-                    quadrantKey: quadrant
-                    horizontalAlignment: Text.AlignRight
-                    width: parent.width
+                        Label {
+                            Layout.alignment: Qt.AlignVCenter
+                            text: timesheetItem.settledStatusText
+                            textSize: Label.XSmall
+                            font.bold: timesheetItem.timer_on
+                            color: timesheetItem.timer_on
+                                ? LomiriColors.orange
+                                : theme.palette.normal.backgroundSecondaryText
+                        }
+                    }
                 }
             }
         }

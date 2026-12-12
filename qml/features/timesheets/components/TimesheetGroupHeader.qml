@@ -10,7 +10,7 @@ import Lomiri.Components 1.3
 Item {
     id: root
     width: parent ? parent.width : units.gu(45)
-    implicitHeight: units.gu(5.6)
+    implicitHeight: units.gu(5.0)
     height: implicitHeight
 
     property string groupKey: ""
@@ -34,74 +34,63 @@ Item {
         return "folder-symbolic";
     }
 
-    Rectangle {
+    ListItem {
         anchors.fill: parent
-        anchors.leftMargin: units.gu(1)
-        anchors.rightMargin: units.gu(1)
-        anchors.topMargin: units.gu(0.4)
-        anchors.bottomMargin: units.gu(0.3)
-        radius: units.gu(0.9)
-        color: root.isDark ? "#28282C" : "#F0F2F5"
-        border.width: units.dp(1)
-        border.color: root.isDark ? "#3A3A3E" : "#DCDFE4"
+        height: root.height
+        color: root.isDark ? "#1C1C1F" : "#F5F5F7"
+        highlightColor: Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, 0.10)
+        divider.visible: true
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: units.gu(1.2)
-            anchors.rightMargin: units.gu(1.2)
-            spacing: units.gu(1)
+            anchors.leftMargin: units.gu(2.0)
+            anchors.rightMargin: units.gu(2.0)
+            spacing: units.gu(0.9)
 
             Icon {
                 name: root.groupIconName
-                width: units.gu(2.2)
-                height: units.gu(2.2)
-                color: "#FF6B35"
+                width: units.gu(1.9)
+                height: units.gu(1.9)
+                color: LomiriColors.orange
             }
 
             Label {
                 Layout.fillWidth: true
                 text: root.groupTitle
-                font.pixelSize: units.gu(1.6)
-                font.bold: true
-                color: root.isDark ? "#FFFFFF" : "#222222"
+                textFormat: Text.PlainText
+                textSize: Label.Small
+                font.weight: Font.DemiBold
+                color: theme.palette.normal.backgroundText
                 elide: Text.ElideRight
             }
 
-            Rectangle {
-                width: countText.implicitWidth + units.gu(1.4)
-                height: units.gu(2.6)
-                radius: height / 2
-                color: root.isDark ? "#3A3A3F" : "#E1E4E8"
+            Label {
+                text: String(root.itemCount)
+                textSize: Label.Small
+                color: theme.palette.normal.backgroundSecondaryText
+            }
 
-                Label {
-                    id: countText
-                    anchors.centerIn: parent
-                    text: String(root.itemCount)
-                    font.pixelSize: units.gu(1.25)
-                    font.bold: true
-                    color: root.isDark ? "#D1D1D6" : "#444444"
-                }
+            Label {
+                text: "\u00b7"
+                textSize: Label.Small
+                color: theme.palette.normal.backgroundSecondaryText
             }
 
             Label {
                 text: root.totalHours + " H"
-                font.pixelSize: units.gu(1.5)
+                textSize: Label.Small
                 font.bold: true
-                color: "#FF6B35"
+                color: LomiriColors.orange
             }
 
             Icon {
                 name: root.isExpanded ? "go-down" : "go-next"
-                width: units.gu(2)
-                height: units.gu(2)
-                color: root.isDark ? "#AEAEB2" : "#666666"
+                width: units.gu(1.7)
+                height: units.gu(1.7)
+                color: theme.palette.normal.backgroundSecondaryText
             }
         }
 
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.toggled(root.groupKey)
-        }
+        onClicked: root.toggled(root.groupKey)
     }
 }
