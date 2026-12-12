@@ -8,6 +8,7 @@ var _menuItems = [
     { textKey: "All Tasks", iconName: "view-list-symbolic", iconColor: "#1abc9c", pageUrl: "features/tasks/pages/Task_Page.qml", pageNum: 3 },
     { textKey: "Projects", iconName: "folder-symbolic", iconColor: "#9b59b6", pageUrl: "features/projects/pages/Project_Page.qml", pageNum: 4 },
     { textKey: "Project Updates", iconName: "history", iconColor: "#f39c12", pageUrl: "features/updates/pages/Updates_Page.qml", pageNum: 5 },
+    { textKey: "Unsaved Drafts", iconName: "edit", iconColor: "#e67e22", pageUrl: "app/pages/DraftsPage.qml", pageNum: 8 },
     { textKey: "About Us", iconName: "info", iconColor: "#2980b9", pageUrl: "app/pages/AboutPage.qml", pageNum: 7 },
     { textKey: "Settings", iconName: "settings", iconColor: "#7f8c8d", pageUrl: "features/settings/pages/Settings_Page.qml", pageNum: 6, showDivider: false }
 ];
@@ -41,6 +42,8 @@ function resolvePageKey(pageNum, pageUrl) {
         return "settings";
     if (pageNum === 7)
         return "about";
+    if (pageNum === 8)
+        return "drafts";
     return "dynamic";
 }
 

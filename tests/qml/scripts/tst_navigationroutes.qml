@@ -13,11 +13,11 @@ Item {
         function test_menuItemsIntegrity() {
             var items = NavigationRoutes.menuItems();
             verify(Array.isArray(items));
-            compare(items.length, 9);
+            compare(items.length, 10);
 
             var expectedKeys = [
                 "Dashboard", "Timesheet", "Activities", "My Tasks",
-                "All Tasks", "Projects", "Project Updates", "About Us", "Settings"
+                "All Tasks", "Projects", "Project Updates", "Unsaved Drafts", "About Us", "Settings"
             ];
 
             for (var i = 0; i < items.length; i++) {
@@ -34,7 +34,7 @@ Item {
             var items1 = NavigationRoutes.menuItems();
             items1.pop(); // Modify returned array
             var items2 = NavigationRoutes.menuItems();
-            compare(items2.length, 9); // Original must not be modified
+            compare(items2.length, 10); // Original must not be modified
         }
 
         function test_resolvePageKey() {
@@ -51,9 +51,10 @@ Item {
             compare(NavigationRoutes.resolvePageKey(5, ""), "updates");
             compare(NavigationRoutes.resolvePageKey(6, ""), "settings");
             compare(NavigationRoutes.resolvePageKey(7, ""), "about");
+            compare(NavigationRoutes.resolvePageKey(8, ""), "drafts");
 
             // Unknown page numbers fall back to "dynamic"
-            compare(NavigationRoutes.resolvePageKey(8, ""), "dynamic");
+            compare(NavigationRoutes.resolvePageKey(9, ""), "dynamic");
             compare(NavigationRoutes.resolvePageKey(-1, ""), "dynamic");
             compare(NavigationRoutes.resolvePageKey(99, ""), "dynamic");
         }

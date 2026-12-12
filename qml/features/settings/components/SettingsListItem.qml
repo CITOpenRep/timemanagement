@@ -52,6 +52,7 @@ Item {
     property bool showDivider: true
     property bool active: false
     property bool collapsed: false
+    property int badgeCount: 0
 
     signal clicked()
 
@@ -106,7 +107,7 @@ Item {
             // Label
             Item {
                 visible: !root.collapsed
-                width: root.collapsed ? 0 : (parent.width - units.gu(4) - units.gu(3) - units.gu(6))
+                width: root.collapsed ? 0 : Math.max(0, parent.width - units.gu(4) - units.gu(3) - units.gu(6) - (draftBadge.visible ? (draftBadge.width + parent.spacing) : 0))
                 height: parent.height
 
                 Text {
@@ -116,6 +117,25 @@ Item {
                     color: root.textColor
                     elide: Text.ElideRight
                     width: parent.width
+                }
+            }
+
+            Rectangle {
+                id: draftBadge
+                visible: !root.collapsed && root.badgeCount > 0
+                width: Math.max(units.gu(2.6), badgeText.implicitWidth + units.gu(1.2))
+                height: units.gu(2.4)
+                radius: height / 2
+                color: LomiriColors.orange
+                anchors.verticalCenter: parent.verticalCenter
+
+                Label {
+                    id: badgeText
+                    anchors.centerIn: parent
+                    text: String(root.badgeCount)
+                    textSize: Label.XSmall
+                    font.bold: true
+                    color: "white"
                 }
             }
 

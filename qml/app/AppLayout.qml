@@ -196,6 +196,10 @@ AdaptivePageLayout {
         id: aboutus_page
     }
 
+    AppPages.DraftsPage {
+        id: drafts_page
+    }
+
     SettingsPages.Settings_Page {
         id: settings_page
     }
@@ -270,6 +274,8 @@ AdaptivePageLayout {
             targetPage = settings_page;
         else if (pageKey === "about")
             targetPage = aboutus_page;
+        else if (pageKey === "drafts")
+            targetPage = drafts_page;
 
         if (targetPage !== null) {
             apLayout.currentPage = targetPage;
@@ -347,6 +353,10 @@ AdaptivePageLayout {
             break;
         case 7:
             currentPage = aboutus_page;
+            thirdPage = null;
+            break;
+        case 8:
+            currentPage = drafts_page;
             thirdPage = null;
             break;
         }

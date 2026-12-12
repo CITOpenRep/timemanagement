@@ -68,5 +68,34 @@ Item {
             tryCompare(testInfoBar, "visible", false, 500);
             compare(closedSpy.count, 1);
         }
+
+        function test_actionButtonTriggersCallback() {
+            var invoked = false;
+            testInfoBar.open("Unsaved drafts", 5000, "Review", function() {
+                invoked = true;
+            });
+            compare(testInfoBar.visible, true);
+            compare(testInfoBar.actionText, "Review");
+
+            var queue = [testInfoBar];
+            var actionArea = null;
+            while (queue.length > 0) {
+                var node = queue.shift();
+                if (!node) continue;
+                if (node.objectName === "infoBarActionArea") {
+                    actionArea = node;
+                    break;
+                }
+                if (node.children) {
+                    for (var i = 0; i < node.children.length; i++) {
+                        queue.push(node.children[i]);
+                    }
+                }
+            }
+            verify(actionArea !== null);
+            mouseClick(actionArea);
+            verify(invoked);
+            compare(testInfoBar.visible, false);
+        }
     }
 }
