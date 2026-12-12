@@ -15,8 +15,8 @@ Item {
     id: root
     width: parent ? parent.width : units.gu(45)
     clip: true
-    visible: expanded || hasAnySummaryBar
-    implicitHeight: (expanded ? drawerRect.height : 0) + (hasAnySummaryBar ? summaryRect.height : 0)
+    visible: expanded
+    implicitHeight: expanded ? drawerRect.height : 0
     height: implicitHeight
 
     property bool expanded: false
@@ -36,8 +36,6 @@ Item {
     readonly property int activeFilterCount: (onlyMyTimesheets ? 1 : 0)
         + (datePreset !== "all" ? 1 : 0)
         + (groupBy !== "none" ? 1 : 0)
-
-    readonly property bool hasAnySummaryBar: activeFilterCount > 0 || searchQuery !== ""
 
     readonly property string activeDateLabel: {
         if (datePreset === "custom" && (customStartDate !== "" || customEndDate !== "")) {
@@ -59,57 +57,25 @@ Item {
         return labels[groupBy] || groupBy;
     }
 
-    readonly property var activeFacets: {
-        var facets = [];
-        var orangeBg = root.isDark ? Qt.rgba(0.91, 0.33, 0.13, 0.25) : "#FFF0EA";
-        var orangeText = root.isDark ? "#FFB396" : "#C84312";
+    readonly property string summaryText: {
+        var parts = [root.totalCount + " • " + root.totalHours + " H"];
         if (root.onlyMyTimesheets) {
-            facets.push({ key: "my", label: i18n.dtr("ubtms", "My Timesheets"), bg: orangeBg, border: "#FF6B35", fg: orangeText });
+            parts.push(i18n.dtr("ubtms", "My Timesheets"));
         }
         if (root.datePreset !== "all") {
-            facets.push({ key: "date", label: root.activeDateLabel, bg: orangeBg, border: "#FF6B35", fg: orangeText });
+            parts.push(root.activeDateLabel);
         }
         if (root.groupBy !== "none") {
-            facets.push({
-                key: "group",
-                label: i18n.dtr("ubtms", "Group: %1").arg(root.activeGroupLabel),
-                bg: root.isDark ? Qt.rgba(0.1, 0.45, 0.85, 0.25) : "#EAF4FF",
-                border: LomiriColors.blue,
-                fg: root.isDark ? "#90C8FF" : LomiriColors.blue
-            });
+            parts.push(i18n.dtr("ubtms", "Group: %1").arg(root.activeGroupLabel));
         }
         if (root.searchQuery !== "") {
-            facets.push({
-                key: "search",
-                label: "\"" + root.searchQuery + "\"",
-                bg: root.isDark ? "#333336" : "#EFEFF4",
-                border: root.isDark ? "#555" : "#C7C7CC",
-                fg: root.isDark ? "#E5E5EA" : "#333333"
-            });
+            parts.push("\"" + root.searchQuery + "\"");
         }
-        return facets;
+        return parts.join(" • ");
     }
 
     signal filterStateChanged()
-    signal clearSearchRequested()
     signal clearAllRequested()
-
-    function dismissFacet(facetKey) {
-        if (facetKey === "my") {
-            onlyMyTimesheets = false;
-            filterStateChanged();
-        } else if (facetKey === "date") {
-            datePreset = "all";
-            customStartDate = "";
-            customEndDate = "";
-            filterStateChanged();
-        } else if (facetKey === "group") {
-            groupBy = "none";
-            filterStateChanged();
-        } else if (facetKey === "search") {
-            clearSearchRequested();
-        }
-    }
 
     function currentDateBounds() {
         if (datePreset === "custom") {
@@ -323,87 +289,6 @@ Item {
                 width: parent.width
                 height: units.dp(1)
                 color: root.isDark ? "#3A3A3D" : "#DCDCE0"
-            }
-        }
-
-        // Active Odoo-style facet chips + aggregate total strip
-        Rectangle {
-            id: summaryRect
-            width: parent.width
-            visible: root.hasAnySummaryBar
-            height: root.hasAnySummaryBar ? units.gu(4.6) : 0
-            color: root.isDark ? "#1C1C1E" : "#FAFAFC"
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: units.gu(1.2)
-                anchors.rightMargin: units.gu(1.2)
-                spacing: units.gu(1)
-
-                Flickable {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    contentWidth: facetRow.implicitWidth
-                    contentHeight: height
-                    clip: true
-                    flickableDirection: Flickable.HorizontalFlick
-
-                    Row {
-                        id: facetRow
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: units.gu(0.7)
-
-                        Repeater {
-                            model: root.activeFacets
-                            delegate: Rectangle {
-                                width: facetLabel.implicitWidth + units.gu(3.2)
-                                height: units.gu(3.1)
-                                radius: height / 2
-                                color: modelData.bg
-                                border.width: units.dp(1)
-                                border.color: modelData.border
-
-                                Row {
-                                    anchors.centerIn: parent
-                                    spacing: units.gu(0.6)
-                                    Label {
-                                        id: facetLabel
-                                        text: modelData.label
-                                        font.pixelSize: units.gu(1.3)
-                                        color: modelData.fg
-                                    }
-                                    Icon {
-                                        name: "close"
-                                        width: units.gu(1.4)
-                                        height: units.gu(1.4)
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        color: modelData.fg
-                                    }
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    onClicked: root.dismissFacet(modelData.key)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Aggregate entry count and hours
-                Label {
-                    text: root.totalCount + " • " + root.totalHours + " H"
-                    font.pixelSize: units.gu(1.3)
-                    font.bold: true
-                    color: root.isDark ? "#D1D1D6" : "#555555"
-                }
-            }
-
-            Rectangle {
-                anchors.bottom: parent.bottom
-                width: parent.width
-                height: units.dp(1)
-                color: root.isDark ? "#2C2C2E" : "#E5E5EA"
             }
         }
     }

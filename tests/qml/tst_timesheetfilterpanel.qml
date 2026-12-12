@@ -31,12 +31,6 @@ MainView {
     }
 
     SignalSpy {
-        id: clearSearchSpy
-        target: panel
-        signalName: "clearSearchRequested"
-    }
-
-    SignalSpy {
         id: clearAllSpy
         target: panel
         signalName: "clearAllRequested"
@@ -64,56 +58,33 @@ MainView {
             panel.totalHours = "0:00";
 
             filterChangedSpy.clear();
-            clearSearchSpy.clear();
             clearAllSpy.clear();
             groupToggleSpy.clear();
         }
 
-        function test_initialAndActiveCounts() {
+        function test_initialAndSummaryText() {
             compare(panel.activeFilterCount, 0);
-            compare(panel.hasAnySummaryBar, false);
+            compare(panel.summaryText, "0 • 0:00 H");
+
+            panel.totalCount = 495;
+            panel.totalHours = "2810:10";
+            compare(panel.summaryText, "495 • 2810:10 H");
 
             panel.onlyMyTimesheets = true;
             compare(panel.activeFilterCount, 1);
-            compare(panel.hasAnySummaryBar, true);
+            compare(panel.summaryText, "495 • 2810:10 H • My Timesheets");
 
             panel.selectDatePreset("last_month");
             compare(panel.activeFilterCount, 2);
             compare(filterChangedSpy.count, 1);
 
-            panel.groupBy = "month";
+            panel.groupBy = "task";
             compare(panel.activeFilterCount, 3);
-            compare(panel.activeFacets.length, 3);
+            compare(panel.summaryText, "495 • 2810:10 H • My Timesheets • Last Month • Group: Task");
 
             panel.searchQuery = "review";
-            compare(panel.activeFacets.length, 4);
-        }
+            compare(panel.summaryText, "495 • 2810:10 H • My Timesheets • Last Month • Group: Task • \"review\"");
 
-        function test_dismissFacetsAndResetAll() {
-            panel.onlyMyTimesheets = true;
-            panel.datePreset = "this_week";
-            panel.groupBy = "project";
-            panel.searchQuery = "bugfix";
-            compare(panel.activeFacets.length, 4);
-
-            panel.dismissFacet("my");
-            compare(panel.onlyMyTimesheets, false);
-            compare(filterChangedSpy.count, 1);
-
-            panel.dismissFacet("date");
-            compare(panel.datePreset, "all");
-            compare(filterChangedSpy.count, 2);
-
-            panel.dismissFacet("group");
-            compare(panel.groupBy, "none");
-            compare(filterChangedSpy.count, 3);
-
-            panel.dismissFacet("search");
-            compare(clearSearchSpy.count, 1);
-
-            panel.onlyMyTimesheets = true;
-            panel.datePreset = "today";
-            panel.groupBy = "year";
             panel.resetOdooFilters();
             compare(panel.onlyMyTimesheets, false);
             compare(panel.datePreset, "all");
@@ -143,18 +114,14 @@ MainView {
             wait(50);
             compare(panel.visible, true);
             verify(panel.height > units.gu(15), "Expanded drawer should expand panel height, got " + panel.height);
-            var openHeight = panel.height;
 
             panel.onlyMyTimesheets = true;
             panel.expanded = false;
             wait(50);
-            compare(panel.visible, true);
-            verify(panel.height > 0 && panel.height < openHeight, "Summary strip should remain visible when filter active");
-
-            panel.resetOdooFilters();
-            wait(50);
             compare(panel.visible, false);
             compare(panel.height, 0);
+
+            panel.resetOdooFilters();
         }
     }
 }

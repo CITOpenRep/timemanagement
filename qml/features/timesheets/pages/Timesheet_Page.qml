@@ -65,6 +65,7 @@ Page {
 
     // Loading state property
     property bool isLoading: false
+    property bool hasLoaded: false
 
     // Pagination properties
     property int pageSize: 30
@@ -96,7 +97,17 @@ Page {
         id: timesheetsheader
         title: filterByTask ? i18n.dtr("ubtms", "Timesheets") + " - " + taskName : timesheets.title
         contents: HeaderTitleWithSync {
+            objectName: "timesheetHeaderTitleWithSync"
             title: timesheetsheader.title
+            subtitle: filterPanel.summaryText
+            showNormalSubtitle: timesheets.hasLoaded && filterPanel.summaryText !== ""
+
+            MouseArea {
+                objectName: "timesheetHeaderSubtitleTapArea"
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: filterPanel.expanded = !filterPanel.expanded
+            }
         }
         StyleHints {
             foregroundColor: "white"
@@ -242,11 +253,6 @@ Page {
         searchQuery: timesheets.currentSearchQuery
         onFilterStateChanged: {
             timesheets.groupPageLimits = ({});
-            fetch_timesheets_list();
-        }
-        onClearSearchRequested: {
-            timesheets.currentSearchQuery = "";
-            timesheetListHeader.searchText = "";
             fetch_timesheets_list();
         }
         onClearAllRequested: {
@@ -432,6 +438,7 @@ Page {
             hasMoreItems = res.hasMore;
         }
 
+        hasLoaded = true;
         isLoading = false;
         isLoadingMore = false;
     }
