@@ -23,7 +23,6 @@
  */
 
 import QtQuick 2.7
-import QtQuick.Layouts 1.3
 import Lomiri.Components 1.3
 
 /**
@@ -51,14 +50,6 @@ Item {
     }
 
     Rectangle {
-        width: units.dp(3.5)
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        color: root.serverChanged ? LomiriColors.orange : LomiriColors.blue
-    }
-
-    Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -66,77 +57,48 @@ Item {
         color: theme.palette.normal.base
     }
 
-    RowLayout {
+    Column {
         id: contentLayout
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        anchors.leftMargin: units.gu(2.0)
+        anchors.leftMargin: units.gu(1.5)
         anchors.rightMargin: units.gu(1.5)
-        spacing: units.gu(1.0)
+        spacing: units.gu(0.25)
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: units.gu(0.25)
-
-            Label {
-                Layout.fillWidth: true
-                text: {
-                    if (root.serverChanged) {
-                        return i18n.dtr("ubtms", "Updated on server since draft saved");
-                    }
-                    return i18n.dtr("ubtms", "Unsaved draft available");
+        Label {
+            width: parent.width
+            text: {
+                if (root.serverChanged) {
+                    return i18n.dtr("ubtms", "Updated on server since draft saved");
                 }
-                textSize: Label.Small
-                font.weight: Font.DemiBold
-                color: root.serverChanged ? LomiriColors.orange : theme.palette.normal.backgroundText
-                elide: Text.ElideRight
+                return i18n.dtr("ubtms", "Unsaved draft available");
             }
-
-            Label {
-                Layout.fillWidth: true
-                text: {
-                    var fieldsText = (root.draftHandler && root.draftHandler.pendingDraftChangedFields && root.draftHandler.pendingDraftChangedFields.length > 0)
-                        ? root.draftHandler.pendingDraftChangedFields.join(", ")
-                        : "";
-                    var updated = (root.draftHandler && root.draftHandler.pendingDraftUpdatedAt)
-                        ? root.draftHandler.pendingDraftUpdatedAt
-                        : "";
-                    if (fieldsText && updated) {
-                        return fieldsText + " · " + updated;
-                    }
-                    return fieldsText || updated || i18n.dtr("ubtms", "Tap Restore to apply draft changes.");
-                }
-                textSize: Label.XSmall
-                color: theme.palette.normal.backgroundSecondaryText
-                elide: Text.ElideRight
-                maximumLineCount: 2
-                wrapMode: Text.Wrap
-            }
+            textSize: Label.Small
+            font.weight: Font.DemiBold
+            color: root.serverChanged ? LomiriColors.orange : theme.palette.normal.backgroundText
+            elide: Text.ElideRight
         }
 
-        Button {
-            objectName: "draftRestoreButton"
-            text: i18n.dtr("ubtms", "Restore")
-            color: LomiriColors.orange
-            Layout.preferredHeight: units.gu(3.6)
-            onClicked: {
-                if (root.draftHandler && typeof root.draftHandler.acceptPendingDraft === "function") {
-                    root.draftHandler.acceptPendingDraft();
+        Label {
+            width: parent.width
+            text: {
+                var fieldsText = (root.draftHandler && root.draftHandler.pendingDraftChangedFields && root.draftHandler.pendingDraftChangedFields.length > 0)
+                    ? root.draftHandler.pendingDraftChangedFields.join(", ")
+                    : "";
+                var updated = (root.draftHandler && root.draftHandler.pendingDraftUpdatedAt)
+                    ? root.draftHandler.pendingDraftUpdatedAt
+                    : "";
+                if (fieldsText && updated) {
+                    return fieldsText + " · " + updated;
                 }
+                return fieldsText || updated || i18n.dtr("ubtms", "Use Restore or Discard in the header.");
             }
-        }
-
-        Button {
-            objectName: "draftDiscardButton"
-            text: i18n.dtr("ubtms", "Discard")
-            color: theme.palette.normal.base
-            Layout.preferredHeight: units.gu(3.6)
-            onClicked: {
-                if (root.draftHandler && typeof root.draftHandler.discardPendingDraft === "function") {
-                    root.draftHandler.discardPendingDraft();
-                }
-            }
+            textSize: Label.XSmall
+            color: theme.palette.normal.backgroundSecondaryText
+            elide: Text.ElideRight
+            maximumLineCount: 2
+            wrapMode: Text.Wrap
         }
     }
 }

@@ -75,7 +75,27 @@ Page {
             }
         ]
 
+        trailingActionBar.numberOfSlots: 4
+        trailingActionBar.delegate: Component {
+            HeaderActionButton {
+                action: modelData
+            }
+        }
         trailingActionBar.actions: [
+            Action {
+                objectName: "draftRestoreAction"
+                iconName: "undo"
+                text: i18n.dtr("ubtms", "Restore")
+                visible: draftHandler.pendingDraftAvailable && draftHandler.enabled
+                onTriggered: draftHandler.acceptPendingDraft()
+            },
+            Action {
+                objectName: "draftDiscardAction"
+                iconName: "delete"
+                text: i18n.dtr("ubtms", "Discard")
+                visible: draftHandler.pendingDraftAvailable && draftHandler.enabled
+                onTriggered: draftHandler.discardPendingDraft()
+            },
             Action {
                 iconName: "tick"
                 visible: !isReadOnly

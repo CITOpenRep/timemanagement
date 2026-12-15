@@ -20,10 +20,38 @@ Item {
         accountId: 1
     }
 
-    DraftRecoveryBanner {
-        id: banner
-        draftHandler: mockHandler
-        width: parent.width
+    Page {
+        id: mockPage
+        anchors.fill: parent
+        header: PageHeader {
+            id: mockHeader
+            title: "Mock Form"
+            trailingActionBar.numberOfSlots: 4
+            trailingActionBar.actions: [
+                Action {
+                    objectName: "draftRestoreAction"
+                    iconName: "undo"
+                    text: "Restore"
+                    visible: mockHandler.pendingDraftAvailable && mockHandler.enabled
+                    onTriggered: mockHandler.acceptPendingDraft()
+                },
+                Action {
+                    objectName: "draftDiscardAction"
+                    iconName: "delete"
+                    text: "Discard"
+                    visible: mockHandler.pendingDraftAvailable && mockHandler.enabled
+                    onTriggered: mockHandler.discardPendingDraft()
+                }
+            ]
+        }
+
+        DraftRecoveryBanner {
+            id: banner
+            draftHandler: mockHandler
+            anchors.top: mockHeader.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+        }
     }
 
     DraftsPage {
@@ -75,9 +103,10 @@ Item {
             compare(banner.visible, true);
             compare(banner.serverChanged, true);
 
-            var restoreBtn = findChildByObjectName(banner, "draftRestoreButton");
-            verify(restoreBtn !== null);
-            mouseClick(restoreBtn);
+            var restoreAction = findChildByObjectName(mockHeader, "draftRestoreAction");
+            verify(restoreAction !== null);
+            compare(restoreAction.visible, true);
+            restoreAction.trigger();
 
             compare(banner.visible, false);
             compare(mockHandler.hasUnsavedChanges, true);
@@ -91,9 +120,10 @@ Item {
             mockHandler.initialize({ description: "Original" });
 
             compare(banner.visible, true);
-            var discardBtn = findChildByObjectName(banner, "draftDiscardButton");
-            verify(discardBtn !== null);
-            mouseClick(discardBtn);
+            var discardAction = findChildByObjectName(mockHeader, "draftDiscardAction");
+            verify(discardAction !== null);
+            compare(discardAction.visible, true);
+            discardAction.trigger();
 
             compare(banner.visible, false);
             compare(DraftManager.getAllDrafts(-1).length, 0);
