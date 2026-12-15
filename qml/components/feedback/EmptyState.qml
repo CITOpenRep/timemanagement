@@ -59,12 +59,20 @@ Item {
 
         Button {
             id: actionButton
-            text: root.actionText
             visible: root.actionText !== ""
+            width: Math.max(units.gu(18), actionLabel.implicitWidth + units.gu(4))
             height: units.gu(5)
             anchors.horizontalCenter: parent.horizontalCenter
             color: LomiriColors.orange
             onClicked: root.actionTriggered()
+
+            Label {
+                id: actionLabel
+                anchors.centerIn: parent
+                text: root.actionText
+                font.weight: Font.DemiBold
+                color: "white"
+            }
         }
     }
 }
