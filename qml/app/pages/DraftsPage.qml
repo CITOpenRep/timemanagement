@@ -24,7 +24,6 @@
 
 import QtQuick 2.7
 import Lomiri.Components 1.3
-import QtQuick.Layouts 1.3
 import "../../components"
 import "../../../models/draft_manager.js" as DraftManager
 import "../navigation/NavigationRoutes.js" as NavigationRoutes
@@ -136,6 +135,12 @@ Page {
             }
         ]
 
+        trailingActionBar.delegate: Component {
+            HeaderActionButton {
+                action: modelData
+            }
+        }
+
         trailingActionBar.actions: [
             Action {
                 objectName: "clearAllDraftsAction"
@@ -175,7 +180,7 @@ Page {
 
         delegate: ListItem {
             id: draftRow
-            height: draftLayout.height + units.dp(1)
+            height: draftLayout.height + (divider.visible ? divider.height : 0)
             divider.visible: true
             highlightColor: Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, 0.14)
 
@@ -193,68 +198,47 @@ Page {
                 id: draftLayout
                 anchors.left: parent.left
                 anchors.right: parent.right
-                padding.top: units.gu(1.2)
-                padding.bottom: units.gu(1.2)
+                padding.top: units.gu(1.4)
+                padding.bottom: units.gu(1.4)
 
                 title.text: model.title
                 title.font.weight: Font.DemiBold
+                title.color: theme.palette.normal.backgroundText
                 title.maximumLineCount: 1
                 title.elide: Text.ElideRight
 
                 subtitle.text: model.typeLabel + " \u00b7 " + model.recordInfo + " \u00b7 " + model.accountName
+                subtitle.color: theme.palette.normal.backgroundSecondaryText
                 subtitle.maximumLineCount: 1
                 subtitle.elide: Text.ElideRight
 
                 summary.text: model.changesSummary + (model.updatedAt ? (" \u00b7 " + model.updatedAt) : "")
+                summary.color: theme.palette.normal.backgroundSecondaryText
                 summary.maximumLineCount: 1
                 summary.elide: Text.ElideRight
 
-                Icon {
+                Rectangle {
                     SlotsLayout.position: SlotsLayout.Leading
-                    width: units.gu(2.4)
-                    height: units.gu(2.4)
-                    name: draftsPage.iconForDraftType(model.draftType)
-                    color: LomiriColors.orange
+                    SlotsLayout.overrideVerticalPositioning: true
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: units.gu(4.2)
+                    height: units.gu(4.2)
+                    radius: units.gu(1)
+                    color: Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, 0.12)
+
+                    Icon {
+                        anchors.centerIn: parent
+                        width: units.gu(2.2)
+                        height: units.gu(2.2)
+                        name: draftsPage.iconForDraftType(model.draftType)
+                        color: LomiriColors.orange
+                    }
                 }
 
-                Item {
+                ProgressionSlot {
                     SlotsLayout.position: SlotsLayout.Trailing
-                    width: trailingRow.implicitWidth
-                    height: trailingRow.implicitHeight
-
-                    RowLayout {
-                        id: trailingRow
-                        spacing: units.gu(0.6)
-
-                        Item {
-                            width: units.gu(3.2)
-                            height: units.gu(3.2)
-                            Layout.alignment: Qt.AlignVCenter
-
-                            Icon {
-                                anchors.centerIn: parent
-                                width: units.gu(1.8)
-                                height: units.gu(1.8)
-                                name: "delete"
-                                color: theme.palette.normal.backgroundSecondaryText
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                anchors.margins: -units.gu(0.6)
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: draftsPage.discardDraft(model.draftId)
-                            }
-                        }
-
-                        Icon {
-                            width: units.gu(1.8)
-                            height: units.gu(1.8)
-                            name: "go-next"
-                            color: theme.palette.normal.backgroundSecondaryText
-                            Layout.alignment: Qt.AlignVCenter
-                        }
-                    }
+                    SlotsLayout.overrideVerticalPositioning: true
+                    anchors.verticalCenter: parent.verticalCenter
                 }
             }
 
