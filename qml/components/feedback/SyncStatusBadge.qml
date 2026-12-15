@@ -53,8 +53,8 @@ Rectangle {
     readonly property bool isError: badgeState === "failed" || badgeState === "conflict"
 
     visible: badgeState !== "none"
-    width: visible ? badgeRow.width + units.gu(1.2) : 0
-    height: visible ? units.gu(2) : 0
+    width: visible ? badgeRow.implicitWidth + units.gu(1.4) : 0
+    height: visible ? Math.max(units.gu(2.2), badgeRow.implicitHeight + units.gu(0.6)) : 0
     radius: height / 2
 
     color: isError
@@ -65,14 +65,14 @@ Rectangle {
 
     Row {
         id: badgeRow
-        spacing: units.gu(0.3)
+        spacing: units.gu(0.45)
         anchors.centerIn: parent
 
         Icon {
             id: badgeIcon
-            name: badge.isError ? "warning" : "sync"
-            width: units.gu(1.2)
-            height: units.gu(1.2)
+            name: badge.isError ? "dialog-warning-symbolic" : "sync"
+            width: units.gu(1.3)
+            height: units.gu(1.3)
             color: badge.isError
                 ? (badge.isDark ? "#FF8A80" : "#C62828")
                 : (badge.isUploading ? (badge.isDark ? "#4FC3F7" : "#0277BD") : "#E65100")
@@ -101,7 +101,7 @@ Rectangle {
                 if (badge.badgeState === "pending") return i18n.dtr("ubtms", "Pending");
                 return "";
             }
-            font.pixelSize: units.gu(1.0)
+            font.pixelSize: units.gu(1.15)
             font.bold: true
             color: badge.isError
                 ? (badge.isDark ? "#FF8A80" : "#C62828")
