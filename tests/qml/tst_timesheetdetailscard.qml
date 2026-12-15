@@ -63,7 +63,9 @@ MainView {
             testCard.status = "";
             testCard.timer_on = false;
             testCard.timer_paused = false;
+            testCard.colorPallet = 0;
             testCard.hasDraft = false;
+            testCard.liveElapsedTime = "";
 
             editRequestedSpy.clear();
             viewRequestedSpy.clear();
@@ -90,7 +92,8 @@ MainView {
             compare(testCard.timer_on, false);
             compare(testCard.timer_paused, false);
             compare(testCard.hasDraft, false);
-            compare(testCard.height, units.gu(12));
+            verify(testCard.height >= units.gu(8));
+            compare(testCard.divider.visible, true);
         }
 
         function test_propertyAssignments() {
@@ -142,6 +145,83 @@ MainView {
             compare(refreshSpy.count, 0);
             testCard.refresh();
             compare(refreshSpy.count, 1);
+        }
+
+        function findChildByObjectName(rootItem, name) {
+            var queue = [rootItem];
+            while (queue.length > 0) {
+                var item = queue.shift();
+                if (!item) continue;
+                if (item.objectName === name) return item;
+                if (item.children) {
+                    for (var i = 0; i < item.children.length; i++) {
+                        queue.push(item.children[i]);
+                    }
+                }
+            }
+            return null;
+        }
+
+        function test_nativeLomiriRowSummaryStatusAndInlinePlayPause() {
+            var layout = findChildByObjectName(testCard, "timesheetItemLayout");
+            var statusRow = findChildByObjectName(testCard, "settledStatusRow");
+            var playBtn = findChildByObjectName(testCard, "inlinePlayPauseButton");
+            var playIcon = findChildByObjectName(testCard, "inlinePlayPauseIcon");
+            var draftLabel = findChildByObjectName(testCard, "draftIndicator");
+            var accentBar = findChildByObjectName(testCard, "accentBar");
+            var timeLabel = findChildByObjectName(testCard, "timeDisplayLabel");
+            verify(layout !== null && statusRow !== null && playBtn !== null && playIcon !== null && draftLabel !== null && accentBar !== null && timeLabel !== null);
+
+            testCard.recordId = 101;
+            testCard.accountId = 2;
+            testCard.status = "";
+            testCard.project = "UT Time Management";
+            testCard.task = "Implement List View";
+            testCard.user = "Suraj Yadav";
+            testCard.date = "2026-11-26";
+            testCard.spentHours = "1:45";
+            testCard.quadrant = "Unknown";
+            testCard.colorPallet = 0;
+            compare(accentBar.visible, false);
+            compare(timeLabel.text, "1:45 H");
+            compare(testCard.normalizedQuadrant, "");
+            verify(layout.summary.text.indexOf("Unknown") === -1);
+            compare(layout.subtitle.text, "UT Time Management / Implement List View");
+            compare(statusRow.visible, true);
+            compare(playBtn.visible, false);
+
+            testCard.colorPallet = 12; // 12 maps to transparent in Odoo color palette
+            compare(accentBar.visible, false);
+            testCard.colorPallet = 2;
+            compare(accentBar.visible, true);
+
+            testCard.quadrant = "Delegate";
+            testCard.status = "draft";
+            compare(testCard.normalizedQuadrant, "Delegate");
+            verify(layout.summary.text.indexOf("Delegate") !== -1);
+            compare(playBtn.visible, true);
+            compare(playIcon.name, "media-playback-start");
+
+            testCard.hasDraft = true;
+            compare(draftLabel.visible, true);
+            compare(statusRow.visible, false);
+
+            testCard.hasDraft = false;
+            testCard.status = "";
+            testCard.colorPallet = 0;
+            testCard.timer_on = true;
+            compare(accentBar.visible, true);
+            compare(playBtn.visible, true);
+            compare(statusRow.visible, true);
+            compare(playIcon.name, "media-playback-pause");
+            compare(timeLabel.text, "1:45:00");
+
+            testCard.liveElapsedTime = "01:45:23";
+            compare(timeLabel.text, "01:45:23");
+
+            testCard.timer_paused = true;
+            compare(playIcon.name, "media-playback-start");
+            compare(timeLabel.text, "01:45:23");
         }
     }
 }

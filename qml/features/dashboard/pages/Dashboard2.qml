@@ -33,6 +33,7 @@ Page {
     id: dashboard
     title: i18n.dtr("ubtms", "Charts")
     property int lastRefreshAccountId: -999999
+    property bool _pendingRefresh: false
     property bool isMultiColumn: typeof apLayout !== "undefined" && apLayout.columns > 1
     header: PageHeader {
         id: pageHeader
@@ -93,7 +94,18 @@ Page {
         onTriggered: _doRefreshCharts()
     }
 
+    onVisibleChanged: {
+        if (visible && (_pendingRefresh || lastRefreshAccountId === -999999)) {
+            _pendingRefresh = false;
+            refreshData(true);
+        }
+    }
+
     function refreshData(force) {
+        if (!dashboard.visible) {
+            _pendingRefresh = true;
+            return;
+        }
         var accountId = typeof accountPicker !== "undefined" ? accountPicker.selectedAccountId : -1;
         if (!force && lastRefreshAccountId === accountId) {
             return;

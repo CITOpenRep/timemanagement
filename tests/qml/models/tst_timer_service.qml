@@ -247,5 +247,23 @@ Item {
             compare(TimerService.getActiveTimesheetId(), null);
             compare(TimerService.getActiveTimesheetName(), "");
         }
+
+        function test_resumeAndRedundantStartReturnSuccess() {
+            var started = TimerService.start(1);
+            verify(started && started.success === true);
+
+            var redundant = TimerService.start(1);
+            verify(redundant && redundant.success === true);
+            compare(redundant.id, 1);
+
+            TimerService.pause();
+            compare(TimerService.isPaused(), true);
+
+            var resumed = TimerService.start(1);
+            verify(resumed && resumed.success === true);
+            compare(resumed.id, 1);
+            compare(TimerService.isPaused(), false);
+            compare(TimerService.isRunning(), true);
+        }
     }
 }

@@ -107,10 +107,11 @@ Item {
                 }
             }
             mySeries.axisY.categories = t_proj;
-            mySeries.axisX.max = maxVal > 0 ? Math.ceil(maxVal * 1.1) : 50;
+            var rawMax = maxVal > 0 ? maxVal * 1.15 : 40;
+            mySeries.axisX.max = Math.max(4, Math.ceil(rawMax / 4) * 4);
         } else {
             mySeries.axisY.categories = [""];
-            mySeries.axisX.max = 50;
+            mySeries.axisX.max = 40;
         }
     }
 
@@ -168,39 +169,44 @@ Item {
         width: parent.width
         spacing: units.gu(2)
 
-        // Glassmorphism Card Background
+        // Card Background
         Rectangle {
             id: cardBg
             width: parent.width
-            height: Math.max(units.gu(40), root.categoryCount * units.gu(5) + units.gu(12))
+            height: Math.max(units.gu(28), root.categoryCount * units.gu(6) + units.gu(14))
             radius: units.gu(1.5)
             color: Theme.name === "Ubuntu.Components.Themes.SuruDark" ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.03)
             border.color: Theme.name === "Ubuntu.Components.Themes.SuruDark" ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(0, 0, 0, 0.1)
             border.width: units.dp(1)
-            
-            // Top accent strip
-            Rectangle {
+
+            Label {
+                id: chartTitle
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.leftMargin: units.gu(1.5)
-                anchors.rightMargin: units.gu(1.5)
-                height: units.dp(3)
-                color: LomiriColors.blue
+                anchors.topMargin: units.gu(2)
+                anchors.leftMargin: units.gu(2)
+                anchors.rightMargin: units.gu(2)
+                text: i18n.dtr("ubtms", "Projectwise Time Spent")
+                color: Theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#333333"
+                font.pixelSize: units.dp(15)
+                font.bold: true
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
             }
 
             ChartView {
                 id: chart3
-                title: i18n.dtr("ubtms", "Projectwise Time Spent")
-                titleColor: Theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#444"
-                titleFont.pixelSize: units.dp(15)
-                titleFont.bold: true
+                title: ""
 
-                anchors.fill: parent
+                anchors.top: chartTitle.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
                 margins {
-                    top: units.gu(4)
-                    bottom: units.gu(2)
-                    left: units.gu(2)
+                    top: units.gu(1)
+                    bottom: units.gu(1.5)
+                    left: units.gu(1)
                     right: units.gu(2)
                 }
                 legend.alignment: Qt.AlignBottom
@@ -212,6 +218,7 @@ Item {
 
                 HorizontalStackedBarSeries {
                     id: mySeries
+                    barWidth: root.categoryCount <= 2 ? 0.35 : 0.6
                     onHovered: function(status, index, barset) {
                         if (status) {
                             var cat = mySeries.axisY.categories[index];
