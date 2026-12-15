@@ -823,79 +823,12 @@ function syncDraftFlags() {
     try {
         var result = DraftManager.syncHasDraftFlags();
         if (result && result.success) {
-            Logger.debug("Dbinit", "Draft flags synchronized at startup:", result.message)
+            Logger.debug("Dbinit", "Draft flags synchronized:", result.message);
+        } else if (result) {
+            Logger.warn("Dbinit", "Draft flag sync warning:", result.message);
         }
     } catch (e) {
-        // Fallback: Direct implementation if import fails
-        try {
-            var db = Sql.LocalStorage.openDatabaseSync(
-                DBCommon.NAME,
-                DBCommon.VERSION,
-                DBCommon.DISPLAY_NAME,
-                DBCommon.SIZE
-            );
-            
-            var updatedCount = 0;
-            
-            db.transaction(function(tx) {
-                // Get all drafts with record IDs
-                var drafts = tx.executeSql(
-                    "SELECT DISTINCT draft_type, record_id FROM form_drafts WHERE record_id IS NOT NULL AND record_id > 0"
-                );
-                
-                Logger.debug("Dbinit", "Syncing has_draft flags for "+ drafts.rows.length + "records...")
-                
-                // Set has_draft=1 for all records that have drafts
-                for (var i = 0; i < drafts.rows.length; i++) {
-                    var draft = drafts.rows.item(i);
-                    var recordId = draft.record_id;
-                    var draftType = draft.draft_type;
-                    
-                    var tableName = null;
-                    if (draftType === "task") {
-                        tableName = "project_task_app";
-                    } else if (draftType === "timesheet") {
-                        tableName = "account_analytic_line_app";
-                    }
-                    
-                    if (tableName) {
-                        tx.executeSql(
-                            "UPDATE " + tableName + " SET has_draft = 1 WHERE id = ?",
-                            [recordId]
-                        );
-                        updatedCount++;
-                    }
-                }
-                
-                // Clear has_draft=0 for tasks that don't have drafts
-                var taskIds = tx.executeSql(
-                    "SELECT id FROM project_task_app WHERE has_draft = 1 AND id NOT IN (SELECT record_id FROM form_drafts WHERE draft_type = 'task' AND record_id IS NOT NULL)"
-                );
-                for (var j = 0; j < taskIds.rows.length; j++) {
-                    tx.executeSql(
-                        "UPDATE project_task_app SET has_draft = 0 WHERE id = ?",
-                        [taskIds.rows.item(j).id]
-                    );
-                    updatedCount++;
-                }
-                
-                // Clear has_draft=0 for timesheets that don't have drafts
-                var timesheetIds = tx.executeSql(
-                    "SELECT id FROM account_analytic_line_app WHERE has_draft = 1 AND id NOT IN (SELECT record_id FROM form_drafts WHERE draft_type = 'timesheet' AND record_id IS NOT NULL)"
-                );
-                for (var k = 0; k < timesheetIds.rows.length; k++) {
-                    tx.executeSql(
-                        "UPDATE account_analytic_line_app SET has_draft = 0 WHERE id = ?",
-                        [timesheetIds.rows.item(k).id]
-                    );
-                    updatedCount++;
-                }
-            });
-            
-            Logger.debug("Dbinit", "Synchronized "+ updatedCount + "has_draft flag(s) at startup")
-        } catch (syncError) {
-            Logger.error("Dbinit", "Error syncing draft flags:", syncError)
-        }
+        Logger.error("Dbinit", "Error syncing draft flags:", e);
     }
 }
 

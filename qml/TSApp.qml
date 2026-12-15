@@ -25,6 +25,7 @@
 import QtQuick 2.6
 import Lomiri.Components 1.3
 import "../models/dbinit.js" as DbInit
+import "../models/draft_manager.js" as DraftManager
 import "app"
 import "app/navigation"
 MainView {
@@ -49,6 +50,7 @@ MainView {
     property string currentAccountName: ""
     property var lastResumeSyncTime: 0
     property int _pendingMutationAccountId: -1
+    property int unsavedDraftCount: 0
 
     NavigationController {
         id: navigationController
@@ -71,6 +73,7 @@ MainView {
         notificationSystem: systemIntegration.notificationSystem
         handleDeepLinkCallback: handleDeepLink
         preferredAccountId: mainView.currentAccountId
+        onDraftsRequested: navigationController.navigateTo("app/pages/DraftsPage.qml", 8)
     }
 
     SyncStateStore {
@@ -87,6 +90,8 @@ MainView {
     signal globalDashboardUserChanged(var userId, string userName)
     signal projectDataChanged()
     signal taskDataChanged()
+    signal draftsChanged()
+    onDraftsChanged: refreshUnsavedDraftCount()
     // Keep-alive heartbeat: Ensures Qt SceneGraph render thread remains active to safely process
     // EGL surface recreation during convergence / external monitor display output migration.
     // Prevents QtWebEngine / QSG crash when monitor is attached while app is idle.
@@ -175,6 +180,7 @@ MainView {
             triggerAutoSync();
         }
         cleanupDeletedRecordDrafts();
+        refreshUnsavedDraftCount();
         checkStartupArguments();
 
         Qt.callLater(function () {
@@ -269,6 +275,15 @@ MainView {
 
     function cleanupDeletedRecordDrafts() {
         startupManager.cleanupDeletedRecordDrafts();
+        refreshUnsavedDraftCount();
+    }
+
+    function refreshUnsavedDraftCount() {
+        try {
+            unsavedDraftCount = DraftManager.getAllDrafts(-1).length;
+        } catch (e) {
+            unsavedDraftCount = 0;
+        }
     }
 
     function loadAndApplyTheme() {

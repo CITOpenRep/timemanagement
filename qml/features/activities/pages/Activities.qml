@@ -165,33 +165,18 @@ Page {
         autoSaveInterval: 30000 // 30 seconds
         
         onDraftLoaded: function(draftData, changedFields) {
-            
-            // Only restore draft if we're in edit mode (not read-only)
             if (isReadOnly) {
-                draftHandler.clearDraft();
                 return;
             }
-            
-            // Only restore if form is fully initialized
             if (!formFullyInitialized) {
                 Qt.callLater(function() {
                     if (formFullyInitialized && !isReadOnly) {
                         restoreDraftData(draftData);
-                        notifPopup.open("Draft Restored", "Your unsaved changes have been restored", "info");
                     }
                 });
                 return;
             }
-            
-            // Set flag to indicate we're restoring from draft
-            isRestoringFromDraft = true;
             restoreDraftData(draftData);
-            
-            // Show notification about draft
-            notifPopup.open("Draft Restored", "Your unsaved changes have been restored", "info");
-            
-            // Clear the restoration flag
-            isRestoringFromDraft = false;
         }
         
         onDraftSaved: function(draftId) {
@@ -289,8 +274,9 @@ Page {
             workItem.deferredLoadExistingRecordSet(accountId, projectId, subProjectId, taskId, subTaskId, userId);
         }
         
-        // Clear the restoration flag
-        isRestoringFromDraft = false;
+        Qt.callLater(function() {
+            isRestoringFromDraft = false;
+        });
     }
 
     function restoreFormToOriginal() {
@@ -416,10 +402,19 @@ Page {
         }
     }
 
+    DraftRecoveryBanner {
+        id: draftRecoveryBanner
+        draftHandler: draftHandler
+        anchors.top: header.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        z: 10
+    }
+
     Flickable {
         id: flickable
         anchors.fill: parent
-        anchors.topMargin: units.gu(6)
+        anchors.topMargin: units.gu(6) + draftRecoveryBanner.height
         contentHeight: descriptionExpanded ? parent.height + 1900 : parent.height + 850
         flickableDirection: Flickable.VerticalFlick
 

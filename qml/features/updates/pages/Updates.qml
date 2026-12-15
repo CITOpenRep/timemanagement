@@ -182,17 +182,12 @@ Page {
         
         onDraftLoaded: function(draftData, changedFields) {
             Logger.debug("Updates", "Updates.qml: Draft loaded with", changedFields.length, "changed fields")
-            
-            // Only restore if form is fully initialized
             if (formFullyInitialized) {
                 restoreFormFromDraft(draftData);
-                notifPopup.open("Draft Restored", "Your unsaved changes have been restored", "info");
             } else {
-                // Defer restoration until form is ready
                 Qt.callLater(function() {
                     if (formFullyInitialized) {
                         restoreFormFromDraft(draftData);
-                        notifPopup.open("Draft Restored", "Your unsaved changes have been restored", "info");
                     }
                 });
             }
@@ -315,10 +310,19 @@ Page {
         if (originalData.progress !== undefined) progressSlider.value = originalData.progress;
     }
     
+    DraftRecoveryBanner {
+        id: draftRecoveryBanner
+        draftHandler: draftHandler
+        anchors.top: header.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        z: 10
+    }
+
     Flickable {
         id: flickable
         anchors.fill: parent
-        anchors.topMargin: units.gu(6)
+        anchors.topMargin: units.gu(6) + draftRecoveryBanner.height
         contentHeight: parent.height + units.gu(100)
         flickableDirection: Flickable.VerticalFlick
         

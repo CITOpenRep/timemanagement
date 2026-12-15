@@ -436,9 +436,6 @@ Page {
         
         onDraftLoaded: {
             restoreFormFromDraft(draftData);
-            notifPopup.open("Draft Found", 
-                "Unsaved changes restored. ", 
-                "info");
         }
         
         onUnsavedChangesWarning: {
@@ -612,6 +609,7 @@ Page {
     }
 
     function restoreFormFromDraft(draftData) {
+        draftHandler.beginProgrammaticUpdate();
         if (draftData.description) description_text.setContent(draftData.description);
         if (draftData.date) date_widget.setSelectedDate(draftData.date);
         if (draftData.quadrant !== undefined) priorityGrid.currentIndex = draftData.quadrant;
@@ -635,6 +633,7 @@ Page {
                 workItem.deferredLoadExistingRecordSet(accountId, projectId, subprojectId, taskId, subtaskId, -1);
             }
         }
+        draftHandler.endProgrammaticUpdate();
     }
     
     function restoreFormToOriginal() {
@@ -687,9 +686,18 @@ Page {
         height: units.gu(80)
     }
 
+    DraftRecoveryBanner {
+        id: draftRecoveryBanner
+        draftHandler: draftHandler
+        anchors.top: tsHeader.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        z: 10
+    }
+
     Flickable {
         id: timesheetsDetailsPageFlickable
-        anchors.topMargin: units.gu(6)
+        anchors.topMargin: units.gu(6) + draftRecoveryBanner.height
         anchors.fill: parent
         contentHeight: parent.height + units.gu(50)
         flickableDirection: Flickable.VerticalFlick
@@ -925,9 +933,9 @@ Page {
                 }
 
                 onStopped: {
+                    draftHandler.clearDraft();
                     var newBaseline = getCurrentFormData();
                     draftHandler.initialize(newBaseline);
-                    draftHandler.clearDraft();
                 }
                 
                 // Track elapsed time changes for draft management (only manual edits, not timer ticks)

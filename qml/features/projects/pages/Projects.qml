@@ -141,21 +141,13 @@ Page {
         autoSaveInterval: 30000 // 30 seconds
         
         onDraftLoaded: {
-            // Only restore if form is fully initialized
             if (formFullyInitialized) {
                 restoreFormFromDraft(draftData);
-                notifPopup.open("Draft Found", 
-                    "Unsaved changes restored.", 
-                    "info");
             } else {
-                // Defer restoration until form is ready
-                Logger.debug("Projects", "⏳ Deferring draft restoration until form is fully initialized...")
+                Logger.debug("Projects", "Deferring draft restoration until form is fully initialized...")
                 Qt.callLater(function() {
                     if (formFullyInitialized) {
                         restoreFormFromDraft(draftData);
-                        notifPopup.open("Draft Restored", 
-                            "Unsaved changes restored.", 
-                            "info");
                     }
                 });
             }
@@ -506,9 +498,19 @@ Page {
         height: units.gu(80)
     }
 
+    DraftRecoveryBanner {
+        id: draftRecoveryBanner
+        draftHandler: draftHandler
+        anchors.top: header.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        z: 10
+    }
+
     Flickable {
         id: projectDetailsPageFlickable
         anchors.fill: parent
+        anchors.topMargin: draftRecoveryBanner.height
         contentHeight: mainLayout.height + units.gu(5)
         flickableDirection: Flickable.VerticalFlick
         width: parent.width

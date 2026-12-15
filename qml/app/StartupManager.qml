@@ -35,6 +35,7 @@ Item {
 
     signal startupStarted()
     signal startupFinished()
+    signal draftsRequested()
 
     Timer {
         id: startupDismissTimer
@@ -626,9 +627,11 @@ Item {
 
             if (summary.total > 0) {
                 var summaryText = formatDraftsMessage(summary);
-                var message = i18n.dtr("ubtms", "Unsaved drafts: %1. Open each form to restore.").arg(summaryText);
+                var message = i18n.dtr("ubtms", "Unsaved drafts: %1.").arg(summaryText);
                 if (infoBar && typeof infoBar.open === "function") {
-                    infoBar.open(message, 8000);
+                    infoBar.open(message, 8000, i18n.dtr("ubtms", "Review"), function () {
+                        draftsRequested();
+                    });
                 } else if (notifPopup) {
                     notifPopup.open(i18n.dtr("ubtms", "Unsaved Drafts Found"), message, "info");
                 }
@@ -640,10 +643,10 @@ Item {
 
     function cleanupDeletedRecordDrafts() {
         try {
-            DraftManager.cleanupDraftsForDeletedRecords("task");
-            DraftManager.cleanupDraftsForDeletedRecords("timesheet");
-            DraftManager.cleanupDraftsForDeletedRecords("project");
-            DraftManager.cleanupDraftsForDeletedRecords("activity");
+            var types = DraftManager.TYPE_ORDER;
+            for (var i = 0; i < types.length; i++) {
+                DraftManager.cleanupDraftsForDeletedRecords(types[i]);
+            }
         } catch (e) {
         }
     }
@@ -653,21 +656,14 @@ Item {
             return "";
 
         var parts = [];
-        var typeLabels = {
-            "timesheet": "Timesheet",
-            "task": "Task",
-            "project": "Project",
-            "activity": "Activity",
-            "project_update": "Project Update"
-        };
-        var typeOrder = ["timesheet", "task", "project", "activity", "project_update"];
+        var typeOrder = DraftManager.TYPE_ORDER;
 
         for (var i = 0; i < typeOrder.length; i++) {
             var type = typeOrder[i];
             var count = summary.byType[type];
             if (!count)
                 continue;
-            var label = typeLabels[type] || type;
+            var label = DraftManager.getTypeLabel(type);
             parts.push(count + " " + label + (count > 1 ? "s" : ""));
         }
         return parts.join(", ");

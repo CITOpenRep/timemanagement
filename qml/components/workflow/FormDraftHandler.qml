@@ -24,252 +24,226 @@
 
 import QtQuick 2.7
 import "../../../models/draft_manager.js" as DraftManager
-import ".."
 import "../../../models/logger.js" as Logger
 
 /**
- * FormDraftHandler - Reusable component for form draft management
- * 
- * Provides auto-save, crash recovery, and unsaved changes tracking.
- * Usage:
- *   FormDraftHandler {
- *       id: draftHandler
- *       draftType: "task"
- *       recordId: taskId
- *       accountId: accountId
- *       enabled: !isReadOnly
- *       onDraftLoaded: { restoreFormFromDraft(draftData) }
- *   }
+ * FormDraftHandler - Non-destructive draft persistence and crash recovery.
  */
 Item {
     id: root
-    
-    // ==================== PROPERTIES ====================
-    
-    /**
-     * Type of form (task, timesheet, project, activity)
-     */
+
     property string draftType: ""
-    
-    /**
-     * Record ID being edited (null for new records)
-     */
     property var recordId: null
-    
-    /**
-     * Account ID
-     */
     property int accountId: 0
-    
-    /**
-     * Enable/disable draft functionality
-     */
     property bool enabled: true
-    
-    /**
-     * Auto-save interval in milliseconds (default: 30 seconds)
-     */
     property int autoSaveInterval: 30000
-    
-    /**
-     * Whether there are unsaved changes
-     */
+    property int idleSaveInterval: 2000
+    property bool autoRestoreDraft: false
+
     property bool hasUnsavedChanges: false
-    
-    /**
-     * Current form data (set by markFieldChanged)
-     */
     property var currentFormData: ({})
-    
-    /**
-     * Original data on load (set by initialize)
-     */
     property var originalData: ({})
-    
-    /**
-     * List of changed field names
-     */
     property var changedFields: []
-    
-    /**
-     * Unique page identifier (optional, for multiple instances)
-     */
     property string pageIdentifier: "default"
-    
-    /**
-     * Current draft ID (if exists)
-     */
     property var currentDraftId: null
-    
-    /**
-     * Internal flag to track initialization
-     */
+
+    property bool pendingDraftAvailable: false
+    property var pendingDraftData: null
+    property var pendingDraftChangedFields: []
+    property string pendingDraftUpdatedAt: ""
+    property bool pendingDraftServerChanged: false
+
     property bool _initialized: false
-    
-    /**
-     * Internal flag to prevent saving draft on destruction after explicit save/discard
-     */
     property bool _preventAutoSave: false
-    
-    /**
-     * Internal flag to track whether form data changed since the last successful draft save
-     */
     property bool _pendingDraftSave: false
-    
-    /**
-     * Temporarily suspend change tracking for programmatic UI updates
-     */
     property bool trackingSuspended: false
-    
-    /**
-     * Snapshot of the last successfully saved form data
-     */
     property string _lastSavedSnapshot: "{}"
-    
-    // Make this invisible - it's just for logic
+
     visible: false
     width: 0
     height: 0
-    
-    // ==================== SIGNALS ====================
-    
-    /**
-     * Emitted when a draft is loaded from database
-     * @param draftData - The draft data object
-     * @param changedFields - Array of changed field names
-     */
+
+    signal draftAvailable(var draftData, var changedFields, bool serverChanged)
     signal draftLoaded(var draftData, var changedFields)
-    
-    /**
-     * Emitted when a draft is saved
-     * @param draftId - The draft ID
-     */
     signal draftSaved(var draftId)
-    
-    /**
-     * Emitted when trying to leave page with unsaved changes
-     */
     signal unsavedChangesWarning()
-    
-    /**
-     * Emitted when draft is cleared/deleted
-     */
     signal draftCleared()
-    
-    // ==================== AUTO-SAVE TIMER ====================
-    
+
+    Timer {
+        id: idleDebounceTimer
+        interval: root.idleSaveInterval
+        running: false
+        repeat: false
+        onTriggered: {
+            if (root.enabled && root._initialized && root.hasUnsavedChanges && root._pendingDraftSave && !root._preventAutoSave) {
+                root.saveDraft();
+            }
+        }
+    }
+
     Timer {
         id: autoSaveTimer
         interval: root.autoSaveInterval
         running: root.enabled && root._initialized && root.hasUnsavedChanges && root._pendingDraftSave && !root._preventAutoSave
         repeat: true
-        
         onTriggered: {
             if (root.hasUnsavedChanges && root._pendingDraftSave && !root._preventAutoSave) {
                 root.saveDraft();
             }
         }
     }
-    
-    // ==================== METHODS ====================
-    
-    /**
-     * Initialize draft handler with original data
-     * Call this in Component.onCompleted after loading form data
-     * @param originalDataObj - Original form data as object
-     */
+
+    Connections {
+        target: typeof Qt !== "undefined" && Qt.application ? Qt.application : null
+        onStateChanged: {
+            if (Qt.application.state !== Qt.ApplicationActive &&
+                root.enabled && root._initialized && root.hasUnsavedChanges &&
+                root._pendingDraftSave && !root._preventAutoSave) {
+                root.saveDraft();
+            }
+        }
+    }
+
+    function _notifyGlobalDraftsChanged() {
+        if (typeof mainView !== "undefined" && mainView && typeof mainView.draftsChanged === "function") {
+            Qt.callLater(mainView.draftsChanged);
+        }
+    }
+
+    function _clearPendingRestoreState() {
+        pendingDraftAvailable = false;
+        pendingDraftData = null;
+        pendingDraftChangedFields = [];
+        pendingDraftUpdatedAt = "";
+        pendingDraftServerChanged = false;
+    }
+
+    function beginProgrammaticUpdate() {
+        trackingSuspended = true;
+    }
+
+    function endProgrammaticUpdate() {
+        Qt.callLater(function() {
+            root.trackingSuspended = false;
+        });
+    }
+
     function initialize(originalDataObj) {
         if (!enabled) return;
-        
+
+        idleDebounceTimer.stop();
         _preventAutoSave = false;
         _pendingDraftSave = false;
         currentDraftId = null;
+        _clearPendingRestoreState();
+
         originalData = originalDataObj || {};
-        currentFormData = JSON.parse(JSON.stringify(originalData)); // Deep copy
+        currentFormData = JSON.parse(JSON.stringify(originalData));
         _lastSavedSnapshot = JSON.stringify(currentFormData);
         hasUnsavedChanges = false;
         changedFields = [];
         _initialized = true;
-        
-        // Try to load existing draft
+
         tryLoadDraft();
     }
-    
-    /**
-     * Try to load existing draft from database
-     */
+
     function tryLoadDraft() {
         if (!enabled || !_initialized) return;
-        
+
         var result = DraftManager.loadDraft({
             draftType: draftType,
             recordId: recordId,
-            accountId: accountId,
             pageIdentifier: pageIdentifier
         });
-        
+
         if (result.success && result.draft) {
-            currentDraftId = result.draft.id;
-            currentFormData = result.draft.formData;
-            changedFields = result.draft.changedFields;
-            hasUnsavedChanges = changedFields.length > 0;
-            _lastSavedSnapshot = JSON.stringify(currentFormData);
-            _pendingDraftSave = false;
-            
-            // Emit signal to restore form UI
-            draftLoaded(result.draft.formData, changedFields);
+            var draft = result.draft;
+            var draftOriginal = draft.originalData || {};
+            var hasSavedBaseline = Object.keys(draftOriginal).length > 0;
+            var serverChanged = (!draft.isNewRecord) && hasSavedBaseline && DraftManager.hasUnsavedChanges(originalData, draftOriginal);
+
+            currentDraftId = draft.id;
+
+            if (autoRestoreDraft) {
+                _applyLoadedDraft(draft.formData, draft.changedFields);
+            } else {
+                pendingDraftData = draft.formData;
+                pendingDraftChangedFields = draft.changedFields || [];
+                pendingDraftUpdatedAt = draft.updatedAt || "";
+                pendingDraftServerChanged = serverChanged;
+                pendingDraftAvailable = true;
+                draftAvailable(draft.formData, pendingDraftChangedFields, serverChanged);
+            }
         }
     }
-    
-    /**
-     * Mark a field as changed
-     * Call this whenever a form field changes
-     * @param fieldName - Name of the field
-     * @param value - New value
-     */
+
+    function _applyLoadedDraft(draftData, loadedChangedFields) {
+        currentFormData = JSON.parse(JSON.stringify(draftData || {}));
+        changedFields = loadedChangedFields || DraftManager.getChangedFields(currentFormData, originalData);
+        hasUnsavedChanges = changedFields.length > 0;
+        _lastSavedSnapshot = JSON.stringify(currentFormData);
+        _pendingDraftSave = false;
+        _clearPendingRestoreState();
+        draftLoaded(draftData, changedFields);
+    }
+
+    function acceptPendingDraft() {
+        if (!pendingDraftAvailable || !pendingDraftData) {
+            return false;
+        }
+        _applyLoadedDraft(pendingDraftData, pendingDraftChangedFields);
+        return true;
+    }
+
+    function discardPendingDraft() {
+        _clearPendingRestoreState();
+        clearDraft();
+    }
+
     function markFieldChanged(fieldName, value) {
-      //  console.log("FormDraftHandler.markFieldChanged called - field:", fieldName, "value:", value, "enabled:", enabled, "_initialized:", _initialized, "_preventAutoSave:", _preventAutoSave);
-        
         if (!enabled || !_initialized || trackingSuspended) {
-            Logger.debug("FormDraftHandler", "FormDraftHandler.markFieldChanged - returning early (checks failed)")
             return;
         }
 
         if (_preventAutoSave) {
             _preventAutoSave = false;
         }
-        
-        // Update current form data
+
+        if (pendingDraftAvailable) {
+            _clearPendingRestoreState();
+        }
+
         currentFormData[fieldName] = value;
-        
-        // Recalculate changed fields
         changedFields = DraftManager.getChangedFields(currentFormData, originalData);
         hasUnsavedChanges = changedFields.length > 0;
-        _pendingDraftSave = hasUnsavedChanges && JSON.stringify(currentFormData) !== _lastSavedSnapshot;
-        
-      //  console.log("FormDraftHandler.markFieldChanged - updated. hasUnsavedChanges:", hasUnsavedChanges, "changedFields count:", changedFields.length);
+
+        if (hasUnsavedChanges) {
+            _pendingDraftSave = true;
+            idleDebounceTimer.restart();
+        } else {
+            _pendingDraftSave = false;
+            idleDebounceTimer.stop();
+        }
     }
-    
-    /**
-     * Manually save draft to database
-     * @returns Success status
-     */
+
     function saveDraft() {
         if (!enabled || !_initialized) {
             return { success: false, error: "Not initialized" };
         }
-        
+
+        idleDebounceTimer.stop();
+
         if (!hasUnsavedChanges) {
             _pendingDraftSave = false;
             return { success: true, hasChanges: false };
         }
-        
+
         var currentSnapshot = JSON.stringify(currentFormData);
         if (currentSnapshot === _lastSavedSnapshot) {
             _pendingDraftSave = false;
             return { success: true, hasChanges: false, skipped: true };
         }
-        
+
         var result = DraftManager.saveDraft({
             draftType: draftType,
             recordId: recordId,
@@ -278,111 +252,73 @@ Item {
             originalData: originalData,
             pageIdentifier: pageIdentifier
         });
-        
+
         if (result.success && result.draftId) {
             currentDraftId = result.draftId;
             _lastSavedSnapshot = currentSnapshot;
             _pendingDraftSave = false;
             draftSaved(result.draftId);
-            
-            // Trigger menu refresh to update draft badges
-            if (typeof mainView !== 'undefined' && mainView.menu_page && 
-                typeof mainView.menu_page.updateDraftCounts === 'function') {
-                Qt.callLater(mainView.menu_page.updateDraftCounts);
-            }
+            _notifyGlobalDraftsChanged();
         }
-        
+
         return result;
     }
-    
-    /**
-     * Clear/delete draft from database
-     * Call this after successful form save
-     */
+
     function clearDraft() {
         if (!enabled) return;
-        
-        // Stop the timer IMMEDIATELY to prevent any pending auto-saves
+
+        idleDebounceTimer.stop();
         autoSaveTimer.stop();
         _preventAutoSave = true;
-        
-        // Delete from database if exists
+        _clearPendingRestoreState();
+
         if (currentDraftId) {
             DraftManager.deleteDraft(currentDraftId);
         }
-        
-        // Also delete by criteria (in case currentDraftId is not set)
+
         DraftManager.deleteDrafts({
             draftType: draftType,
             recordId: recordId,
-            accountId: accountId,
             pageIdentifier: pageIdentifier
         });
-        
-        // Reset state
+
         currentDraftId = null;
         hasUnsavedChanges = false;
         changedFields = [];
         currentFormData = JSON.parse(JSON.stringify(originalData));
         _lastSavedSnapshot = JSON.stringify(currentFormData);
         _pendingDraftSave = false;
-        
+
         draftCleared();
-        
-        // Trigger menu refresh to update draft badges
-        if (typeof mainView !== 'undefined' && mainView.menu_page && 
-            typeof mainView.menu_page.updateDraftCounts === 'function') {
-            Qt.callLater(mainView.menu_page.updateDraftCounts);
-        }
+        _notifyGlobalDraftsChanged();
     }
-    
-    /**
-     * Check if user can leave page
-     * Shows warning if there are unsaved changes
-     * @returns True if can leave, false if should warn
-     */
+
     function canLeavePage() {
         if (!enabled || !_initialized) return true;
-        
+
         if (hasUnsavedChanges) {
             unsavedChangesWarning();
             return false;
         }
-        
         return true;
     }
-    
-    /**
-     * Get human-readable summary of changes
-     * @returns String describing changes
-     */
+
     function getChangesSummary() {
         return DraftManager.getChangesSummary(changedFields);
     }
-    
-    /**
-     * Save draft and allow navigation
-     * Used in unsaved changes dialog
-     */
+
     function saveAndLeave() {
         saveDraft();
-        hasUnsavedChanges = false; // Allow navigation
+        hasUnsavedChanges = false;
     }
-    
-    /**
-     * Discard changes and allow navigation
-     * Used in unsaved changes dialog
-     */
+
     function discardAndLeave() {
         clearDraft();
-        hasUnsavedChanges = false; // Allow navigation
+        hasUnsavedChanges = false;
     }
-    
-    /**
-     * Update original data after successful save
-     * This resets the "changes" baseline
-     */
+
     function updateOriginalData(newOriginalDataObj) {
+        idleDebounceTimer.stop();
         var newBaseline = newOriginalDataObj !== undefined ? newOriginalDataObj : currentFormData;
         originalData = JSON.parse(JSON.stringify(newBaseline || {}));
         currentFormData = JSON.parse(JSON.stringify(newBaseline || {}));
@@ -390,13 +326,11 @@ Item {
         hasUnsavedChanges = false;
         changedFields = [];
         _preventAutoSave = false;
+        _clearPendingRestoreState();
         _lastSavedSnapshot = JSON.stringify(currentFormData);
         _pendingDraftSave = false;
     }
-    
-    /**
-     * Reset handler (useful for "new record" scenario)
-     */
+
     function reset() {
         clearDraft();
         originalData = {};
@@ -405,12 +339,8 @@ Item {
         changedFields = [];
         _initialized = false;
     }
-    
-    // ==================== CLEANUP ====================
-    
+
     Component.onDestruction: {
-        // Save draft one last time before component is destroyed
-        // But NOT if we just cleared the draft (after save or discard)
         if (enabled && _initialized && hasUnsavedChanges && _pendingDraftSave && !_preventAutoSave) {
             saveDraft();
         }

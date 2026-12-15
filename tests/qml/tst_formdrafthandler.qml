@@ -18,6 +18,12 @@ Item {
     }
 
     SignalSpy {
+        id: draftAvailableSpy
+        target: testHandler
+        signalName: "draftAvailable"
+    }
+
+    SignalSpy {
         id: draftLoadedSpy
         target: testHandler
         signalName: "draftLoaded"
@@ -54,6 +60,9 @@ Item {
             testHandler.enabled = true;
             testHandler.trackingSuspended = false;
             testHandler.autoSaveInterval = 30000;
+            testHandler.idleSaveInterval = 2000;
+            testHandler.autoRestoreDraft = false;
+            draftAvailableSpy.clear();
             draftLoadedSpy.clear();
             draftSavedSpy.clear();
             unsavedChangesWarningSpy.clear();
@@ -62,6 +71,7 @@ Item {
 
         function cleanup() {
             testHandler.reset();
+            draftAvailableSpy.clear();
             draftLoadedSpy.clear();
             draftSavedSpy.clear();
             unsavedChangesWarningSpy.clear();
@@ -208,6 +218,54 @@ Item {
             testHandler.markFieldChanged("name", "Should not be tracked");
 
             compare(testHandler.hasUnsavedChanges, false);
+        }
+
+        function test_nonDestructiveRestoreAndServerConflictDetection() {
+            testHandler.initialize({ name: "Original DB Name", priority: "1" });
+            testHandler.markFieldChanged("name", "Draft Title Edit");
+            var saved = testHandler.saveDraft();
+            verify(saved.success);
+
+            testHandler.initialize({ name: "Original DB Name", priority: "1" });
+            compare(testHandler.pendingDraftAvailable, true);
+            compare(testHandler.pendingDraftServerChanged, false);
+            compare(testHandler.hasUnsavedChanges, false);
+            compare(draftAvailableSpy.count, 1);
+            compare(draftLoadedSpy.count, 0);
+
+            testHandler.initialize({ name: "Synced Server Name", priority: "1" });
+            compare(testHandler.pendingDraftAvailable, true);
+            compare(testHandler.pendingDraftServerChanged, true);
+
+            verify(testHandler.acceptPendingDraft());
+            compare(testHandler.pendingDraftAvailable, false);
+            compare(testHandler.hasUnsavedChanges, true);
+            compare(testHandler.currentFormData.name, "Draft Title Edit");
+            compare(draftLoadedSpy.count, 1);
+        }
+
+        function test_idleDebounceAutoSavesDraft() {
+            testHandler.idleSaveInterval = 80;
+            testHandler.initialize({ name: "Debounce Base" });
+            testHandler.markFieldChanged("name", "Idle Edited");
+
+            tryCompare(draftSavedSpy, "count", 1, 1000);
+            compare(testHandler._pendingDraftSave, false);
+        }
+
+        function test_discardPendingDraftDeletesSavedDraft() {
+            testHandler.initialize({ name: "Base Title" });
+            testHandler.markFieldChanged("name", "Stale Draft");
+            testHandler.saveDraft();
+
+            testHandler.initialize({ name: "Base Title" });
+            compare(testHandler.pendingDraftAvailable, true);
+
+            testHandler.discardPendingDraft();
+            compare(testHandler.pendingDraftAvailable, false);
+
+            testHandler.initialize({ name: "Base Title" });
+            compare(testHandler.pendingDraftAvailable, false);
         }
     }
 }

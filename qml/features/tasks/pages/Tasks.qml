@@ -48,6 +48,7 @@ Page {
     id: taskCreate
     title: i18n.dtr("ubtms", "Task")
     header: PageHeader {
+        id: header
         title: taskCreate.title + (draftHandler.hasUnsavedChanges ? " •" : "")
         contents: SyncHeaderContents {
             title: taskCreate.title + (draftHandler.hasUnsavedChanges ? " •" : "")
@@ -202,20 +203,12 @@ Page {
         autoSaveInterval: 30000 // 30 seconds
         
         onDraftLoaded: {
-            // Only restore if form is fully initialized
             if (formFullyInitialized) {
                 restoreFormFromDraft(draftData);
-                notifPopup.open("Draft Found", 
-                    "Unsaved changes restored. ", 
-                    "info");
             } else {
-                // Defer restoration until form is ready
                 Qt.callLater(function() {
                     if (formFullyInitialized) {
                         restoreFormFromDraft(draftData);
-                        notifPopup.open("Draft Restored", 
-                            "Unsaved changes restored: " + getChangesSummary(), 
-                            "info");
                     }
                 });
             }
@@ -686,9 +679,18 @@ Page {
 
     }
 
+    DraftRecoveryBanner {
+        id: draftRecoveryBanner
+        draftHandler: draftHandler
+        anchors.top: header.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        z: 10
+    }
+
     Flickable {
         id: tasksDetailsPageFlickable
-        anchors.topMargin: units.gu(6)
+        anchors.topMargin: units.gu(6) + draftRecoveryBanner.height
         anchors.fill: parent
         contentHeight: contentColumn.childrenRect.height + units.gu(10)
         flickableDirection: Flickable.VerticalFlick

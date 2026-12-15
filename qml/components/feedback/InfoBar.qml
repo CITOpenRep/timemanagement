@@ -9,22 +9,25 @@ Item {
     visible: false
     z: 99999
 
-    // --- Config ---
     property alias text: message.text
     property int autoCloseMs: 10000
     property bool autoCloseEnabled: true
+    property string actionText: ""
+    property var _actionCallback: null
 
     signal opened
     signal closed
+    signal actionTriggered
 
-    // --- Public API ---
-    function open(msg, durationMs) {
+    function open(msg, durationMs, btnText, btnCallback) {
         if (msg !== undefined && msg !== null) {
             message.text = String(msg);
         }
+        actionText = (btnText !== undefined && btnText !== null) ? String(btnText) : "";
+        _actionCallback = (typeof btnCallback === "function") ? btnCallback : null;
         visible = true;
         opened();
-        // restart timer if enabled
+
         if (autoCloseEnabled) {
             autoCloseTimer.interval = (durationMs === 0 || durationMs === undefined || durationMs === null) ? autoCloseMs : durationMs;
             if (autoCloseTimer.interval > 0) {
@@ -39,6 +42,8 @@ Item {
 
     function close() {
         autoCloseTimer.stop();
+        _actionCallback = null;
+        actionText = "";
         if (visible) {
             visible = false;
             closed();
@@ -49,7 +54,6 @@ Item {
         message.text = String(t);
     }
 
-    // --- UI ---
     Item {
         id: container
         anchors.horizontalCenter: parent.horizontalCenter
@@ -85,7 +89,7 @@ Item {
 
             Text {
                 id: message
-                width: parent.width - closeIcon.width - parent.spacing
+                width: parent.width - closeIcon.width - parent.spacing - (actionItem.visible ? (actionItem.width + parent.spacing) : 0)
                 anchors.verticalCenter: parent.verticalCenter
                 horizontalAlignment: Text.AlignLeft
                 verticalAlignment: Text.AlignVCenter
@@ -93,6 +97,46 @@ Item {
                 wrapMode: Text.WordWrap
                 font.pixelSize: units.gu(1.75)
                 color: "white"
+            }
+
+            Item {
+                id: actionItem
+                visible: root.actionText !== ""
+                width: actionLabel.implicitWidth + units.gu(1.6)
+                height: Math.max(units.gu(3.2), actionLabel.implicitHeight + units.gu(0.8))
+                anchors.verticalCenter: parent.verticalCenter
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: units.gu(0.6)
+                    color: Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, 0.24)
+                    border.width: units.dp(1)
+                    border.color: LomiriColors.orange
+                }
+
+                Label {
+                    id: actionLabel
+                    anchors.centerIn: parent
+                    text: root.actionText
+                    textSize: Label.Small
+                    font.bold: true
+                    color: LomiriColors.orange
+                }
+
+                MouseArea {
+                    objectName: "infoBarActionArea"
+                    anchors.fill: parent
+                    anchors.margins: -units.gu(0.6)
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        var cb = root._actionCallback;
+                        root.close();
+                        if (typeof cb === "function") {
+                            cb();
+                        }
+                        root.actionTriggered();
+                    }
+                }
             }
 
             Icon {
@@ -106,7 +150,6 @@ Item {
         }
     }
 
-    // --- Auto-close timer ---
     Timer {
         id: autoCloseTimer
         repeat: false

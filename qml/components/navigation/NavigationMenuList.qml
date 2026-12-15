@@ -10,6 +10,7 @@ Column {
     property var menuItems: []
     property bool collapsed: false
     property string selectedPageUrl: ""
+    property int unsavedDraftCount: 0
     signal itemSelected(var item)
 
     Repeater {
@@ -21,6 +22,7 @@ Column {
             iconName: modelData.iconName
             iconColor: modelData.iconColor
             text: i18n.dtr("ubtms", modelData.textKey)
+            badgeCount: modelData.pageNum === 8 ? root.unsavedDraftCount : 0
             showDivider: modelData.showDivider === undefined ? true : modelData.showDivider
             active: modelData.pageUrl === root.selectedPageUrl
             onClicked: root.itemSelected(modelData)

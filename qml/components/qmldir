@@ -10,6 +10,7 @@ DateRangeHeaderFilter 1.0 pickers/DateRangeHeaderFilter.qml
 DateRangeSelector 1.0 pickers/DateRangeSelector.qml
 DaySelector 1.0 pickers/DaySelector.qml
 DialerMenu 1.0 navigation/DialerMenu.qml
+DraftRecoveryBanner 1.0 feedback/DraftRecoveryBanner.qml
 EmptyState 1.0 feedback/EmptyState.qml
 EHower 1.0 visualization/EHower.qml
 EHowerIndicator 1.0 visualization/EHowerIndicator.qml

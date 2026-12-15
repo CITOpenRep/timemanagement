@@ -486,6 +486,7 @@ Page {
                             width: parent.width
                             collapsed: listpage.menuCollapsed
                             menuItems: NavigationRoutes.menuItems()
+                            unsavedDraftCount: (typeof rootApp !== "undefined" && rootApp && rootApp.unsavedDraftCount !== undefined) ? rootApp.unsavedDraftCount : 0
                             selectedPageUrl: apLayout && apLayout.currentMenuPageUrl ? apLayout.currentMenuPageUrl : ""
 
                             onItemSelected: function(item) {
