@@ -1,5 +1,6 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
+import "../../../components"
 import "../../../../models/accounts.js" as Accounts
 
 Page {
@@ -16,6 +17,11 @@ Page {
             dividerColor: LomiriColors.slate
         }
         title: syncLogPage.title
+        trailingActionBar.delegate: Component {
+            HeaderActionButton {
+                action: modelData
+            }
+        }
         trailingActionBar.actions: [
             Action {
                 iconName: "edit-copy"

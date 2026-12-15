@@ -24,6 +24,7 @@
 
 import QtQuick 2.7
 import Lomiri.Components 1.3
+import "../../../components"
 
 /*
  * SettingsHeader - A standardized PageHeader for all settings pages.
@@ -46,5 +47,10 @@ PageHeader {
         dividerColor: LomiriColors.slate
     }
 
+    trailingActionBar.delegate: Component {
+        HeaderActionButton {
+            action: modelData
+        }
+    }
     trailingActionBar.actions: root.trailingActions
 }
