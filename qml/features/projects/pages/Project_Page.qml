@@ -133,6 +133,15 @@ Page {
         }
     }
 
+    Connections {
+        target: typeof mainView !== "undefined" ? mainView : null
+        onAccountDataRefreshRequested: {
+            if (project.visible) {
+                projectlist.refresh();
+            }
+        }
+    }
+
     onVisibleChanged: {
         if (visible) {
             // Update navigation tracking when Project_Page becomes visible

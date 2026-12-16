@@ -138,6 +138,7 @@ MainView {
                 syncStateStore.connectToBridge(backend_bridge);
                 startupManager.initializePushNotifications(backend_bridge);
                 triggerAutoSync();
+                wakePendingSyncQueue(-1);
             }
         }
         onMessageReceived: function (evt) {
@@ -146,6 +147,9 @@ MainView {
             } else if (evt && evt.event === "queue_synced" && evt.payload && evt.payload.pushed > 0) {
                 var syncedAcct = evt.payload.account_id !== undefined ? Number(evt.payload.account_id) : -1;
                 mainView.accountDataRefreshRequested(isNaN(syncedAcct) ? -1 : syncedAcct);
+            } else if (evt && evt.event === "queue_discarded" && evt.payload) {
+                var discAcct = evt.payload.account_id !== undefined ? Number(evt.payload.account_id) : -1;
+                mainView.accountDataRefreshRequested(isNaN(discAcct) ? -1 : discAcct);
             }
         }
     }
@@ -158,6 +162,7 @@ MainView {
                 if (now - lastResumeSyncTime > 15 * 1000) {
                     lastResumeSyncTime = now;
                     triggerAutoSync(true);
+                    wakePendingSyncQueue(-1);
                 }
             }
         }
@@ -182,6 +187,7 @@ MainView {
             syncStateStore.connectToBridge(backend_bridge);
             startupManager.initializePushNotifications(backend_bridge);
             triggerAutoSync();
+            wakePendingSyncQueue(-1);
         }
         cleanupDeletedRecordDrafts();
         refreshUnsavedDraftCount();
@@ -222,15 +228,21 @@ MainView {
         repeat: false
         onTriggered: {
             var targetAccId = _pendingMutationAccountId > 0 ? _pendingMutationAccountId : (currentAccountId > 0 ? currentAccountId : foregroundAutoSyncTimer.syncAccountId);
-            if (backend_bridge && backend_bridge.ready) {
-                backend_bridge.call("backend.resolve_qml_db_path", ["ubtms"], function (dbPath) {
-                    var targetDb = dbPath || "app_settings.db";
-                    backend_bridge.call("backend.wake_sync_queue", [targetDb, targetAccId], function (res) {
-                    });
-                });
-            }
+            wakePendingSyncQueue(targetAccId);
             _pendingMutationAccountId = -1;
         }
+    }
+
+    function wakePendingSyncQueue(accountId) {
+        if (!backend_bridge || !backend_bridge.ready) {
+            return;
+        }
+        var targetAcc = (accountId !== undefined && accountId !== null && accountId > 0) ? accountId : -1;
+        backend_bridge.call("backend.resolve_qml_db_path", ["ubtms"], function (dbPath) {
+            var targetDb = dbPath || "app_settings.db";
+            backend_bridge.call("backend.wake_sync_queue", [targetDb, targetAcc], function (res) {
+            });
+        });
     }
 
     function triggerDebouncedSync(accountId, modelName, localId) {

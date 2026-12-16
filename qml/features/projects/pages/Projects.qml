@@ -213,6 +213,15 @@ Page {
         }
     }
 
+    Connections {
+        target: typeof mainView !== "undefined" ? mainView : null
+        onAccountDataRefreshRequested: {
+            if (projectCreate.visible && recordid > 0 && isReadOnly && !draftHandler.hasUnsavedChanges) {
+                loadProjectData(recordid);
+            }
+        }
+    }
+
     function handleBackNavigation() {
         // Check if we're navigating to ReadMore page
         if (navigatingToReadMore) {

@@ -192,6 +192,10 @@ Page {
         onMessageReceived: function(evt) {
             if (evt && evt.event === "sync_completed") {
                 onSyncFinished(evt.payload);
+            } else if (evt && evt.event === "queue_discarded" && evt.payload) {
+                if (isReadOnly && !draftHandler.hasUnsavedChanges && currentTask && currentTask.id && Number(evt.payload.local_id) === Number(currentTask.id)) {
+                    loadTask();
+                }
             }
         }
     }

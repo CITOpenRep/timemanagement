@@ -995,6 +995,29 @@ def flush_sync_queue(
             if not made_progress:
                 break
 
+    if stats["min_retry_delay"] is None and not ignore_backoff:
+        with db_lock:
+            conn = open_db_connection(db_path)
+            try:
+                cur = conn.cursor()
+                next_sql = "SELECT MIN(next_retry_at) FROM sync_queue WHERE status = 'pending' AND next_retry_at IS NOT NULL"
+                next_params = []
+                if account_id is not None:
+                    next_sql += " AND account_id = ?"
+                    next_params.append(account_id)
+                cur.execute(next_sql, next_params)
+                next_row = cur.fetchone()
+            finally:
+                conn.close()
+        if next_row and next_row[0]:
+            try:
+                retry_dt = _parse_utc(next_row[0])
+                now_dt = _parse_utc(now_str)
+                if retry_dt is not None and now_dt is not None:
+                    stats["min_retry_delay"] = max(1, int((retry_dt - now_dt).total_seconds()))
+            except Exception:
+                pass
+
     if stats["pushed"] > 0:
         send("queue_synced", {"account_id": account_id or -1, "pushed": stats["pushed"]})
 
@@ -1060,3 +1083,122 @@ def wake_sync_queue(settings_db=None, account_id=-1):
 
     _worker_event.set()
     return True
+
+
+def _normalize_queue_item_key(db_path, account_id, model_name, local_id):
+    if not db_path or not model_name or account_id is None or local_id is None:
+        return None
+    table_name = MODEL_TABLES.get(model_name)
+    if not table_name:
+        return None
+    try:
+        acc_id = int(account_id)
+        rec_id = int(local_id)
+    except (TypeError, ValueError):
+        return None
+    if acc_id <= 0 or rec_id <= 0:
+        return None
+    return table_name, acc_id, rec_id
+
+
+def discard_sync_queue_item(db_path, account_id, model_name, local_id):
+    """
+    Discard a pending/failed/conflict outbox job, reverting any saved pre-edit
+    baseline columns onto the local row and clearing its dirty status.
+    """
+    key = _normalize_queue_item_key(db_path, account_id, model_name, local_id)
+    if not key:
+        return False
+    table_name, acc_id, rec_id = key
+
+    ensure_sync_schema(db_path)
+    remaining_errors = 0
+
+    with db_lock:
+        conn = open_db_connection(db_path)
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT dirty_fields FROM sync_queue WHERE account_id = ? AND model_name = ? AND local_id = ? LIMIT 1",
+                (acc_id, model_name, rec_id),
+            )
+            q_row = cur.fetchone()
+
+            base_values = {}
+            if q_row and q_row[0]:
+                try:
+                    parsed = json.loads(q_row[0])
+                    if isinstance(parsed, dict) and isinstance(parsed.get("base"), dict):
+                        base_values = parsed["base"]
+                except Exception:
+                    base_values = {}
+
+            cur.execute(
+                "DELETE FROM sync_queue WHERE account_id = ? AND model_name = ? AND local_id = ?",
+                (acc_id, model_name, rec_id),
+            )
+
+            cur.execute(f"PRAGMA table_info({table_name})")
+            table_cols = {r[1] for r in cur.fetchall()}
+            protected_cols = {"id", "account_id", "odoo_record_id", "status", "mutation_seq", "has_draft"}
+
+            set_parts = []
+            params = []
+            for col, val in base_values.items():
+                if col in table_cols and col not in protected_cols:
+                    set_parts.append(f"{col} = ?")
+                    params.append(val)
+            if "status" in table_cols:
+                set_parts.append("status = ''")
+
+            if set_parts:
+                cur.execute(
+                    f"UPDATE {table_name} SET {', '.join(set_parts)} WHERE id = ? AND account_id = ?",
+                    params + [rec_id, acc_id],
+                )
+
+            cur.execute(
+                "SELECT COUNT(*) FROM sync_queue WHERE account_id = ? AND model_name = ? AND status IN ('failed', 'conflict')",
+                (acc_id, model_name),
+            )
+            cnt_row = cur.fetchone()
+            remaining_errors = int(cnt_row[0] or 0) if cnt_row else 0
+            conn.commit()
+        finally:
+            conn.close()
+
+    if remaining_errors == 0:
+        clear_sync_notifications(db_path, acc_id, model_name)
+
+    _emit_queue_item_state(acc_id, model_name, rec_id, "synced")
+    send("queue_discarded", {"account_id": acc_id, "model_name": model_name, "local_id": rec_id})
+    return True
+
+
+def retry_sync_queue_item(db_path, account_id, model_name, local_id):
+    """Reset retry backoff for one failed/pending queue item and wake the worker."""
+    key = _normalize_queue_item_key(db_path, account_id, model_name, local_id)
+    if not key:
+        return False
+    _, acc_id, rec_id = key
+
+    ensure_sync_schema(db_path)
+    updated = 0
+    with db_lock:
+        conn = open_db_connection(db_path)
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "UPDATE sync_queue SET status = 'pending', retry_count = 0, next_retry_at = NULL, last_error = NULL, updated_at = datetime('now') WHERE account_id = ? AND model_name = ? AND local_id = ?",
+                (acc_id, model_name, rec_id),
+            )
+            updated = cur.rowcount
+            conn.commit()
+        finally:
+            conn.close()
+
+    if updated == 0:
+        hydrate_queue_from_dirty_tables(db_path, account_id=acc_id)
+
+    _emit_queue_item_state(acc_id, model_name, rec_id, "pending")
+    return wake_sync_queue(db_path, acc_id)

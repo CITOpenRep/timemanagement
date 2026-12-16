@@ -116,7 +116,7 @@ Rectangle {
 
     MouseArea {
         anchors.fill: parent
-        enabled: badge.visible && badge.isError && badge.errorText !== ""
+        enabled: badge.visible && (badge.isError || (badge.badgeState === "pending" && badge.errorText !== ""))
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: {
             mouse.accepted = true;
@@ -129,10 +129,44 @@ Rectangle {
         id: errorDetailDialogComponent
         Dialog {
             id: errorDetailDialog
-            title: badge.badgeState === "conflict" ? i18n.dtr("ubtms", "Sync Conflict") : i18n.dtr("ubtms", "Sync Failed")
-            text: badge.errorText
+            title: {
+                if (badge.badgeState === "conflict") return i18n.dtr("ubtms", "Sync Conflict");
+                if (badge.badgeState === "pending") return i18n.dtr("ubtms", "Sync Pending");
+                return i18n.dtr("ubtms", "Sync Failed");
+            }
+            text: badge.errorText !== "" ? badge.errorText : i18n.dtr("ubtms", "This change could not be synced to Odoo.")
 
             Button {
+                objectName: "syncRetryButton"
+                visible: (badge.badgeState === "failed" || badge.badgeState === "pending") && badge.syncStateStore !== null
+                text: i18n.dtr("ubtms", "Retry")
+                onClicked: {
+                    if (badge.syncStateStore) {
+                        badge.syncStateStore.retryItem(badge.accountId, badge.modelName, badge.localId);
+                    }
+                    PopupUtils.close(errorDetailDialog);
+                }
+            }
+
+            Button {
+                objectName: "syncDiscardButton"
+                visible: badge.syncStateStore !== null
+                text: i18n.dtr("ubtms", "Discard Changes")
+                color: AppTheme.danger
+                StyleHints {
+                    foregroundColor: AppTheme.textOnDark
+                    backgroundColor: AppTheme.danger
+                }
+                onClicked: {
+                    if (badge.syncStateStore) {
+                        badge.syncStateStore.discardItem(badge.accountId, badge.modelName, badge.localId);
+                    }
+                    PopupUtils.close(errorDetailDialog);
+                }
+            }
+
+            Button {
+                objectName: "syncCloseButton"
                 text: i18n.dtr("ubtms", "Close")
                 onClicked: PopupUtils.close(errorDetailDialog)
             }

@@ -72,9 +72,11 @@ from .sync import (
     unregister_account_push,
 )
 from .sync_queue import (
+    discard_sync_queue_item,
     flush_sync_queue,
     get_sync_queue_items,
     get_sync_queue_summary,
+    retry_sync_queue_item,
     wake_sync_queue,
 )
 
@@ -143,6 +145,8 @@ __all__ = [
     "start_sync_in_background",
     "wake_sync_queue",
     "flush_sync_queue",
+    "discard_sync_queue_item",
+    "retry_sync_queue_item",
     "get_sync_queue_summary",
     "get_sync_queue_items",
     "sync_lock",
