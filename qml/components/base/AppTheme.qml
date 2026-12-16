@@ -7,10 +7,13 @@ QtObject {
 
     readonly property bool isDark: Theme.name === "Ubuntu.Components.Themes.SuruDark"
 
-    property string activeScheme: "ocean_teal"
+    property string activeScheme: "ubuntu"
+
+    readonly property var schemeOrder: ["ubuntu", "ocean_teal"]
 
     readonly property var schemes: ({
         "ubuntu": {
+            "label": "Ubuntu Orange",
             "accent": "#E95420",
             "accentDark": "#E95420",
             "accentPressed": "#C94618",
@@ -44,6 +47,7 @@ QtObject {
             ]
         },
         "ocean_teal": {
+            "label": "Ocean Teal",
             "accent": "#0E6F90",
             "accentDark": "#0E94BA",
             "accentPressed": "#09526B",
@@ -78,7 +82,7 @@ QtObject {
         }
     })
 
-    readonly property var _scheme: schemes[activeScheme] || schemes["ocean_teal"]
+    readonly property var _scheme: schemes[activeScheme] || schemes["ubuntu"]
 
     // Brand & interactive accent tokens
     readonly property color accent: isDark ? _scheme.accentDark : _scheme.accent

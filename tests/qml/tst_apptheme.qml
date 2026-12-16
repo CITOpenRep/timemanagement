@@ -14,17 +14,25 @@ MainView {
 
         function cleanup() {
             Theme.name = "Ubuntu.Components.Themes.Ambiance"
-            AppTheme.setScheme("ocean_teal")
+            AppTheme.setScheme("ubuntu")
         }
 
-        function test_default_ocean_teal_light_tokens() {
+        function test_default_ubuntu_light_tokens() {
             Theme.name = "Ubuntu.Components.Themes.Ambiance"
             compare(AppTheme.isDark, false, "Ambiance should not be dark")
+            compare(AppTheme.activeScheme, "ubuntu")
+            verify(Qt.colorEqual(AppTheme.accent, "#E95420"))
+            verify(Qt.colorEqual(AppTheme.accentFg, "#FFFFFF"))
+            verify(Qt.colorEqual(AppTheme.headerBg, "#E95420"))
+            verify(Qt.colorEqual(AppTheme.headerFg, "#FFFFFF"))
+            verify(Qt.colorEqual(AppTheme.quadrantQ3Fg, "#FFFFFF"))
+        }
+
+        function test_ocean_teal_scheme_switch() {
+            AppTheme.setScheme("ocean_teal")
             compare(AppTheme.activeScheme, "ocean_teal")
             verify(Qt.colorEqual(AppTheme.accent, "#0E6F90"))
-            verify(Qt.colorEqual(AppTheme.accentFg, "#FFFFFF"))
             verify(Qt.colorEqual(AppTheme.headerBg, "#0E6F90"))
-            verify(Qt.colorEqual(AppTheme.headerFg, "#FFFFFF"))
             verify(Qt.colorEqual(AppTheme.quadrantQ1, "#0E6F90"))
             verify(Qt.colorEqual(AppTheme.quadrantQ2, "#06AED4"))
             verify(Qt.colorEqual(AppTheme.quadrantQ3, "#67E3F9"))
@@ -32,14 +40,6 @@ MainView {
             verify(Qt.colorEqual(AppTheme.quadrantQ1Fg, "#FFFFFF"))
             verify(Qt.colorEqual(AppTheme.quadrantQ3Fg, "#155B75"))
             verify(Qt.colorEqual(AppTheme.quadrantQ4Fg, "#155B75"))
-        }
-
-        function test_ubuntu_scheme_switch() {
-            AppTheme.setScheme("ubuntu")
-            compare(AppTheme.activeScheme, "ubuntu")
-            verify(Qt.colorEqual(AppTheme.accent, "#E95420"))
-            verify(Qt.colorEqual(AppTheme.headerBg, "#E95420"))
-            verify(Qt.colorEqual(AppTheme.quadrantQ3Fg, "#FFFFFF"))
         }
 
         function test_dark_mode_reactive_switch() {
@@ -57,7 +57,7 @@ MainView {
 
         function test_unknown_scheme_is_ignored() {
             AppTheme.setScheme("does-not-exist")
-            compare(AppTheme.activeScheme, "ocean_teal")
+            compare(AppTheme.activeScheme, "ubuntu")
         }
 
         function test_semantic_status_tokens_distinct_from_accent() {
