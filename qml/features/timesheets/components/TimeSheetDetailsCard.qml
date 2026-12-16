@@ -33,12 +33,10 @@ import "../../../components"
 
 ListItem {
     id: timesheetItem
-    height: itemLayout.height + units.dp(1)
-    color: timer_on
-        ? Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, 0.08)
-        : "transparent"
-    highlightColor: Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, 0.14)
-    divider.visible: true
+    height: cardContainer.height + units.gu(1.0)
+    color: "transparent"
+    highlightColor: "transparent"
+    divider.visible: false
 
     property string name: ""
     property string project: ""
@@ -83,11 +81,17 @@ ListItem {
         if (q.indexOf("Don't do") === 0 || q === "Delete") return "Delete";
         return q;
     }
-    readonly property string projectTaskLine: {
-        var proj = (project && project.trim() !== "") ? project.trim() : i18n.dtr("ubtms", "No Project");
-        var inst = (instance && instance.trim() !== "") ? " (" + instance.trim() + ")" : "";
-        var tsk = (typeof task === "string" && task.trim() !== "") ? " / " + task.trim() : "";
-        return proj + inst + tsk;
+    readonly property string taskDisplayText: (typeof task === "string") ? task.trim() : ""
+    readonly property string projectDisplayText: {
+        var proj = (project && project.trim() !== "") ? project.trim() : "";
+        if (proj !== "") return proj;
+        return taskDisplayText === "" ? i18n.dtr("ubtms", "No Project") : "";
+    }
+    readonly property string accountBadgeText: {
+        var inst = (instance && instance.trim() !== "") ? instance.trim() : "";
+        if (inst !== "") return inst;
+        if (accountId === 0) return i18n.dtr("ubtms", "Local");
+        return "";
     }
     readonly property string metaSummaryLine: {
         var who = (user && user.trim() !== "") ? user.trim() : i18n.dtr("ubtms", "Unknown User");
@@ -279,58 +283,81 @@ ListItem {
     clip: true
 
     Rectangle {
-        id: coloripalletwidget
-        objectName: "accentBar"
-        visible: timesheetItem.hasAccentColor
-        anchors.left: parent.left
-        anchors.leftMargin: units.gu(0.6)
-        anchors.top: parent.top
-        anchors.topMargin: units.gu(1.2)
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: units.gu(1.2)
-        width: units.dp(3.5)
-        radius: units.dp(1.75)
-        color: timesheetItem.accentColor
-    }
-
-    ListItemLayout {
-        id: itemLayout
-        objectName: "timesheetItemLayout"
+        id: cardContainer
+        objectName: "timesheetCardContainer"
         anchors.left: parent.left
         anchors.right: parent.right
-        padding.top: units.gu(1.3)
-        padding.bottom: units.gu(1.3)
+        anchors.top: parent.top
+        anchors.leftMargin: units.gu(1.4)
+        anchors.rightMargin: units.gu(1.4)
+        anchors.topMargin: units.gu(0.5)
+        height: cardContent.implicitHeight + units.gu(2.8)
+        radius: units.gu(1.1)
+        border.width: units.dp(1)
+        border.color: timesheetItem.timer_on
+            ? Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, timesheetItem.isDark ? 0.55 : 0.45)
+            : (timesheetItem.isDark ? "#2E2E32" : "#E5E7EB")
+        color: {
+            if (timesheetItem.timer_on) {
+                return timesheetItem.highlighted
+                    ? (timesheetItem.isDark ? "#382414" : "#FFE8D2")
+                    : (timesheetItem.isDark ? "#261910" : "#FFF6ED");
+            }
+            return timesheetItem.highlighted
+                ? (timesheetItem.isDark ? "#28282C" : "#F3F4F6")
+                : (timesheetItem.isDark ? "#1C1C1E" : "#FFFFFF");
+        }
 
-        title.text: (name && name.trim() !== "") ? name : i18n.dtr("ubtms", "No Description")
-        title.textFormat: Text.PlainText
-        title.font.weight: timer_on ? Font.Bold : Font.DemiBold
-        title.maximumLineCount: 1
-        title.elide: Text.ElideRight
-        title.color: timer_on ? LomiriColors.orange : theme.palette.normal.backgroundText
+        Rectangle {
+            id: coloripalletwidget
+            objectName: "accentBar"
+            visible: timesheetItem.hasAccentColor
+            anchors.left: parent.left
+            anchors.leftMargin: units.gu(0.7)
+            anchors.top: parent.top
+            anchors.topMargin: units.gu(1.3)
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: units.gu(1.3)
+            width: units.dp(3.5)
+            radius: units.dp(1.75)
+            color: timesheetItem.accentColor
+        }
 
-        subtitle.text: timesheetItem.projectTaskLine
-        subtitle.textFormat: Text.PlainText
-        subtitle.maximumLineCount: 1
-        subtitle.elide: Text.ElideRight
-        subtitle.color: theme.palette.normal.backgroundSecondaryText
+        ColumnLayout {
+            id: cardContent
+            objectName: "timesheetCardContent"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.leftMargin: units.gu(1.9)
+            anchors.rightMargin: units.gu(1.8)
+            anchors.topMargin: units.gu(1.4)
+            spacing: units.gu(0.8)
 
-        summary.text: timesheetItem.metaSummaryLine
-        summary.textFormat: Text.PlainText
-        summary.maximumLineCount: 1
-        summary.elide: Text.ElideRight
+            RowLayout {
+                id: headerRow
+                Layout.fillWidth: true
+                spacing: units.gu(1.2)
 
-        Item {
-            SlotsLayout.position: SlotsLayout.Trailing
-            width: trailingColumn.implicitWidth
-            height: trailingColumn.implicitHeight
-
-            ColumnLayout {
-                id: trailingColumn
-                spacing: units.gu(0.45)
+                Label {
+                    id: titleLabel
+                    objectName: "titleLabel"
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    text: (name && name.trim() !== "") ? name : i18n.dtr("ubtms", "No Description")
+                    textFormat: Text.PlainText
+                    textSize: Label.Medium
+                    font.weight: timer_on ? Font.Bold : Font.DemiBold
+                    maximumLineCount: 1
+                    elide: Text.ElideRight
+                    color: timer_on ? LomiriColors.orange : theme.palette.normal.backgroundText
+                }
 
                 RowLayout {
-                    Layout.alignment: Qt.AlignRight
-                    spacing: units.gu(0.55)
+                    id: headerRightRow
+                    objectName: "headerRightRow"
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: units.gu(0.65)
 
                     Label {
                         id: timeDisplayLabel
@@ -370,16 +397,133 @@ ListItem {
                         MouseArea {
                             objectName: "inlinePlayPauseMouseArea"
                             anchors.fill: parent
-                            anchors.margins: -units.gu(0.8)
+                            anchors.margins: -units.gu(0.7)
                             cursorShape: Qt.PointingHandCursor
                             onClicked: play_pause_workflow()
                         }
                     }
                 }
+            }
+
+            ColumnLayout {
+                id: contextColumn
+                Layout.fillWidth: true
+                visible: timesheetItem.taskDisplayText !== "" || timesheetItem.projectDisplayText !== ""
+                spacing: units.gu(0.45)
 
                 RowLayout {
-                    Layout.alignment: Qt.AlignRight
-                    spacing: units.gu(0.45)
+                    id: taskRow
+                    Layout.fillWidth: true
+                    visible: timesheetItem.taskDisplayText !== ""
+                    spacing: units.gu(0.6)
+
+                    Icon {
+                        Layout.preferredWidth: units.gu(1.5)
+                        Layout.preferredHeight: units.gu(1.5)
+                        Layout.alignment: Qt.AlignVCenter
+                        name: "view-list-symbolic"
+                        color: timesheetItem.isDark ? "#A1A1AA" : "#4B5563"
+                    }
+
+                    Label {
+                        id: taskLabel
+                        objectName: "taskLabel"
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                        text: timesheetItem.taskDisplayText
+                        textFormat: Text.PlainText
+                        textSize: Label.Small
+                        font.weight: Font.Medium
+                        maximumLineCount: 1
+                        elide: Text.ElideRight
+                        color: timesheetItem.isDark ? "#E5E7EB" : "#1F2937"
+                    }
+                }
+
+                RowLayout {
+                    id: projectRow
+                    Layout.fillWidth: true
+                    visible: timesheetItem.projectDisplayText !== ""
+                    spacing: units.gu(0.6)
+
+                    Icon {
+                        Layout.preferredWidth: units.gu(1.4)
+                        Layout.preferredHeight: units.gu(1.4)
+                        Layout.alignment: Qt.AlignVCenter
+                        name: "folder-symbolic"
+                        color: theme.palette.normal.backgroundSecondaryText
+                    }
+
+                    Label {
+                        id: projectLabel
+                        objectName: "projectLabel"
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                        text: timesheetItem.projectDisplayText
+                        textFormat: Text.PlainText
+                        textSize: Label.Small
+                        maximumLineCount: 1
+                        elide: Text.ElideRight
+                        color: theme.palette.normal.backgroundSecondaryText
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.topMargin: units.gu(0.15)
+                Layout.preferredHeight: units.dp(1)
+                color: timesheetItem.isDark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.06)
+            }
+
+            RowLayout {
+                id: footerRow
+                objectName: "footerRow"
+                Layout.fillWidth: true
+                spacing: units.gu(0.75)
+
+                Rectangle {
+                    id: accountBadge
+                    objectName: "accountBadge"
+                    visible: timesheetItem.accountBadgeText !== ""
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.preferredWidth: accountBadgeLabel.implicitWidth + units.gu(1.3)
+                    Layout.preferredHeight: units.gu(2.3)
+                    radius: units.gu(0.6)
+                    color: timesheetItem.isDark ? Qt.rgba(1, 1, 1, 0.08) : "#F1F5F9"
+                    border.width: units.dp(1)
+                    border.color: timesheetItem.isDark ? Qt.rgba(1, 1, 1, 0.14) : "#E2E8F0"
+
+                    Label {
+                        id: accountBadgeLabel
+                        objectName: "accountBadgeLabel"
+                        anchors.centerIn: parent
+                        text: timesheetItem.accountBadgeText
+                        textFormat: Text.PlainText
+                        textSize: Label.XSmall
+                        font.weight: Font.DemiBold
+                        color: timesheetItem.isDark ? "#D4D4D8" : "#475569"
+                    }
+                }
+
+                Label {
+                    id: metaSummaryLabel
+                    objectName: "metaSummaryLabel"
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    text: timesheetItem.metaSummaryLine
+                    textFormat: Text.PlainText
+                    textSize: Label.XSmall
+                    maximumLineCount: 1
+                    elide: Text.ElideRight
+                    color: theme.palette.normal.backgroundTertiaryText
+                }
+
+                RowLayout {
+                    id: footerStatusRow
+                    objectName: "footerStatusRow"
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: units.gu(0.55)
 
                     Label {
                         id: draftIndicator
@@ -407,7 +551,7 @@ ListItem {
                         objectName: "settledStatusRow"
                         visible: !hasDraft && !pendingSyncIndicator.visible
                         Layout.alignment: Qt.AlignVCenter
-                        spacing: units.gu(0.45)
+                        spacing: units.gu(0.5)
 
                         Rectangle {
                             id: indicator

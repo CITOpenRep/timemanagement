@@ -595,13 +595,22 @@ Page {
         _doLoadTimesheets();
     }
 
+    Rectangle {
+        anchors.top: filterPanel.bottom
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        color: filterPanel.isDark ? "#111113" : "#F4F5F7"
+    }
+
     ListView {
         id: timesheetlist
         anchors.top: filterPanel.bottom
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.topMargin: units.gu(0.5)
+        topMargin: units.gu(0.6)
+        bottomMargin: units.gu(0.8)
         model: timesheetModel
         clip: true
 
@@ -656,19 +665,31 @@ Page {
                 id: loadMoreGroupComponent
                 ListItem {
                     width: rowWrapper.width
-                    height: units.gu(5.0)
+                    height: units.gu(5.4)
                     color: "transparent"
-                    highlightColor: Qt.rgba(LomiriColors.blue.r, LomiriColors.blue.g, LomiriColors.blue.b, 0.10)
-                    divider.visible: true
+                    highlightColor: "transparent"
+                    divider.visible: false
 
-                    Label {
-                        anchors.centerIn: parent
-                        text: model.itemType === "loadMoreGroups"
-                            ? i18n.dtr("ubtms", "Show more groups (%1 remaining)").arg(model.remainingCount)
-                            : i18n.dtr("ubtms", "Show more (%1 remaining)").arg(model.remainingCount)
-                        color: LomiriColors.blue
-                        font.weight: Font.DemiBold
-                        textSize: Label.Small
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.leftMargin: units.gu(1.4)
+                        anchors.rightMargin: units.gu(1.4)
+                        anchors.topMargin: units.gu(0.4)
+                        anchors.bottomMargin: units.gu(0.4)
+                        radius: units.gu(0.9)
+                        color: filterPanel.isDark ? "#1C1C1E" : "#FFFFFF"
+                        border.width: units.dp(1)
+                        border.color: filterPanel.isDark ? "#2E2E32" : "#E5E7EB"
+
+                        Label {
+                            anchors.centerIn: parent
+                            text: model.itemType === "loadMoreGroups"
+                                ? i18n.dtr("ubtms", "Show more groups (%1 remaining)").arg(model.remainingCount)
+                                : i18n.dtr("ubtms", "Show more (%1 remaining)").arg(model.remainingCount)
+                            color: LomiriColors.blue
+                            font.weight: Font.DemiBold
+                            textSize: Label.Small
+                        }
                     }
 
                     onClicked: {

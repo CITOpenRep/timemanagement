@@ -37,7 +37,7 @@ Item {
     ListItem {
         anchors.fill: parent
         height: root.height
-        color: root.isDark ? "#1C1C1F" : "#F5F5F7"
+        color: root.isDark ? "#222227" : "#EAECEF"
         highlightColor: Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, 0.10)
         divider.visible: true
 

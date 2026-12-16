@@ -93,7 +93,7 @@ MainView {
             compare(testCard.timer_paused, false);
             compare(testCard.hasDraft, false);
             verify(testCard.height >= units.gu(8));
-            compare(testCard.divider.visible, true);
+            compare(testCard.divider.visible, false);
         }
 
         function test_propertyAssignments() {
@@ -162,19 +162,30 @@ MainView {
             return null;
         }
 
-        function test_nativeLomiriRowSummaryStatusAndInlinePlayPause() {
-            var layout = findChildByObjectName(testCard, "timesheetItemLayout");
+        function test_separatedCardFieldsStatusAndInlinePlayPause() {
+            var cardContainer = findChildByObjectName(testCard, "timesheetCardContainer");
+            var titleLabel = findChildByObjectName(testCard, "titleLabel");
+            var taskLabel = findChildByObjectName(testCard, "taskLabel");
+            var projectLabel = findChildByObjectName(testCard, "projectLabel");
+            var accountBadge = findChildByObjectName(testCard, "accountBadge");
+            var accountBadgeLabel = findChildByObjectName(testCard, "accountBadgeLabel");
+            var metaLabel = findChildByObjectName(testCard, "metaSummaryLabel");
             var statusRow = findChildByObjectName(testCard, "settledStatusRow");
             var playBtn = findChildByObjectName(testCard, "inlinePlayPauseButton");
             var playIcon = findChildByObjectName(testCard, "inlinePlayPauseIcon");
             var draftLabel = findChildByObjectName(testCard, "draftIndicator");
             var accentBar = findChildByObjectName(testCard, "accentBar");
             var timeLabel = findChildByObjectName(testCard, "timeDisplayLabel");
-            verify(layout !== null && statusRow !== null && playBtn !== null && playIcon !== null && draftLabel !== null && accentBar !== null && timeLabel !== null);
+            verify(cardContainer !== null && titleLabel !== null && taskLabel !== null
+                   && projectLabel !== null && accountBadge !== null && accountBadgeLabel !== null
+                   && metaLabel !== null && statusRow !== null && playBtn !== null
+                   && playIcon !== null && draftLabel !== null && accentBar !== null
+                   && timeLabel !== null);
 
             testCard.recordId = 101;
             testCard.accountId = 2;
             testCard.status = "";
+            testCard.instance = "CIT";
             testCard.project = "UT Time Management";
             testCard.task = "Implement List View";
             testCard.user = "Suraj Yadav";
@@ -185,10 +196,31 @@ MainView {
             compare(accentBar.visible, false);
             compare(timeLabel.text, "1:45 H");
             compare(testCard.normalizedQuadrant, "");
-            verify(layout.summary.text.indexOf("Unknown") === -1);
-            compare(layout.subtitle.text, "UT Time Management / Implement List View");
+            verify(metaLabel.text.indexOf("Unknown") === -1);
+            compare(taskLabel.text, "Implement List View");
+            compare(projectLabel.text, "UT Time Management");
+            verify(projectLabel.text.indexOf("CIT") === -1);
+            compare(accountBadge.visible, true);
+            compare(accountBadgeLabel.text, "CIT");
             compare(statusRow.visible, true);
             compare(playBtn.visible, false);
+
+            testCard.task = "";
+            compare(testCard.taskDisplayText, "");
+            compare(projectLabel.text, "UT Time Management");
+            testCard.project = "";
+            compare(testCard.projectDisplayText, "No Project");
+            testCard.task = "Standalone Task";
+            compare(testCard.projectDisplayText, "");
+
+            testCard.accountId = 0;
+            testCard.instance = "";
+            compare(accountBadge.visible, true);
+            compare(accountBadgeLabel.text, "Local");
+
+            testCard.accountId = 2;
+            testCard.instance = "";
+            compare(accountBadge.visible, false);
 
             testCard.colorPallet = 12; // 12 maps to transparent in Odoo color palette
             compare(accentBar.visible, false);
@@ -198,7 +230,7 @@ MainView {
             testCard.quadrant = "Delegate";
             testCard.status = "draft";
             compare(testCard.normalizedQuadrant, "Delegate");
-            verify(layout.summary.text.indexOf("Delegate") !== -1);
+            verify(metaLabel.text.indexOf("Delegate") !== -1);
             compare(playBtn.visible, true);
             compare(playIcon.name, "media-playback-start");
 
@@ -222,6 +254,49 @@ MainView {
             testCard.timer_paused = true;
             compare(playIcon.name, "media-playback-start");
             compare(timeLabel.text, "01:45:23");
+        }
+
+        function test_separatedCardLayoutAndFooterPlacement() {
+            var cardContainer = findChildByObjectName(testCard, "timesheetCardContainer");
+            var titleLabel = findChildByObjectName(testCard, "titleLabel");
+            var taskLabel = findChildByObjectName(testCard, "taskLabel");
+            var projectLabel = findChildByObjectName(testCard, "projectLabel");
+            var headerRightRow = findChildByObjectName(testCard, "headerRightRow");
+            var footerRow = findChildByObjectName(testCard, "footerRow");
+            var accountBadge = findChildByObjectName(testCard, "accountBadge");
+            var footerStatusRow = findChildByObjectName(testCard, "footerStatusRow");
+            verify(cardContainer !== null && titleLabel !== null && taskLabel !== null
+                   && projectLabel !== null && headerRightRow !== null && footerRow !== null
+                   && accountBadge !== null && footerStatusRow !== null);
+
+            testCard.name = "Analysing the Project and Project Creation";
+            testCard.project = "UT App Development [Parent] / UT Time Management App";
+            testCard.task = "Project Analysis";
+            testCard.instance = "CIT";
+            testCard.user = "Suraj Yadav";
+            testCard.date = "2025-05-19";
+            testCard.spentHours = "5:54";
+            testCard.colorPallet = 2;
+            waitForRendering(testCard);
+            wait(50);
+
+            verify(cardContainer.x >= units.gu(1.2));
+            verify(testCard.width - (cardContainer.x + cardContainer.width) >= units.gu(1.2));
+            verify(testCard.height - cardContainer.height >= units.gu(0.8));
+
+            var titlePos = titleLabel.mapToItem(cardContainer, 0, 0);
+            var hoursPos = headerRightRow.mapToItem(cardContainer, 0, 0);
+            var taskPos = taskLabel.mapToItem(cardContainer, 0, 0);
+            var projPos = projectLabel.mapToItem(cardContainer, 0, 0);
+            var badgePos = accountBadge.mapToItem(cardContainer, 0, 0);
+            var statusPos = footerStatusRow.mapToItem(cardContainer, 0, 0);
+
+            verify(hoursPos.x > titlePos.x + titleLabel.width);
+            verify(taskPos.y >= titlePos.y + titleLabel.height);
+            verify(projPos.y >= taskPos.y + taskLabel.height);
+            verify(badgePos.y > projPos.y + projectLabel.height);
+            verify(statusPos.x > badgePos.x + accountBadge.width);
+            verify(Math.abs(statusPos.y - badgePos.y) <= units.gu(1));
         }
     }
 }
