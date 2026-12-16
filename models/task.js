@@ -2461,7 +2461,7 @@ function passesDateFilter(task, filterType, currentDate) {
     // Check if task's stage has fold == 1
     // If fold == 1, task should only be displayed in "all" or "done" filters
     // However, exclude cancelled tasks from done filter even if they have fold == 1
-    if (task.state && isTaskStageFolded(task.state)) {
+    if (task.state && isTaskStageFolded(task.state, task.account_id)) {
         if (filterType === "done" && isTaskInCancelledStage(task)) {
             return false; // Don't show cancelled tasks in done filter
         }
@@ -3637,22 +3637,14 @@ function getTasksByPersonalStagePaginated(personalStageOdooRecordId, assigneeIds
                 whereClauses.push("(" + assigneeClauses.join(" OR ") + ")");
             }
 
-            // Fold filter: exclude tasks in folded stages unless includeFoldedTasks
+            // Fold filter: exclude tasks whose stage is folded on their own account
             if (!includeFoldedTasks) {
-                // Get all folded stage IDs
-                var foldedStageIds = [];
-                var foldQuery = "SELECT odoo_record_id FROM project_task_type_app WHERE fold = 1";
-                var foldResult = tx.executeSql(foldQuery);
-                for (var f = 0; f < foldResult.rows.length; f++) {
-                    foldedStageIds.push(foldResult.rows.item(f).odoo_record_id);
-                }
-                if (foldedStageIds.length > 0) {
-                    var placeholders = foldedStageIds.map(function () { return "?"; }).join(",");
-                    whereClauses.push("(t.state IS NULL OR t.state NOT IN (" + placeholders + "))");
-                    for (var fi = 0; fi < foldedStageIds.length; fi++) {
-                        params.push(foldedStageIds[fi]);
-                    }
-                }
+                whereClauses.push(
+                    "(t.state IS NULL OR NOT EXISTS (" +
+                    "SELECT 1 FROM project_task_type_app pt " +
+                    "WHERE pt.odoo_record_id = t.state AND pt.account_id = t.account_id AND pt.fold = 1" +
+                    "))"
+                );
             }
 
             // Search filter

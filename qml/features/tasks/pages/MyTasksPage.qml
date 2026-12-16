@@ -309,7 +309,11 @@ Page {
         loadPersonalStages();
 
         if (currentUserOdooId > 0) {
-            startPaginatedLoad();
+            if (myTasksList.currentParentId !== -1) {
+                myTasksList._loadSubtasksForCurrentParent();
+            } else {
+                startPaginatedLoad();
+            }
         } else {
             clearCurrentTasks();
         }
