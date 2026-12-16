@@ -59,6 +59,7 @@ _worker_lock = threading.Lock()
 _worker_event = threading.Event()
 _worker_thread = None
 _worker_db_path = None
+_worker_priority_account_id = None
 _retry_timer = None
 
 
@@ -102,6 +103,8 @@ def _is_transient_error(err_str):
         "not linked to any document",
         "unknown model",
         "required field",
+        "you are not allowed",
+        "security restrictions",
     )
     if any(m in lower for m in permanent_markers):
         return False
@@ -648,7 +651,9 @@ def _mark_queue_conflict(db_path, account_id, model_name, local_id, message):
 def _mark_queue_retry_or_failed(db_path, account_id, model_name, local_id, current_retry_count, err_str):
     next_retry_count = int(current_retry_count or 0) + 1
     is_transient = _is_transient_error(err_str)
-    max_attempts = MAX_TRANSIENT_RETRIES if is_transient else MAX_PERMANENT_RETRIES
+    err_lower = (err_str or "").lower()
+    is_immediate_perm = any(m in err_lower for m in ("you are not allowed", "security restrictions", "accesserror", "access denied"))
+    max_attempts = 1 if is_immediate_perm else (MAX_TRANSIENT_RETRIES if is_transient else MAX_PERMANENT_RETRIES)
 
     if next_retry_count >= max_attempts:
         safe_sql_execute(
@@ -856,6 +861,7 @@ def flush_sync_queue(
     client=None,
     config_path="field_config.json",
     ignore_backoff=False,
+    priority_account_id=None,
 ):
     """
     Drain all ready pending sync_queue jobs in dependency order.
@@ -872,6 +878,7 @@ def flush_sync_queue(
 
         accounts = {acc["id"]: acc for acc in get_all_accounts(db_path) if acc.get("id") and acc.get("id") > 0}
         now_str = _utc_now_str()
+        failed_account_errors = {}
 
         # Up to 3 passes resolve parent->child creations (e.g. Project -> Task -> Subtask -> Timesheet)
         for _pass in range(3):
@@ -923,7 +930,14 @@ def flush_sync_queue(
                     "retry_count": r[10],
                 })
 
-            items.sort(key=lambda x: (x["account_id"], MODEL_PRIORITY.get(x["model_name"], 99), x["id"]))
+            items.sort(
+                key=lambda x: (
+                    0 if (priority_account_id and x["account_id"] == priority_account_id) else 1,
+                    x["account_id"],
+                    MODEL_PRIORITY.get(x["model_name"], 99),
+                    x["id"],
+                )
+            )
 
             made_progress = False
             for item in items:
@@ -940,10 +954,19 @@ def flush_sync_queue(
 
                 use_client = client if (client is not None and (account_id is None or acct_id == account_id)) else None
                 if use_client is None:
+                    if acct_id in failed_account_errors:
+                        delay_sec, _ = _mark_queue_retry_or_failed(
+                            db_path, acct_id, item["model_name"], item["local_id"], item["retry_count"], failed_account_errors[acct_id]
+                        )
+                        if delay_sec is not None:
+                            if stats["min_retry_delay"] is None or delay_sec < stats["min_retry_delay"]:
+                                stats["min_retry_delay"] = delay_sec
+                        continue
                     try:
                         use_client = _get_or_create_client(acct)
                     except Exception as conn_err:
                         invalidate_cached_client(acct_id)
+                        failed_account_errors[acct_id] = str(conn_err)
                         delay_sec, _ = _mark_queue_retry_or_failed(
                             db_path, acct_id, item["model_name"], item["local_id"], item["retry_count"], str(conn_err)
                         )
@@ -991,15 +1014,18 @@ def _schedule_retry_wake(delay_sec):
 
 
 def _queue_worker_loop():
+    global _worker_priority_account_id
     while True:
         _worker_event.wait()
         _worker_event.clear()
         with _worker_lock:
             db_path = _worker_db_path
+            priority_acct = _worker_priority_account_id
+            _worker_priority_account_id = None
         if not db_path:
             continue
         try:
-            stats = flush_sync_queue(db_path)
+            stats = flush_sync_queue(db_path, priority_account_id=priority_acct)
             if stats.get("min_retry_delay"):
                 _schedule_retry_wake(stats["min_retry_delay"])
         except Exception as e:
@@ -1011,7 +1037,7 @@ def wake_sync_queue(settings_db=None, account_id=-1):
     Non-blocking trigger called from QML when local mutations are saved.
     Starts the persistent outbox worker thread if needed and wakes it immediately.
     """
-    global _worker_thread, _worker_db_path
+    global _worker_thread, _worker_db_path, _worker_priority_account_id
 
     if not settings_db:
         from .storage import resolve_qml_db_path
@@ -1019,6 +1045,8 @@ def wake_sync_queue(settings_db=None, account_id=-1):
 
     with _worker_lock:
         _worker_db_path = settings_db
+        if account_id is not None and int(account_id) > 0:
+            _worker_priority_account_id = int(account_id)
         if _worker_thread is None or not _worker_thread.is_alive():
             _worker_thread = threading.Thread(target=_queue_worker_loop, daemon=True)
             _worker_thread.start()

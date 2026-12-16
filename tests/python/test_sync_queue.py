@@ -1366,3 +1366,90 @@ def test_project_favorite_failure_schedules_retry(tmp_path):
     q_row = conn.execute("SELECT status, retry_count FROM sync_queue WHERE local_id = 15").fetchone()
     conn.close()
     assert q_row == ("pending", 1)
+
+
+def test_unreachable_account_caches_connection_failure_and_priority_runs_first(tmp_path, monkeypatch):
+    import backend.sync_queue as sq
+    from common import invalidate_cached_model_schema, save_cached_model_schema
+
+    db_path = str(tmp_path / "test_conn_cache.db")
+    _setup_test_db(db_path, 8)
+    conn = sqlite3.connect(db_path)
+    conn.execute("INSERT INTO users (id, name, link, database, api_key, username) VALUES (12, 'Acct 12', 'https://odoo12.example.com', 'db12', 'key12', 'user12')")
+    conn.commit()
+    conn.close()
+    invalidate_cached_model_schema(db_path)
+    sq.invalidate_cached_client()
+    save_cached_model_schema(db_path, 12, "project.project", {
+        "id": {"type": "integer"},
+        "name": {"type": "char"},
+        "write_date": {"type": "datetime"},
+    })
+
+    conn = sqlite3.connect(db_path)
+    conn.execute("INSERT INTO project_project_app (id, account_id, name, status, mutation_seq) VALUES (1, 8, 'Timeout 1', 'updated', 1)")
+    conn.execute("INSERT INTO project_project_app (id, account_id, name, status, mutation_seq) VALUES (2, 8, 'Timeout 2', 'updated', 1)")
+    conn.execute("INSERT INTO project_project_app (id, account_id, name, status, mutation_seq) VALUES (3, 12, 'Priority Proj', 'updated', 1)")
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, operation, queued_seq, status) VALUES (8, 'project.project', 'project_project_app', 1, 'upsert', 1, 'pending')")
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, operation, queued_seq, status) VALUES (8, 'project.project', 'project_project_app', 2, 'upsert', 1, 'pending')")
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, operation, queued_seq, status) VALUES (12, 'project.project', 'project_project_app', 3, 'upsert', 1, 'pending')")
+    conn.commit()
+    conn.close()
+
+    call_order = []
+    client12 = MagicMock()
+    client12.uid = 5
+    client12.call.side_effect = lambda m, meth, a=None, kw=None: 999 if meth == "create" else [{"id": 999, "write_date": "2026-12-16 14:00:00"}]
+
+    def fake_get_client(acct):
+        call_order.append(acct["id"])
+        if acct["id"] == 8:
+            raise ConnectionError("Login timed out - check network connection")
+        return client12
+
+    monkeypatch.setattr(sq, "_get_or_create_client", fake_get_client)
+
+    stats = sq.flush_sync_queue(db_path, priority_account_id=12)
+    assert stats["pushed"] == 1
+    assert call_order == [12, 8]
+
+
+def test_odoo_access_error_marks_failed_immediately(tmp_path):
+    from backend.sync_queue import flush_sync_queue, invalidate_cached_client
+    from common import invalidate_cached_model_schema, save_cached_model_schema
+
+    db_path = str(tmp_path / "test_perm_fail.db")
+    _setup_test_db(db_path, 10)
+    invalidate_cached_model_schema(db_path)
+    invalidate_cached_client()
+    save_cached_model_schema(db_path, 10, "project.project", {
+        "id": {"type": "integer"},
+        "name": {"type": "char"},
+        "write_date": {"type": "datetime"},
+    })
+
+    conn = sqlite3.connect(db_path)
+    conn.execute("INSERT INTO project_project_app (id, account_id, name, odoo_record_id, last_modified, status, mutation_seq) VALUES (20, 10, 'Restricted', 55, '2026-12-16 14:00:00', 'updated', 1)")
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, odoo_record_id, operation, queued_seq, status) VALUES (10, 'project.project', 'project_project_app', 20, 55, 'upsert', 1, 'pending')")
+    conn.commit()
+    conn.close()
+
+    client = MagicMock()
+    client.uid = 5
+
+    def fake_call(model, method, args=None, kwargs=None):
+        if method == "read":
+            return [{"id": 55, "name": "Old", "write_date": "2026-12-01 10:00:00"}]
+        if method == "write":
+            raise RuntimeError("Failed calling 'write' on 'project.project': <Fault 4: \"You are not allowed to modify 'Project' (project.project) records.\">")
+        return []
+
+    client.call.side_effect = fake_call
+
+    stats = flush_sync_queue(db_path, account_id=10, client=client)
+    assert stats["failed"] == 1
+
+    conn = sqlite3.connect(db_path)
+    q_row = conn.execute("SELECT status, retry_count FROM sync_queue WHERE local_id = 20").fetchone()
+    conn.close()
+    assert q_row == ("failed", 1)
