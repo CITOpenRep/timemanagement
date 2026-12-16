@@ -1453,3 +1453,78 @@ def test_odoo_access_error_marks_failed_immediately(tmp_path):
     q_row = conn.execute("SELECT status, retry_count FROM sync_queue WHERE local_id = 20").fetchone()
     conn.close()
     assert q_row == ("failed", 1)
+
+
+def test_sync_from_odoo_preserves_notifications_when_queue_has_failed_items(tmp_path):
+    import sync_from_odoo
+    from common import add_notification, invalidate_cached_model_schema, save_cached_model_schema
+
+    db_path = str(tmp_path / "test_preserve_notif.db")
+    _setup_test_db(db_path, 10)
+    invalidate_cached_model_schema(db_path)
+    save_cached_model_schema(db_path, 10, "project.project", {
+        "id": {"type": "integer"},
+        "name": {"type": "char"},
+        "write_date": {"type": "datetime"},
+    })
+
+    conn = sqlite3.connect(db_path)
+    conn.execute("INSERT INTO project_project_app (id, account_id, name, odoo_record_id, status, mutation_seq) VALUES (1, 10, 'Proj', 50, 'updated', 1)")
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, odoo_record_id, operation, status, last_error) VALUES (10, 'project.project', 'project_project_app', 1, 50, 'upsert', 'failed', 'AccessError')")
+    conn.commit()
+    conn.close()
+
+    add_notification(db_path=db_path, account_id=10, notif_type="Sync", message="Failed to sync project.project: Proj", payload={"record_id": 1})
+
+    client = MagicMock()
+    client.call.side_effect = lambda m, meth, a=None, kw=None: []
+
+    sync_from_odoo.sync_model(client, "project.project", "project_project_app", 10, db_path=db_path, run_orphan_check=False)
+
+    conn = sqlite3.connect(db_path)
+    notifs = conn.execute("SELECT message FROM notification WHERE account_id = 10 AND type = 'Sync'").fetchall()
+    conn.close()
+    assert len(notifs) == 1
+    assert "Failed to sync project.project" in notifs[0][0]
+
+
+def test_sync_background_caches_model_access_and_reports_failed_queue(tmp_path, monkeypatch):
+    import importlib
+    sync_mod = importlib.import_module("backend.sync")
+    from config import get_setting
+
+    db_path = str(tmp_path / "test_sync_report.db")
+    _setup_test_db(db_path, 10)
+
+    conn = sqlite3.connect(db_path)
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, odoo_record_id, operation, status, last_error) VALUES (10, 'project.project', 'project_project_app', 1, 50, 'upsert', 'failed', 'AccessError')")
+    conn.commit()
+    conn.close()
+
+    reports = []
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            self.uid = 5
+
+        def register_push_device(self, *args, **kwargs):
+            return {"mode": "none"}
+
+        def call(self, model, method, args=None, kwargs=None):
+            if method == "check_access_rights" and model == "project.project":
+                return False
+            if method == "check_access_rights":
+                return True
+            return []
+
+    monkeypatch.setattr(sync_mod, "OdooClient", FakeClient)
+    monkeypatch.setattr(sync_mod, "sync_all_from_odoo", lambda *a, **kw: None)
+    monkeypatch.setattr(sync_mod, "flush_sync_queue", lambda *a, **kw: {"pushed": 0, "failed": 0, "conflict": 0})
+    monkeypatch.setattr(sync_mod, "write_sync_report_to_db", lambda db, acc, st, msg: reports.append((acc, st, msg)))
+
+    sync_mod.sync(db_path, 10, sync_mode="fast")
+
+    perms = json.loads(get_setting(db_path, "model_access_10", "{}"))
+    assert perms["project.project"]["write"] is False
+    assert perms["project.task"]["write"] is True
+    assert any("Failed" in r[1] for r in reports)

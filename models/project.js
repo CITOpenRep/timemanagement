@@ -684,6 +684,7 @@ function createUpdateProject(project_data, recordid) {
     var messageObj = {};
     var timestamp = Utils.getFormattedTimestampUTC();
     var newRecordId = recordid; // Keep track of the record ID
+    var recordHasChanges = (recordid === 0);
 
     db.transaction(function (tx) {
         try {
@@ -740,6 +741,7 @@ function createUpdateProject(project_data, recordid) {
                     });
                 }
                 var projHasChanges = !oldProjRow || !oldProjRow.odoo_record_id || (projDirty && projDirty.length > 0);
+                recordHasChanges = projHasChanges;
                 var nextProjStatus = projHasChanges ? project_data.status : (oldProjRow.status || '');
 
                 tx.executeSql('UPDATE project_project_app SET \
@@ -765,6 +767,7 @@ function createUpdateProject(project_data, recordid) {
             messageObj['is_success'] = true;
             messageObj['message'] = 'Project saved Successfully!';
             messageObj['record_id'] = newRecordId; // Return the record ID
+            messageObj['has_changes'] = recordHasChanges;
         } catch (error) {
             messageObj['is_success'] = false;
             messageObj['message'] = 'Project could not be saved!\n' + error;

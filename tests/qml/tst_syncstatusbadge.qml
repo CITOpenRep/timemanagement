@@ -191,5 +191,15 @@ Item {
             headerContents.rawStatus = "";
             compare(badge.visible, false);
         }
+
+        function test_queueFlushFinishedTriggersHydrateWithoutBridge() {
+            store.setItemState(10, "project.project", 77, "failed", "Project/Administrator required", "");
+            compare(store.resolveBadgeState(10, "project.project", 77, "updated", false, store.revision), "failed");
+            compare(store.getErrorText(10, "project.project", 77, store.revision), "Project/Administrator required");
+
+            // Ensures queue_flush_finished handler executes safely even without a connected bridge
+            store.handleEvent({ event: "queue_flush_finished", payload: { account_id: 10, pushed: 0, failed: 1 } });
+            compare(store.resolveBadgeState(10, "project.project", 77, "updated", false, store.revision), "failed");
+        }
     }
 }

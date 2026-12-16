@@ -26,15 +26,68 @@ import json
 import urllib.request
 
 from bus import send
-from common import write_sync_report_to_db
+from common import write_sync_report_to_db, safe_sql_execute
 from config import get_account_sync_settings, get_all_accounts, update_last_synced_at, get_setting, set_setting
 from logger import setup_logger
 from odoo_client import OdooClient
 from sync_from_odoo import sync_all_from_odoo
-from sync_to_odoo import sync_all_to_odoo
+from sync_to_odoo import sync_all_to_odoo  # kept for external/test compatibility
 from .sync_queue import flush_sync_queue
 
 log = setup_logger()
+
+
+def _cache_account_model_permissions(client, settings_db, account_id, force_refresh=False):
+    """Best-effort cache of Odoo create/write ACLs per account for UI permission warnings."""
+    if not client or not settings_db or account_id is None or int(account_id) <= 0:
+        return
+    try:
+        key = f"model_access_{account_id}"
+        if not force_refresh and get_setting(settings_db, key, ""):
+            return
+        perms = {}
+        for model in ("project.project", "project.task", "mail.activity"):
+            model_perms = {}
+            for op in ("create", "write"):
+                allowed = client.call(model, "check_access_rights", [op], {"raise_exception": False})
+                if isinstance(allowed, bool):
+                    model_perms[op] = allowed
+            if model_perms:
+                perms[model] = model_perms
+        if perms:
+            set_setting(settings_db, key, json.dumps(perms))
+    except Exception as e:
+        log.debug(f"[ACCESS] Skipping model access check for account {account_id}: {e}")
+
+
+def _record_sync_outcome_report(settings_db, account_id, push_stats):
+    failed_count = 0
+    if isinstance(push_stats, dict):
+        failed_count = int(push_stats.get("failed") or 0) + int(push_stats.get("conflict") or 0)
+    if failed_count == 0 and settings_db and account_id is not None and int(account_id) > 0:
+        try:
+            rows = safe_sql_execute(
+                settings_db,
+                "SELECT COUNT(*) FROM sync_queue WHERE account_id = ? AND status IN ('failed', 'conflict')",
+                (int(account_id),),
+                fetch=True,
+                commit=False,
+            )
+            if rows and rows[0]:
+                failed_count = int(rows[0][0] or 0)
+        except Exception:
+            pass
+    if failed_count > 0:
+        write_sync_report_to_db(
+            settings_db,
+            account_id,
+            f"Failed ({failed_count} sync error)",
+            f"Pull finished, but {failed_count} pending change(s) could not sync to Odoo",
+        )
+    else:
+        write_sync_report_to_db(
+            settings_db, account_id, "Successful", "Sync completed successfully"
+        )
 
 sync_lock = threading.Lock()
 sync_in_progress = False
@@ -81,13 +134,14 @@ def sync(settings_db, account_id, sync_mode="auto"):
         except Exception as e:
             log.debug(f"[PUSH] Push device registration skipped: {e}")
 
+    _cache_account_model_permissions(client, settings_db, selected["id"], force_refresh=(sync_mode == "full"))
     sync_direction = get_account_sync_settings(settings_db, selected["id"]).get("sync_direction", "both")
 
     send("progress", 20)
+    push_stats = {}
     if sync_direction != "download_only":
         log.debug("Flushing queued local changes to odoo")
-        flush_sync_queue(settings_db, account_id=selected["id"], client=client, ignore_backoff=True)
-        sync_all_to_odoo(client, selected["id"], settings_db)
+        push_stats = flush_sync_queue(settings_db, account_id=selected["id"], client=client, ignore_backoff=True) or {}
 
     send("progress", 50)
     if sync_direction != "upload_only":
@@ -100,9 +154,7 @@ def sync(settings_db, account_id, sync_mode="auto"):
             sync_mode=sync_mode,
         )
 
-    write_sync_report_to_db(
-        settings_db, account_id, "Successful", "Sync completed successfully"
-    )
+    _record_sync_outcome_report(settings_db, account_id, push_stats)
     send("progress", 100)
     return True
 
@@ -193,13 +245,14 @@ def sync_background(
                 except Exception as e:
                     log.debug(f"[PUSH] Push device registration skipped: {e}")
 
+            _cache_account_model_permissions(client, settings_db, account_id, force_refresh=(sync_mode == "full"))
             sync_direction = get_account_sync_settings(settings_db, account_id).get("sync_direction", "both")
 
             send("sync_progress", 35)
+            push_stats = {}
             if sync_direction != "download_only":
                 log.debug("Syncing queued local changes to odoo first")
-                flush_sync_queue(settings_db, account_id=account_id, client=client, ignore_backoff=True)
-                sync_all_to_odoo(client, account_id, settings_db)
+                push_stats = flush_sync_queue(settings_db, account_id=account_id, client=client, ignore_backoff=True) or {}
 
             send("sync_progress", 60)
             if sync_direction != "upload_only":
@@ -214,12 +267,7 @@ def sync_background(
             send("sync_progress", 90)
 
             log.debug("[SYNC] Background sync completed.")
-            write_sync_report_to_db(
-                settings_db,
-                account_id,
-                "Successful",
-                "Sync completed successfully",
-            )
+            _record_sync_outcome_report(settings_db, account_id, push_stats)
             update_last_synced_at(settings_db, account_id)
             send("sync_progress", 100)
             send("sync_account_finished", {"account_id": target_acc_id, "success": True})

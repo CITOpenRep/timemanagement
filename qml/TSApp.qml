@@ -179,6 +179,7 @@ MainView {
 
         updateSystemBadge();
         if (backend_bridge && backend_bridge.ready) {
+            syncStateStore.connectToBridge(backend_bridge);
             startupManager.initializePushNotifications(backend_bridge);
             triggerAutoSync();
         }

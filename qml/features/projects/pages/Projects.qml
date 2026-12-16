@@ -101,7 +101,7 @@ Page {
             },
             Action {
                 iconName: "edit"
-                visible: isReadOnly && recordid !== 0
+                visible: isReadOnly && recordid !== 0 && projectCanWrite
                 text: i18n.dtr("ubtms", "Edit")
                 onTriggered: {
                     switchToEditMode();
@@ -136,6 +136,20 @@ Page {
     property bool formFullyInitialized: false
     
     property bool isRestoringFromDraft: false
+
+    readonly property bool projectCanWrite: {
+        var acctId = (project && project.account_id !== undefined && project.account_id !== null)
+            ? Number(project.account_id)
+            : Number(accountid);
+        if (isNaN(acctId) || acctId <= 0) {
+            return true;
+        }
+        var perms = Accounts.getAccountModelPermissions(acctId);
+        if (perms && perms["project.project"] && perms["project.project"].write === false) {
+            return false;
+        }
+        return true;
+    }
 
     onProject_colorChanged: {
         if (!isRestoringFromDraft) {
@@ -419,7 +433,7 @@ Page {
                     mainView.projectDataChanged();
                 }
 
-                if (project_data.account_id > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
+                if (response.has_changes !== false && project_data.account_id > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
                     mainView.triggerDebouncedSync(project_data.account_id, "project.project", recordid);
                 }
 
@@ -542,6 +556,30 @@ Page {
             topPadding: units.gu(10)
             bottomPadding: units.gu(5)
 
+            Rectangle {
+                visible: !projectCreate.projectCanWrite && recordid !== 0
+                width: parent.width - units.gu(2)
+                height: visible ? aclBannerLabel.implicitHeight + units.gu(2) : 0
+                anchors.horizontalCenter: parent.horizontalCenter
+                radius: units.gu(0.6)
+                color: AppTheme.isDark ? "#2C2210" : "#FFF8E1"
+                border.color: "#FFA000"
+                border.width: units.gu(0.15)
+
+                TSLabel {
+                    id: aclBannerLabel
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        verticalCenter: parent.verticalCenter
+                        margins: units.gu(1)
+                    }
+                    wrapMode: Text.WordWrap
+                    color: AppTheme.textPrimary
+                    text: i18n.dtr("ubtms", "Read-only: your Odoo account needs Project/Administrator access to modify projects.")
+                }
+            }
+
             // Work Item Selector Section
             WorkItemSelector {
                 id: workItem
@@ -662,7 +700,7 @@ Page {
                 }
 
                 TSButton {
-                    visible: recordid !== 0
+                    visible: recordid !== 0 && projectCanWrite
                     bgColor: "#f3f4f6"
                     fgColor: "#1f2937"
                     hoverColor: '#d1d5db'

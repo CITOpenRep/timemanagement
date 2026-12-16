@@ -1026,6 +1026,13 @@ def _queue_worker_loop():
             continue
         try:
             stats = flush_sync_queue(db_path, priority_account_id=priority_acct)
+            send("queue_flush_finished", {
+                "account_id": priority_acct or -1,
+                "pushed": stats.get("pushed", 0),
+                "failed": stats.get("failed", 0),
+                "conflict": stats.get("conflict", 0),
+                "deferred": stats.get("deferred", 0),
+            })
             if stats.get("min_retry_delay"):
                 _schedule_retry_wake(stats["min_retry_delay"])
         except Exception as e:

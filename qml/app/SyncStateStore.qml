@@ -203,6 +203,8 @@ QtObject {
             hydrate(-1);
         } else if (evt.event === "queue_synced") {
             _states = _pruneExpiredSynced(_states, Date.now());
+        } else if (evt.event === "queue_flush_finished") {
+            hydrate(-1);
         }
     }
 

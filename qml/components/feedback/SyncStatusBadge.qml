@@ -24,6 +24,7 @@
 
 import QtQuick 2.12
 import Lomiri.Components 1.3
+import Lomiri.Components.Popups 1.3
 import ".."
 
 Rectangle {
@@ -37,6 +38,8 @@ Rectangle {
     property int localId: -1
     property string rawStatus: ""
     property bool hasDraft: false
+
+    signal errorClicked(string errorMessage)
 
     readonly property int _storeRevision: syncStateStore ? syncStateStore.revision : 0
     readonly property string badgeState: {
@@ -108,6 +111,31 @@ Rectangle {
                 ? (badge.isDark ? "#FF8A80" : "#C62828")
                 : (badge.isUploading ? (badge.isDark ? "#4FC3F7" : "#0277BD") : "#E65100")
             anchors.verticalCenter: parent.verticalCenter
+        }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        enabled: badge.visible && badge.isError && badge.errorText !== ""
+        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onClicked: {
+            mouse.accepted = true;
+            badge.errorClicked(badge.errorText);
+            PopupUtils.open(errorDetailDialogComponent, badge);
+        }
+    }
+
+    Component {
+        id: errorDetailDialogComponent
+        Dialog {
+            id: errorDetailDialog
+            title: badge.badgeState === "conflict" ? i18n.dtr("ubtms", "Sync Conflict") : i18n.dtr("ubtms", "Sync Failed")
+            text: badge.errorText
+
+            Button {
+                text: i18n.dtr("ubtms", "Close")
+                onClicked: PopupUtils.close(errorDetailDialog)
+            }
         }
     }
 }
