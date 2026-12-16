@@ -381,37 +381,53 @@ ListItem {
             }
         }
 
-        ColumnLayout {
-            id: contextColumn
+        RowLayout {
+            id: contextRow
             Layout.fillWidth: true
-            visible: timesheetItem.taskDisplayText !== "" || timesheetItem.projectDisplayText !== ""
-            spacing: units.gu(0.45)
+            spacing: units.gu(1.2)
 
-            Label {
-                id: taskLabel
-                objectName: "taskLabel"
-                visible: timesheetItem.taskDisplayText !== ""
+            ColumnLayout {
+                id: contextColumn
                 Layout.fillWidth: true
-                text: timesheetItem.taskDisplayText
-                textFormat: Text.PlainText
-                textSize: Label.Small
-                font.weight: Font.Medium
-                maximumLineCount: 1
-                elide: Text.ElideRight
-                color: theme.palette.normal.backgroundText
+                visible: timesheetItem.taskDisplayText !== "" || timesheetItem.projectDisplayText !== ""
+                spacing: units.gu(0.45)
+
+                Label {
+                    id: taskLabel
+                    objectName: "taskLabel"
+                    visible: timesheetItem.taskDisplayText !== ""
+                    Layout.fillWidth: true
+                    text: timesheetItem.taskDisplayText
+                    textFormat: Text.PlainText
+                    textSize: Label.Small
+                    font.weight: Font.Medium
+                    maximumLineCount: 1
+                    elide: Text.ElideRight
+                    color: theme.palette.normal.backgroundText
+                }
+
+                Label {
+                    id: projectLabel
+                    objectName: "projectLabel"
+                    visible: timesheetItem.projectDisplayText !== ""
+                    Layout.fillWidth: true
+                    text: timesheetItem.projectDisplayText
+                    textFormat: Text.PlainText
+                    textSize: Label.Small
+                    maximumLineCount: 1
+                    elide: Text.ElideRight
+                    color: theme.palette.normal.backgroundSecondaryText
+                }
             }
 
-            Label {
-                id: projectLabel
-                objectName: "projectLabel"
-                visible: timesheetItem.projectDisplayText !== ""
-                Layout.fillWidth: true
-                text: timesheetItem.projectDisplayText
-                textFormat: Text.PlainText
-                textSize: Label.Small
-                maximumLineCount: 1
-                elide: Text.ElideRight
-                color: theme.palette.normal.backgroundSecondaryText
+            Icon {
+                id: progressionIcon
+                objectName: "progressionIcon"
+                Layout.preferredWidth: units.gu(1.8)
+                Layout.preferredHeight: units.gu(1.8)
+                Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
+                name: "go-next"
+                color: theme.palette.normal.backgroundTertiaryText
             }
         }
 

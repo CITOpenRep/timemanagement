@@ -262,10 +262,11 @@ MainView {
             var taskLabel = findChildByObjectName(testCard, "taskLabel");
             var projectLabel = findChildByObjectName(testCard, "projectLabel");
             var headerRightRow = findChildByObjectName(testCard, "headerRightRow");
+            var progressionIcon = findChildByObjectName(testCard, "progressionIcon");
             var accountBadge = findChildByObjectName(testCard, "accountBadge");
             var footerStatusRow = findChildByObjectName(testCard, "footerStatusRow");
             verify(rowContent !== null && titleLabel !== null && taskLabel !== null
-                   && projectLabel !== null && headerRightRow !== null
+                   && projectLabel !== null && headerRightRow !== null && progressionIcon !== null
                    && accountBadge !== null && footerStatusRow !== null);
 
             testCard.name = "Analysing the Project and Project Creation";
@@ -288,12 +289,16 @@ MainView {
             var hoursPos = headerRightRow.mapToItem(rowContent, 0, 0);
             var taskPos = taskLabel.mapToItem(rowContent, 0, 0);
             var projPos = projectLabel.mapToItem(rowContent, 0, 0);
+            var chevPos = progressionIcon.mapToItem(rowContent, 0, 0);
             var badgePos = accountBadge.mapToItem(rowContent, 0, 0);
             var statusPos = footerStatusRow.mapToItem(rowContent, 0, 0);
 
             verify(hoursPos.x > titlePos.x + titleLabel.width);
             verify(taskPos.y - (titlePos.y + titleLabel.height) >= units.gu(0.6));
             verify(projPos.y - (taskPos.y + taskLabel.height) >= units.gu(0.35));
+            verify(chevPos.y > hoursPos.y);
+            verify(chevPos.y + progressionIcon.height < statusPos.y);
+            verify(chevPos.x >= taskPos.x + taskLabel.width);
             verify(badgePos.y - (projPos.y + projectLabel.height) >= units.gu(0.8));
             verify(statusPos.x > badgePos.x + accountBadge.width);
             verify(Math.abs(statusPos.y - badgePos.y) <= units.gu(1));
