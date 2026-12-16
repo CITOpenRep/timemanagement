@@ -401,8 +401,8 @@ ListItem {
                         width: draftLabel.width + units.gu(1.2)
                         radius: height / 2
                         anchors.verticalCenter: parent.verticalCenter
-                        color: projectCard.isDark ? "#312010" : "#fff7ed"
-                        border.color: "#fb923c"
+                        color: AppTheme.accentSubtle
+                        border.color: AppTheme.accent
                         border.width: 1
 
                         Text {
@@ -410,7 +410,7 @@ ListItem {
                             text: i18n.dtr("ubtms", "DRAFT")
                             font.pixelSize: units.gu(1.05)
                             font.bold: true
-                            color: "#ea580c"
+                            color: AppTheme.accent
                             anchors.centerIn: parent
                         }
                     }

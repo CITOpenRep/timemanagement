@@ -823,7 +823,7 @@ Item {
                         enabled: selectedAssigneeIds.length > 0
                         width: units.gu(15)
                         height: units.gu(4)
-                        bgColor: enabled ? LomiriColors.blue : LomiriColors.ash
+                        bgColor: enabled ? AppTheme.accent : LomiriColors.ash
                         fgColor: "white"
 
                         Component.onCompleted: {}

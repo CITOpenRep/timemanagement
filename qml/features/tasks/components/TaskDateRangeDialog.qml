@@ -95,7 +95,7 @@ Item {
                     TSButton {
                         text: "Tomorrow"
                         width: parent.width
-                        bgColor: AppTheme.isDark ? "#404258" : "#22BABB"
+                        bgColor: AppTheme.accent
                         onClicked: {
                             var tomorrow = new Date();
                             tomorrow.setDate(tomorrow.getDate() + 1);
@@ -108,7 +108,7 @@ Item {
                     TSButton {
                         text: "Next Week"
                         width: parent.width
-                        bgColor: AppTheme.isDark ? "#404258" : "#22BABB"
+                        bgColor: AppTheme.accent
                         onClicked: {
                             var today = new Date();
                             var daysUntilNextMonday = today.getDay() === 0 ? 1 : (8 - today.getDay());
@@ -121,7 +121,7 @@ Item {
                     TSButton {
                         text: "Next Month"
                         width: parent.width
-                        bgColor: AppTheme.isDark ? "#404258" : "#22BABB"
+                        bgColor: AppTheme.accent
                         onClicked: {
                             var today = new Date();
                             var nextMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1); // First day of next month
@@ -165,7 +165,7 @@ Item {
 
                         TSButton {
                             text: Qt.formatDate(selectedStartDate, "dd-MM-yyyy")
-                            bgColor: AppTheme.isDark ? "#404258" : "#22BABB"
+                            bgColor: AppTheme.accent
                             width: parent.width - units.gu(13)
                             onClicked: {
                                 let result = PickerPanel.openDatePicker(rangeDialog, "selectedStartDate", "Years|Months|Days");
@@ -190,7 +190,7 @@ Item {
 
                         TSButton {
                             text: Qt.formatDate(selectedEndDate, "dd-MM-yyyy")
-                            bgColor: AppTheme.isDark ? "#404258" : "#22BABB"
+                            bgColor: AppTheme.accent
                             width: parent.width - units.gu(13)
                             onClicked: {
                                 let result = PickerPanel.openDatePicker(rangeDialog, "selectedEndDate", "Years|Months|Days");

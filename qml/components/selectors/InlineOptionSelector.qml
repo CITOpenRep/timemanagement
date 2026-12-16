@@ -44,7 +44,7 @@ Item {
     property var bgColor: undefined
     property var dropdownBgColor: undefined
     property var disabledBgColor: undefined
-    property color selectedColor: AppTheme.info
+    property color selectedColor: AppTheme.accent
     property var borderColor: undefined
     property var textColor: undefined
     property var mutedTextColor: undefined

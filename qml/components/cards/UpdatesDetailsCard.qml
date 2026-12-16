@@ -156,8 +156,8 @@ ListItem {
     width: draftLabel.width + units.gu(1.2)
     height: units.gu(2)
     radius: height / 2
-    color: "#FFF3E0"
-    border.color: "#FF9800"
+    color: AppTheme.accentSubtle
+    border.color: AppTheme.accent
     border.width: units.gu(0.15)
     Layout.alignment: Qt.AlignRight
 
@@ -167,7 +167,7 @@ ListItem {
         text: i18n.dtr("ubtms", "DRAFT")
         font.pixelSize: units.gu(1.1)
         font.bold: true
-        color: "#F57C00"
+        color: AppTheme.accent
         anchors.centerIn: parent
     }
 }

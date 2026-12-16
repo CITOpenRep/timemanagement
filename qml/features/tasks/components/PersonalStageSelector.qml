@@ -247,7 +247,7 @@ Dialog {
                     width: parent.width
                     height: (personalStageListView.height / personalStageListView.contentHeight) * parent.height
                     y: (personalStageListView.contentY / personalStageListView.contentHeight) * parent.height
-                    color: LomiriColors.blue
+                    color: AppTheme.accent
                     radius: parent.radius
                 }
             }

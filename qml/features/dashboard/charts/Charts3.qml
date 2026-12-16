@@ -284,7 +284,7 @@ Item {
                 Label {
                     anchors.centerIn: parent
                     text: i18n.dtr("ubtms", "Show fewer ↑")
-                    color: LomiriColors.blue
+                    color: AppTheme.accent
                     font.bold: true
                     font.pixelSize: units.dp(13)
                 }
@@ -309,7 +309,7 @@ Item {
                     anchors.centerIn: parent
                     property int remaining: root.totalProjects - root.displayLimit
                     text: i18n.dtr("ubtms", "Show next %1 ↓").arg(Math.min(10, remaining))
-                    color: LomiriColors.blue
+                    color: AppTheme.accent
                     font.bold: true
                     font.pixelSize: units.dp(13)
                 }
@@ -330,7 +330,7 @@ Item {
         width: Math.min(hoverText.implicitWidth + units.gu(3), root.width - units.gu(4))
         height: hoverText.implicitHeight + units.gu(1.5)
         color: AppTheme.isDark ? "#333" : AppTheme.surfaceBg
-        border.color: AppTheme.info
+        border.color: AppTheme.accent
         border.width: units.dp(1)
         radius: units.gu(0.8)
         opacity: hoverText.text !== "" ? 0.95 : 0.0

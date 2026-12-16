@@ -706,7 +706,7 @@ Page {
                     width: rowWrapper.width
                     height: units.gu(5.0)
                     color: "transparent"
-                    highlightColor: Qt.rgba(LomiriColors.blue.r, LomiriColors.blue.g, LomiriColors.blue.b, 0.10)
+                    highlightColor: Qt.rgba(AppTheme.accent.r, AppTheme.accent.g, AppTheme.accent.b, 0.10)
                     divider.visible: true
 
                     Label {
@@ -714,7 +714,7 @@ Page {
                         text: model.itemType === "loadMoreGroups"
                             ? i18n.dtr("ubtms", "Show more groups (%1 remaining)").arg(model.remainingCount)
                             : i18n.dtr("ubtms", "Show more (%1 remaining)").arg(model.remainingCount)
-                        color: LomiriColors.blue
+                        color: AppTheme.accent
                         font.weight: Font.DemiBold
                         textSize: Label.Small
                     }

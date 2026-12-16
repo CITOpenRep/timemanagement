@@ -60,7 +60,7 @@ Item {
     property var _onMultiClearCallback: null
     property var _onClosedCallback: null
 
-    property color selectedColor: AppTheme.info
+    property color selectedColor: AppTheme.accent
     readonly property bool isDarkTheme: AppTheme.isDark
     readonly property color sheetBgColor: AppTheme.surfaceBg
     readonly property color borderColor: AppTheme.borderColor

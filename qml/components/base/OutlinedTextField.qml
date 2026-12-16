@@ -26,7 +26,7 @@ Item {
         anchors.fill: parent
         anchors.topMargin: units.gu(1)
         radius: units.gu(0.8)
-        border.color: inputField.activeFocus ? AppTheme.info : AppTheme.borderColor
+        border.color: inputField.activeFocus ? AppTheme.accent : AppTheme.borderColor
         border.width: inputField.activeFocus ? 2 : 1
         color: inputField.readOnly ? AppTheme.inputBg : "transparent"
         clip: true
@@ -74,7 +74,7 @@ Item {
             id: label
             anchors.centerIn: parent
             text: root.labelText
-            color: inputField.activeFocus ? AppTheme.info : AppTheme.textSecondary
+            color: inputField.activeFocus ? AppTheme.accent : AppTheme.textSecondary
             font.pixelSize: units.gu(1.3)
         }
     }
