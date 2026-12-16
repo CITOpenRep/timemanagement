@@ -93,7 +93,7 @@ MainView {
             compare(testCard.timer_paused, false);
             compare(testCard.hasDraft, false);
             verify(testCard.height >= units.gu(8));
-            compare(testCard.divider.visible, false);
+            compare(testCard.divider.visible, true);
         }
 
         function test_propertyAssignments() {
@@ -162,8 +162,8 @@ MainView {
             return null;
         }
 
-        function test_separatedCardFieldsStatusAndInlinePlayPause() {
-            var cardContainer = findChildByObjectName(testCard, "timesheetCardContainer");
+        function test_nativeLomiriRowFieldsStatusAndInlinePlayPause() {
+            var rowContent = findChildByObjectName(testCard, "timesheetRowContent");
             var titleLabel = findChildByObjectName(testCard, "titleLabel");
             var taskLabel = findChildByObjectName(testCard, "taskLabel");
             var projectLabel = findChildByObjectName(testCard, "projectLabel");
@@ -176,7 +176,7 @@ MainView {
             var draftLabel = findChildByObjectName(testCard, "draftIndicator");
             var accentBar = findChildByObjectName(testCard, "accentBar");
             var timeLabel = findChildByObjectName(testCard, "timeDisplayLabel");
-            verify(cardContainer !== null && titleLabel !== null && taskLabel !== null
+            verify(rowContent !== null && titleLabel !== null && taskLabel !== null
                    && projectLabel !== null && accountBadge !== null && accountBadgeLabel !== null
                    && metaLabel !== null && statusRow !== null && playBtn !== null
                    && playIcon !== null && draftLabel !== null && accentBar !== null
@@ -256,17 +256,16 @@ MainView {
             compare(timeLabel.text, "01:45:23");
         }
 
-        function test_separatedCardLayoutAndFooterPlacement() {
-            var cardContainer = findChildByObjectName(testCard, "timesheetCardContainer");
+        function test_nativeLomiriRowSpacingAndFooterPlacement() {
+            var rowContent = findChildByObjectName(testCard, "timesheetRowContent");
             var titleLabel = findChildByObjectName(testCard, "titleLabel");
             var taskLabel = findChildByObjectName(testCard, "taskLabel");
             var projectLabel = findChildByObjectName(testCard, "projectLabel");
             var headerRightRow = findChildByObjectName(testCard, "headerRightRow");
-            var footerRow = findChildByObjectName(testCard, "footerRow");
             var accountBadge = findChildByObjectName(testCard, "accountBadge");
             var footerStatusRow = findChildByObjectName(testCard, "footerStatusRow");
-            verify(cardContainer !== null && titleLabel !== null && taskLabel !== null
-                   && projectLabel !== null && headerRightRow !== null && footerRow !== null
+            verify(rowContent !== null && titleLabel !== null && taskLabel !== null
+                   && projectLabel !== null && headerRightRow !== null
                    && accountBadge !== null && footerStatusRow !== null);
 
             testCard.name = "Analysing the Project and Project Creation";
@@ -280,21 +279,22 @@ MainView {
             waitForRendering(testCard);
             wait(50);
 
-            verify(cardContainer.x >= units.gu(1.2));
-            verify(testCard.width - (cardContainer.x + cardContainer.width) >= units.gu(1.2));
-            verify(testCard.height - cardContainer.height >= units.gu(0.8));
+            verify(rowContent.x >= units.gu(2.0));
+            verify(testCard.width - (rowContent.x + rowContent.width) >= units.gu(1.8));
+            verify(rowContent.y >= units.gu(1.6));
+            verify(testCard.height - (rowContent.y + rowContent.height) >= units.gu(1.6));
 
-            var titlePos = titleLabel.mapToItem(cardContainer, 0, 0);
-            var hoursPos = headerRightRow.mapToItem(cardContainer, 0, 0);
-            var taskPos = taskLabel.mapToItem(cardContainer, 0, 0);
-            var projPos = projectLabel.mapToItem(cardContainer, 0, 0);
-            var badgePos = accountBadge.mapToItem(cardContainer, 0, 0);
-            var statusPos = footerStatusRow.mapToItem(cardContainer, 0, 0);
+            var titlePos = titleLabel.mapToItem(rowContent, 0, 0);
+            var hoursPos = headerRightRow.mapToItem(rowContent, 0, 0);
+            var taskPos = taskLabel.mapToItem(rowContent, 0, 0);
+            var projPos = projectLabel.mapToItem(rowContent, 0, 0);
+            var badgePos = accountBadge.mapToItem(rowContent, 0, 0);
+            var statusPos = footerStatusRow.mapToItem(rowContent, 0, 0);
 
             verify(hoursPos.x > titlePos.x + titleLabel.width);
-            verify(taskPos.y >= titlePos.y + titleLabel.height);
-            verify(projPos.y >= taskPos.y + taskLabel.height);
-            verify(badgePos.y > projPos.y + projectLabel.height);
+            verify(taskPos.y - (titlePos.y + titleLabel.height) >= units.gu(0.6));
+            verify(projPos.y - (taskPos.y + taskLabel.height) >= units.gu(0.35));
+            verify(badgePos.y - (projPos.y + projectLabel.height) >= units.gu(0.8));
             verify(statusPos.x > badgePos.x + accountBadge.width);
             verify(Math.abs(statusPos.y - badgePos.y) <= units.gu(1));
         }
