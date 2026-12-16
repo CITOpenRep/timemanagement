@@ -2240,9 +2240,7 @@ function queryTimesheets(options) {
             }
 
             var whereSQL = clauses.length > 0 ? ("WHERE " + clauses.join(" AND ")) : "";
-            var orderSQL = (groupBy === "week" || groupBy === "month" || groupBy === "year")
-                ? "ORDER BY COALESCE(a.record_date, '') DESC, COALESCE(a.last_modified, a.record_date) DESC, a.id DESC"
-                : "ORDER BY COALESCE(a.last_modified, a.record_date) DESC, a.id DESC";
+            var orderSQL = "ORDER BY COALESCE(a.record_date, '') DESC, COALESCE(a.last_modified, a.record_date) DESC, a.id DESC";
 
             // Fast SQL-paginated path when neither search nor grouping requires full scan
             if (groupBy === "none" && searchQuery === "") {

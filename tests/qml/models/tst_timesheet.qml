@@ -497,5 +497,23 @@ Item {
             compare(weekRes.groups.length, 1);
             compare(weekRes.groups[0].groupKey, "2099-01-05");
         }
+
+        function test_queryTimesheets_ordersByRecordDateDescFirst() {
+            var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
+            db.transaction(function (tx) {
+                tx.executeSql("INSERT INTO account_analytic_line_app (id, account_id, name, unit_amount, record_date, last_modified, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    [90930, 999, "Old entry touched by Odoo", 1.0, "2025-05-19", "2026-12-14 17:38:00", ""]);
+                tx.executeSql("INSERT INTO account_analytic_line_app (id, account_id, name, unit_amount, record_date, last_modified, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    [90931, 999, "Latest log earlier edit", 2.0, "2026-12-11", "2026-12-13 08:00:00", ""]);
+                tx.executeSql("INSERT INTO account_analytic_line_app (id, account_id, name, unit_amount, record_date, last_modified, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    [90932, 999, "Latest log newer edit", 1.5, "2026-12-11", "2026-12-13 09:00:00", ""]);
+            });
+
+            var res = TimesheetModel.queryTimesheets({ accountId: 999 });
+            compare(res.items.length, 3);
+            compare(res.items[0].name, "Latest log newer edit");
+            compare(res.items[1].name, "Latest log earlier edit");
+            compare(res.items[2].name, "Old entry touched by Odoo");
+        }
     }
 }
