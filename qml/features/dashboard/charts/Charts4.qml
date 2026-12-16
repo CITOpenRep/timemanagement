@@ -6,6 +6,7 @@ import "../../../../models/task.js" as TaskModel
 import "../../../../models/timesheet.js" as TimesheetModel
 import "../../../../models/utils.js" as Utils
 import "../../../../models/global.js" as Global
+import "../../../components"
 
 Item {
     id: root
@@ -178,11 +179,11 @@ Item {
             var c = Qt.darker(colourValue, 1.0); // parse to a Qt color
             // Perceived lightness: if all RGB channels are very high, fall back
             if (c.r > 0.85 && c.g > 0.85 && c.b > 0.85) {
-                return "#E95420";
+                return AppTheme.accent;
             }
             return colourValue;
         }
-        return "#E95420";
+        return AppTheme.accent;
     }
 
     function toIsoDate(dateValue) {

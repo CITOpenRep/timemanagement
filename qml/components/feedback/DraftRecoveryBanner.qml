@@ -24,6 +24,7 @@
 
 import QtQuick 2.7
 import Lomiri.Components 1.3
+import ".."
 
 /**
  * DraftRecoveryBanner - Inline non-destructive prompt to restore or discard a form draft.
@@ -33,7 +34,7 @@ Item {
 
     property var draftHandler: null
     readonly property bool active: Boolean(draftHandler && draftHandler.pendingDraftAvailable && draftHandler.enabled)
-    readonly property bool isDark: typeof theme !== "undefined" && theme && theme.name === "Ubuntu.Components.Themes.SuruDark"
+    readonly property bool isDark: AppTheme.isDark
     readonly property bool serverChanged: Boolean(draftHandler && draftHandler.pendingDraftServerChanged)
     readonly property int changedCount: (draftHandler && draftHandler.pendingDraftChangedFields) ? draftHandler.pendingDraftChangedFields.length : 0
 
@@ -76,7 +77,7 @@ Item {
             }
             textSize: Label.Small
             font.weight: Font.DemiBold
-            color: root.serverChanged ? LomiriColors.orange : theme.palette.normal.backgroundText
+            color: root.serverChanged ? AppTheme.accent : theme.palette.normal.backgroundText
             elide: Text.ElideRight
         }
 

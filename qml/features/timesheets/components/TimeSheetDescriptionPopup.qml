@@ -28,6 +28,7 @@ import Lomiri.Components.Popups 1.3
 import Lomiri.Components 1.3
 import "../../../../models/timesheet.js" as Model
 import "../../../../models/accounts.js" as Accounts
+import "../../../components"
 import "../../../../models/utils.js" as Utils
 
 Item {
@@ -74,7 +75,7 @@ Item {
                     }
                     Label {
                         text: popupWrapper.elapsedTime
-                        color: LomiriColors.orange
+                        color: AppTheme.accent
                         font.bold: true
                     }
                 }

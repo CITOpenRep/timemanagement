@@ -20,6 +20,7 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
+import ".."
 
 Rectangle {
     id: toolbar
@@ -30,7 +31,7 @@ Rectangle {
     property string currentFontSize: editor ? editor.currentFontSize : "13px"
     property color currentTextColor: editor ? editor.currentTextColor : "#000000"
     property color currentHighlightColor: editor ? editor.currentHighlightColor : "transparent"
-    property bool darkMode: theme.name === "Ubuntu.Components.Themes.SuruDark"
+    property bool darkMode: AppTheme.isDark
 
     signal fontSizeClicked()
     signal textColorClicked()
@@ -94,7 +95,7 @@ Rectangle {
                 height: units.gu(4)
                 text: "B"
                 font.bold: true
-                color: editor && editor.font.bold ? LomiriColors.orange : (darkMode ? "#555555" : "#F0F0F0")
+                color: editor && editor.font.bold ? AppTheme.accent : (darkMode ? "#555555" : "#F0F0F0")
                 onClicked: {
                     if (editor) {
                         editor.toggleBold()
@@ -108,7 +109,7 @@ Rectangle {
                 height: units.gu(4)
                 text: "I"
                 font.italic: true
-                color: editor && editor.font.italic ? LomiriColors.orange : (darkMode ? "#555555" : "#F0F0F0")
+                color: editor && editor.font.italic ? AppTheme.accent : (darkMode ? "#555555" : "#F0F0F0")
                 onClicked: {
                     if (editor) {
                         editor.toggleItalic()
@@ -122,7 +123,7 @@ Rectangle {
                 height: units.gu(4)
                 text: "U"
                 font.underline: true
-                color: editor && editor.font.underline ? LomiriColors.orange : (darkMode ? "#555555" : "#F0F0F0")
+                color: editor && editor.font.underline ? AppTheme.accent : (darkMode ? "#555555" : "#F0F0F0")
                 onClicked: {
                     if (editor) {
                         editor.toggleUnderline()
@@ -136,7 +137,7 @@ Rectangle {
                 height: units.gu(4)
                 text: "S"
                 font.strikeout: true
-                color: editor && editor.font.strikethrough ? LomiriColors.orange : (darkMode ? "#555555" : "#F0F0F0")
+                color: editor && editor.font.strikethrough ? AppTheme.accent : (darkMode ? "#555555" : "#F0F0F0")
                 onClicked: {
                     if (editor) {
                         editor.toggleStrikethrough()
@@ -195,7 +196,7 @@ Rectangle {
             Button {
                 width: units.gu(5)
                 height: units.gu(4)
-                color: editor && editor.alignment === "left" ? LomiriColors.orange : (darkMode ? "#555555" : "#F0F0F0")
+                color: editor && editor.alignment === "left" ? AppTheme.accent : (darkMode ? "#555555" : "#F0F0F0")
                 Column {
                     anchors.centerIn: parent
                     spacing: 2
@@ -212,7 +213,7 @@ Rectangle {
             Button {
                 width: units.gu(5)
                 height: units.gu(4)
-                color: editor && editor.alignment === "center" ? LomiriColors.orange : (darkMode ? "#555555" : "#F0F0F0")
+                color: editor && editor.alignment === "center" ? AppTheme.accent : (darkMode ? "#555555" : "#F0F0F0")
                 Column {
                     anchors.centerIn: parent
                     spacing: 2
@@ -227,7 +228,7 @@ Rectangle {
             Button {
                 width: units.gu(5)
                 height: units.gu(4)
-                color: editor && editor.alignment === "right" ? LomiriColors.orange : (darkMode ? "#555555" : "#F0F0F0")
+                color: editor && editor.alignment === "right" ? AppTheme.accent : (darkMode ? "#555555" : "#F0F0F0")
                 Column {
                     anchors.centerIn: parent
                     spacing: 2
@@ -244,7 +245,7 @@ Rectangle {
             Button {
                 width: units.gu(5)
                 height: units.gu(4)
-                color: editor && editor.alignment === "justify" ? LomiriColors.orange : (darkMode ? "#555555" : "#F0F0F0")
+                color: editor && editor.alignment === "justify" ? AppTheme.accent : (darkMode ? "#555555" : "#F0F0F0")
                 Column {
                     anchors.centerIn: parent
                     spacing: 2
@@ -268,7 +269,7 @@ Rectangle {
                 height: units.gu(4)
                 text: "•"
                 font.pixelSize: units.gu(2)
-                color: editor && editor.isUnorderedList ? LomiriColors.orange : (darkMode ? "#555555" : "#F0F0F0")
+                color: editor && editor.isUnorderedList ? AppTheme.accent : (darkMode ? "#555555" : "#F0F0F0")
                 onClicked: {
                     console.log("[Toolbar] Unordered list clicked, editor:", editor ? "exists" : "null");
                     if (editor) editor.makeUnorderedList()
@@ -281,7 +282,7 @@ Rectangle {
                 height: units.gu(4)
                 text: "1."
                 font.pixelSize: units.gu(1.5)
-                color: editor && editor.isOrderedList ? LomiriColors.orange : (darkMode ? "#555555" : "#F0F0F0")
+                color: editor && editor.isOrderedList ? AppTheme.accent : (darkMode ? "#555555" : "#F0F0F0")
                 onClicked: {
                     console.log("[Toolbar] Ordered list clicked, editor:", editor ? "exists" : "null");
                     if (editor) editor.makeOrderedList()

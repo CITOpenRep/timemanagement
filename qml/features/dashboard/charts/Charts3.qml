@@ -28,6 +28,7 @@ import QtCharts 2.0
 import "../../../../models/Main.js" as Model
 import "../../../../models/global.js" as Global
 import "../js/chartUtils.js" as ChartUtils
+import "../../../components"
 
 Item {
     id: root
@@ -175,8 +176,8 @@ Item {
             width: parent.width
             height: Math.max(units.gu(28), root.categoryCount * units.gu(6) + units.gu(14))
             radius: units.gu(1.5)
-            color: Theme.name === "Ubuntu.Components.Themes.SuruDark" ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.03)
-            border.color: Theme.name === "Ubuntu.Components.Themes.SuruDark" ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(0, 0, 0, 0.1)
+            color: AppTheme.isDark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.03)
+            border.color: AppTheme.isDark ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(0, 0, 0, 0.1)
             border.width: units.dp(1)
 
             Label {
@@ -188,7 +189,7 @@ Item {
                 anchors.leftMargin: units.gu(2)
                 anchors.rightMargin: units.gu(2)
                 text: i18n.dtr("ubtms", "Projectwise Time Spent")
-                color: Theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#333333"
+                color: AppTheme.textPrimary
                 font.pixelSize: units.dp(15)
                 font.bold: true
                 horizontalAlignment: Text.AlignHCenter
@@ -213,7 +214,7 @@ Item {
                 antialiasing: true
 
                 backgroundColor: "transparent"
-                legend.labelColor: Theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#444"
+                legend.labelColor: AppTheme.textSecondary
                 legend.font.pixelSize: units.dp(12)
 
                 HorizontalStackedBarSeries {
@@ -249,13 +250,13 @@ Item {
                         min: 0
                         max: 50
                         tickCount: 5
-                        labelsColor: Theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#444"
-                        gridLineColor: Theme.name === "Ubuntu.Components.Themes.SuruDark" ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(0, 0, 0, 0.1)
+                        labelsColor: AppTheme.textSecondary
+                        gridLineColor: AppTheme.isDark ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(0, 0, 0, 0.1)
                         labelFormat: "%.0f"
                     }
                     
                     axisY: BarCategoryAxis {
-                        labelsColor: Theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#444"
+                        labelsColor: AppTheme.textSecondary
                         gridLineColor: "transparent"
                     }
                 }
@@ -278,7 +279,7 @@ Item {
                 width: parent.showMore ? (parent.width - parent.spacing) / 2 : parent.width
                 height: parent.height
                 radius: units.gu(1.2)
-                color: Theme.name === "Ubuntu.Components.Themes.SuruDark" ? Qt.rgba(1,1,1,0.05) : Qt.rgba(0,0,0,0.05)
+                color: AppTheme.isDark ? Qt.rgba(1,1,1,0.05) : Qt.rgba(0,0,0,0.05)
 
                 Label {
                     anchors.centerIn: parent
@@ -302,7 +303,7 @@ Item {
                 width: parent.showFewer ? (parent.width - parent.spacing) / 2 : parent.width
                 height: parent.height
                 radius: units.gu(1.2)
-                color: Theme.name === "Ubuntu.Components.Themes.SuruDark" ? Qt.rgba(1,1,1,0.05) : Qt.rgba(0,0,0,0.05)
+                color: AppTheme.isDark ? Qt.rgba(1,1,1,0.05) : Qt.rgba(0,0,0,0.05)
 
                 Label {
                     anchors.centerIn: parent
@@ -328,8 +329,8 @@ Item {
         id: hoverInfo
         width: Math.min(hoverText.implicitWidth + units.gu(3), root.width - units.gu(4))
         height: hoverText.implicitHeight + units.gu(1.5)
-        color: Theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#333" : "#FFF"
-        border.color: LomiriColors.blue
+        color: AppTheme.isDark ? "#333" : AppTheme.surfaceBg
+        border.color: AppTheme.info
         border.width: units.dp(1)
         radius: units.gu(0.8)
         opacity: hoverText.text !== "" ? 0.95 : 0.0
@@ -345,7 +346,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             text: ""
-            color: Theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "Black"
+            color: AppTheme.textPrimary
             font.weight: Font.DemiBold
             font.pixelSize: units.dp(13)
         }

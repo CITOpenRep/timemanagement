@@ -54,9 +54,9 @@ Page {
             hasDraft: draftHandler.hasUnsavedChanges
         }
         StyleHints {
-            foregroundColor: "white"
-            backgroundColor: LomiriColors.orange
-            dividerColor: LomiriColors.slate
+            foregroundColor: AppTheme.headerFg
+            backgroundColor: AppTheme.headerBg
+            dividerColor: AppTheme.headerDivider
         }
 
         // Custom back button with unsaved changes check
@@ -587,7 +587,7 @@ Page {
                         color: "transparent"
                         radius: units.gu(0.5)
                         border.width: parent.activeFocus ? units.gu(0.2) : units.gu(0.1)
-                        border.color: parent.activeFocus ? LomiriColors.orange : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#d3d1d1" : "#999")
+                        border.color: parent.activeFocus ? AppTheme.accent : AppTheme.borderColor
                     }
                 }
             }
@@ -638,7 +638,7 @@ Page {
                     horizontalAlignment: Text.AlignHLeft
                     verticalAlignment: Text.AlignVCenter
                     fontBold: true
-                    color: "#f97316"
+                    color: AppTheme.accent
                 }
 
                 TSLabel {
@@ -648,13 +648,13 @@ Page {
                     fontBold: true
                     color: {
                         if (!project || !project.stage) {
-                            return theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#888" : "#666";
+                            return AppTheme.textMuted;
                         }
                         var stageName = Project.getProjectStageName(project.stage, project.account_id).toLowerCase();
                         if (stageName === "completed" || stageName === "finished" || stageName === "closed" || stageName === "verified" || stageName === "done") {
                             return "green";
                         }
-                        return "#f97316";
+                        return AppTheme.accent;
                     }
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
@@ -705,16 +705,16 @@ Page {
                     horizontalAlignment: Text.AlignHLeft
                     verticalAlignment: Text.AlignVCenter
                     fontBold: true
-                    color: "#f97316"
+                    color: AppTheme.accent
                 }
 
                 TSButton {
                     visible: isReadOnly
-                    bgColor: "#fef1e7"
-                    fgColor: "#f97316"
-                    hoverColor: '#f3e0d1'
+                    bgColor: AppTheme.accentSubtle
+                    fgColor: AppTheme.accent
+                    hoverColor: AppTheme.accentSoft
                     iconName: "add"
-                    iconColor: "#f97316"
+                    iconColor: AppTheme.accent
                     fontBold: true
                     width: (parent.width - (2 * parent.spacing)) / 3
                     text: i18n.dtr("ubtms","Create")
@@ -766,16 +766,16 @@ Page {
                     horizontalAlignment: Text.AlignHLeft
                     verticalAlignment: Text.AlignVCenter
                     fontBold: true
-                    color: "#f97316"
+                    color: AppTheme.accent
                 }
 
                 TSButton {
                     visible: isReadOnly
-                    bgColor: "#fef1e7"
-                    fgColor: "#f97316"
-                    hoverColor: '#f3e0d1'
+                    bgColor: AppTheme.accentSubtle
+                    fgColor: AppTheme.accent
+                    hoverColor: AppTheme.accentSoft
                     iconName: "add"
-                    iconColor: "#f97316"
+                    iconColor: AppTheme.accent
                     fontBold: true
                     width: (parent.width - (2 * parent.spacing)) / 3
                     text: i18n.dtr("ubtms","Create")
@@ -829,16 +829,16 @@ Page {
                     horizontalAlignment: Text.AlignHLeft
                     verticalAlignment: Text.AlignVCenter
                     fontBold: true
-                    color: "#f97316"
+                    color: AppTheme.accent
                 }
 
                 TSButton {
                     visible: isReadOnly
-                    bgColor: "#fef1e7"
-                    fgColor: "#f97316"
-                    hoverColor: '#f3e0d1'
+                    bgColor: AppTheme.accentSubtle
+                    fgColor: AppTheme.accent
+                    hoverColor: AppTheme.accentSoft
                     iconName: "add"
-                    iconColor: "#f97316"
+                    iconColor: AppTheme.accent
                     fontBold: true
                     width: (parent.width - (2 * parent.spacing)) / 3
                     text: i18n.dtr("ubtms","Create")
@@ -918,14 +918,14 @@ Page {
                         var minutes = parseInt(parts[1]);
                         return hours >= 0 && hours <= 9999 && minutes <= 59;
                     }
-                    color: isValid ? (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black") : "red"
+                    color: isValid ? AppTheme.textPrimary : AppTheme.danger
 
                     Rectangle {
                         anchors.fill: parent
                         color: "transparent"
                         radius: units.gu(0.5)
                         border.width: parent.activeFocus ? units.gu(0.2) : units.gu(0.1)
-                        border.color: parent.activeFocus ? LomiriColors.orange : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#d3d1d1" : "#999")
+                        border.color: parent.activeFocus ? AppTheme.accent : AppTheme.borderColor
                     }
                 }
             }
@@ -951,7 +951,7 @@ Page {
                     color: "red"
                     radius: units.gu(0.5)
                     border.width: units.gu(0.2)
-                    border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#d3d1d1" : "#999"
+                    border.color: AppTheme.borderColor
                     enabled: !isReadOnly
                     
                     MouseArea {

@@ -223,11 +223,11 @@ ListItem {
     Rectangle {
         id: left_rect
         anchors.fill: parent
-        border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#444" : "#dcdcdc"
+        border.color: AppTheme.borderColor
         radius: units.gu(0.2)
         anchors.leftMargin: units.gu(0.2)
         anchors.rightMargin: units.gu(0.2)
-        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#111" : "#fff"
+        color: AppTheme.pageBg
         // subtle color fade on the left
 
         Row {
@@ -280,7 +280,7 @@ ListItem {
                         Text {
                             text: (typeof root.summary === "string" && root.summary.trim() !== "" && root.summary !== "0") ? Utils.truncateText(root.summary, 20) : i18n.dtr("ubtms", "No Summary")
                             textFormat: Text.PlainText
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black"
+                            color: AppTheme.textPrimary
                             font.pixelSize: units.gu(2)
                             wrapMode: Text.WordWrap
                             maximumLineCount: 2
@@ -297,7 +297,7 @@ ListItem {
                             elide: Text.ElideRight
                             width: parent.width - units.gu(2)
                             height: units.gu(2)
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#bbb" : "#222"
+                            color: AppTheme.textSecondary
                         }
 
                         Text {
@@ -305,7 +305,7 @@ ListItem {
                             width: parent.width - units.gu(2)
                             font.pixelSize: units.gu(1.6)
                             height: units.gu(3)
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#80bfff" : "#222"
+                            color: AppTheme.isDark ? "#80bfff" : AppTheme.textSecondary
                             //    anchors.right: parent.right
                             //  anchors.bottom: root.bottom
                         }
@@ -360,7 +360,7 @@ ListItem {
                         horizontalAlignment: Text.AlignRight
                         width: units.gu(6)
                         height: units.gu(2.2)
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#bbb" : "#555"
+                        color: AppTheme.textSecondary
                     }
 
                     Text {
@@ -369,7 +369,7 @@ ListItem {
                         horizontalAlignment: Text.AlignRight
                         width: units.gu(6)
                         height: units.gu(2.2)
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#bbb" : "#222"
+                        color: AppTheme.textSecondary
                     }
 
                     Rectangle {

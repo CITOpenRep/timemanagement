@@ -108,23 +108,23 @@ Dialog {
                 return i18n.dtr("ubtms", "Current Stage: ") + "<b>" + (currentStageName || i18n.dtr("ubtms", "Not set")) + "</b>";
             }
             font.pixelSize: units.gu(2)
-            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black"
+            color: AppTheme.textPrimary
         }
 
         Label {
             text: i18n.dtr("ubtms", "Select New Stage:")
             font.pixelSize: units.gu(1.8)
-            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#bbb" : "#555"
+            color: AppTheme.textSecondary
         }
 
         // Stage List
         Rectangle {
             width: parent.width
             height: Math.min(units.gu(40), stageListView.contentHeight + units.gu(2))
-            border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#444" : "#dcdcdc"
+            border.color: AppTheme.borderColor
             border.width: units.gu(0.1)
             radius: units.gu(0.5)
-            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#222" : "#fafafa"
+            color: AppTheme.cardAltBg
 
             ListView {
                 id: stageListView
@@ -139,9 +139,9 @@ Dialog {
                     width: stageListView.width
                     height: units.gu(6)
                     radius: units.gu(0.5)
-                    border.color: model.isCurrent ? LomiriColors.orange : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#444" : "#ddd")
+                    border.color: model.isCurrent ? AppTheme.accent : AppTheme.borderColor
                     border.width: model.isCurrent ? units.gu(0.3) : units.gu(0.1)
-                    color: stageMouseArea.pressed ? (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#333" : "#e8e8e8") : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#2a2a2a" : "#fff")
+                    color: stageMouseArea.pressed ? AppTheme.cardPressedBg : AppTheme.cardBg
 
                     Row {
                         anchors.fill: parent
@@ -152,7 +152,7 @@ Dialog {
                         Rectangle {
                             width: units.gu(0.5)
                             height: parent.height
-                            color: model.isCurrent ? LomiriColors.orange : "transparent"
+                            color: model.isCurrent ? AppTheme.accent : "transparent"
                             radius: units.gu(0.25)
                         }
 
@@ -164,7 +164,7 @@ Dialog {
                                 text: model.name
                                 font.pixelSize: units.gu(2)
                                 font.bold: model.isCurrent
-                                color: model.isCurrent ? LomiriColors.orange : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black")
+                                color: model.isCurrent ? AppTheme.accent : AppTheme.textPrimary
                                 wrapMode: Text.WordWrap
                                 width: parent.width
                             }
@@ -173,7 +173,7 @@ Dialog {
                                 text: model.fold === 1 ? i18n.dtr("ubtms", "(Folded/Closed Stage)") : ""
                                 font.pixelSize: units.gu(1.3)
                                 font.italic: true
-                                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#888" : "#777"
+                                color: AppTheme.textMuted
                                 visible: model.fold === 1
                             }
                         }
@@ -198,7 +198,7 @@ Dialog {
                     visible: stageListModel.count === 0
                     text: i18n.dtr("ubtms", "No stages available")
                     font.pixelSize: units.gu(1.8)
-                    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#888" : "#666"
+                    color: AppTheme.textMuted
                 }
             }
 
@@ -210,14 +210,14 @@ Dialog {
                 anchors.bottom: parent.bottom
                 anchors.margins: units.gu(0.5)
                 width: units.gu(0.5)
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#444" : "#ddd"
+                color: AppTheme.borderColor
                 radius: units.gu(0.25)
 
                 Rectangle {
                     width: parent.width
                     height: (stageListView.height / stageListView.contentHeight) * parent.height
                     y: (stageListView.contentY / stageListView.contentHeight) * parent.height
-                    color: LomiriColors.orange
+                    color: AppTheme.accent
                     radius: parent.radius
                 }
             }

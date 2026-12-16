@@ -3,6 +3,7 @@ import QtQuick 2.12
 import Lomiri.Components 1.3
 import QtQuick.Layouts 1.12
 import "../js/chartUtils.js" as ChartUtils
+import "../../../components"
 
 Item {
     id: root
@@ -12,12 +13,12 @@ Item {
 
     signal clicked()
 
-    readonly property bool isDark: Theme.name === "Ubuntu.Components.Themes.SuruDark"
+    readonly property bool isDark: AppTheme.isDark
     readonly property color projectColor: {
-        var raw = projectData.colour || "#E95420";
+        var raw = projectData.colour || AppTheme.accent;
         var c = Qt.darker(raw, 1.0);
         if (c.r > 0.85 && c.g > 0.85 && c.b > 0.85)
-            return "#E95420";
+            return AppTheme.accent;
         return raw;
     }
 

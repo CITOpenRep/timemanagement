@@ -45,9 +45,9 @@ Page {
         id: header
 
         StyleHints {
-            foregroundColor: "white"
-            backgroundColor: LomiriColors.orange
-            dividerColor: LomiriColors.slate
+            foregroundColor: AppTheme.headerFg
+            backgroundColor: AppTheme.headerBg
+            dividerColor: AppTheme.headerDivider
         }
 
         // Overlay for collapsed mode to guarantee exact horizontal & vertical centering across 8 GU
@@ -271,7 +271,7 @@ Page {
                         anchors.centerIn: parent
                         width: units.gu(2.2)
                         height: units.gu(2.2)
-                        source: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "../../images/daymode.png" : "../../images/darkmode.png"
+                        source: AppTheme.isDark ? "../../images/daymode.png" : "../../images/darkmode.png"
                         fillMode: Image.PreserveAspectFit
                     }
 
@@ -281,11 +281,11 @@ Page {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            Theme.name = theme.name === "Ubuntu.Components.Themes.SuruDark" ? "Ubuntu.Components.Themes.Ambiance" : "Ubuntu.Components.Themes.SuruDark";
+                            Theme.name = AppTheme.isDark ? "Ubuntu.Components.Themes.Ambiance" : "Ubuntu.Components.Themes.SuruDark";
                         }
 
                         Controls.ToolTip.visible: themeMouseArea.containsMouse
-                        Controls.ToolTip.text: theme.name === "Ubuntu.Components.Themes.SuruDark" ? i18n.dtr("ubtms", "Light mode") : i18n.dtr("ubtms", "Dark mode")
+                        Controls.ToolTip.text: AppTheme.isDark ? i18n.dtr("ubtms", "Light mode") : i18n.dtr("ubtms", "Dark mode")
                         Controls.ToolTip.delay: 400
                     }
                 }
@@ -293,14 +293,14 @@ Page {
         }
     }
 
-    readonly property bool isDark: theme.name === "Ubuntu.Components.Themes.SuruDark"
+    readonly property bool isDark: AppTheme.isDark
 
     Rectangle {
         anchors.top: header.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        color: isDark ? "#111" : "#f2f2f7"
+        color: AppTheme.listBg
 
         // Pinned bottom actions section when sidebar is collapsed
         Rectangle {
@@ -310,7 +310,7 @@ Page {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             height: listpage.menuCollapsed ? (bottomActionsColumn.height + units.dp(1)) : 0
-            color: isDark ? "#1e1e1e" : "#ffffff"
+            color: AppTheme.surfaceBg
 
             // Divider above bottom actions
             Rectangle {
@@ -318,7 +318,7 @@ Page {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: units.dp(1)
-                color: isDark ? "#333333" : "#e8e8e8"
+                color: AppTheme.dividerColor
             }
 
             Column {
@@ -334,14 +334,14 @@ Page {
                     id: collapsedAccountBtn
                     width: parent.width
                     height: units.gu(5.5)
-                    color: collapsedAccountArea.pressed ? (isDark ? "#2a2a2a" : "#f0f0f0") : (collapsedAccountArea.containsMouse ? (isDark ? "#252525" : "#f7f7f7") : "transparent")
+                    color: collapsedAccountArea.pressed ? AppTheme.cardPressedBg : (collapsedAccountArea.containsMouse ? AppTheme.subtleBg : "transparent")
 
                     Icon {
                         anchors.centerIn: parent
                         name: "account"
                         width: units.gu(2.8)
                         height: units.gu(2.8)
-                        color: (typeof accountPicker !== "undefined" && accountPicker.selectedAccountId === 0) ? (isDark ? "#aaaaaa" : "#666666") : LomiriColors.orange
+                        color: (typeof accountPicker !== "undefined" && accountPicker.selectedAccountId === 0) ? AppTheme.textSecondary : AppTheme.accent
                     }
 
                     MouseArea {
@@ -431,7 +431,7 @@ Page {
                         Image {
                             id: collapsedThemeImg
                             anchors.fill: parent
-                            source: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "../../images/daymode.png" : "../../images/darkmode.png"
+                            source: AppTheme.isDark ? "../../images/daymode.png" : "../../images/darkmode.png"
                             fillMode: Image.PreserveAspectFit
                             visible: false
                         }
@@ -439,7 +439,7 @@ Page {
                         ColorOverlay {
                             anchors.fill: collapsedThemeImg
                             source: collapsedThemeImg
-                            color: isDark ? "#ffffff" : "#444444"
+                            color: AppTheme.isDark ? "#ffffff" : "#444444"
                         }
                     }
 
@@ -449,11 +449,11 @@ Page {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            Theme.name = theme.name === "Ubuntu.Components.Themes.SuruDark" ? "Ubuntu.Components.Themes.Ambiance" : "Ubuntu.Components.Themes.SuruDark";
+                            Theme.name = AppTheme.isDark ? "Ubuntu.Components.Themes.Ambiance" : "Ubuntu.Components.Themes.SuruDark";
                         }
 
                         Controls.ToolTip.visible: collapsedThemeArea.containsMouse
-                        Controls.ToolTip.text: theme.name === "Ubuntu.Components.Themes.SuruDark" ? i18n.dtr("ubtms", "Day mode") : i18n.dtr("ubtms", "Dark mode")
+                        Controls.ToolTip.text: AppTheme.isDark ? i18n.dtr("ubtms", "Day mode") : i18n.dtr("ubtms", "Dark mode")
                         Controls.ToolTip.delay: 400
                     }
                 }

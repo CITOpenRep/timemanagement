@@ -57,10 +57,9 @@ Page {
     header: PageHeader {
         id: tsHeader
         StyleHints {
-            foregroundColor: "white"
-
-            backgroundColor: LomiriColors.orange
-            dividerColor: LomiriColors.slate
+            foregroundColor: AppTheme.headerFg
+            backgroundColor: AppTheme.headerBg
+            dividerColor: AppTheme.headerDivider
         }
 
         title: timeSheet.title + (draftHandler.hasUnsavedChanges ? " •" : "")

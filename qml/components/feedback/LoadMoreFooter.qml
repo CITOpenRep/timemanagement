@@ -50,7 +50,7 @@ Item {
     // Public properties
     property bool isLoading: false
     property bool hasMore: true
-    property bool darkMode: theme.name === "Ubuntu.Components.Themes.SuruDark"
+    property bool darkMode: AppTheme.isDark
     
     // Signal emitted when "Load more" is requested
     signal loadMore()

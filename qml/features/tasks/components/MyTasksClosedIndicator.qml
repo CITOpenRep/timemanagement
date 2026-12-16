@@ -24,12 +24,13 @@
 
 import QtQuick 2.9
 import Lomiri.Components 1.3
+import "../../../components"
 
 Rectangle {
     id: root
 
-    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#2d5016" : "#dff0d8"
-    border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#4caf50" : "#5cb85c"
+    color: AppTheme.isDark ? "#2d5016" : "#dff0d8"
+    border.color: AppTheme.isDark ? "#4caf50" : "#5cb85c"
     border.width: 1
 
     Row {
@@ -40,13 +41,13 @@ Rectangle {
             name: "info"
             width: units.gu(2)
             height: units.gu(2)
-            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#4caf50" : "#3c763d"
+            color: AppTheme.isDark ? "#4caf50" : "#3c763d"
             anchors.verticalCenter: parent.verticalCenter
         }
 
         Text {
             text: i18n.dtr("ubtms", "Showing closed/completed tasks")
-            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#4caf50" : "#3c763d"
+            color: AppTheme.isDark ? "#4caf50" : "#3c763d"
             font.pixelSize: units.gu(1.5)
             font.bold: true
             anchors.verticalCenter: parent.verticalCenter

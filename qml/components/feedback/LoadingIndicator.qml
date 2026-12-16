@@ -43,7 +43,7 @@ Item {
     // Public properties
     property bool overlayMode: true
     property string message: ""
-    property bool darkMode: theme.name === "Ubuntu.Components.Themes.SuruDark"
+    property bool darkMode: AppTheme.isDark
 
     // Make sure loading indicator is on top of other content
     z: 999

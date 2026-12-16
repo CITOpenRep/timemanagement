@@ -30,7 +30,7 @@ Grid {
         horizontalAlignment: Text.AlignHLeft
         verticalAlignment: Text.AlignVCenter
         fontBold: true
-        color: "#f97316"
+        color: AppTheme.accent
     }
 
     TSLabel {
@@ -40,13 +40,13 @@ Grid {
         fontBold: true
         color: {
             if (!root.currentTask || !root.currentTask.state)
-                return theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#888" : "#666";
+                return AppTheme.textMuted;
 
             var stageName = Task.getTaskStageName(root.currentTask.state, root.currentTask.account_id).toLowerCase();
             if (stageName === "completed" || stageName === "finished" || stageName === "closed" || stageName === "verified" || stageName === "done")
                 return "green";
 
-            return "#f97316";
+            return AppTheme.accent;
         }
         verticalAlignment: Text.AlignVCenter
         horizontalAlignment: Text.AlignHCenter
@@ -75,16 +75,16 @@ Grid {
         horizontalAlignment: Text.AlignHLeft
         verticalAlignment: Text.AlignVCenter
         fontBold: true
-        color: "#f97316"
+        color: AppTheme.accent
     }
 
     TSButton {
         visible: root.recordid !== 0
-        bgColor: "#fef1e7"
-        fgColor: "#f97316"
-        hoverColor: "#f3e0d1"
+        bgColor: AppTheme.accentSubtle
+        fgColor: AppTheme.accent
+        hoverColor: AppTheme.accentSoft
         iconName: "add"
-        iconColor: "#f97316"
+        iconColor: AppTheme.accent
         fontBold: true
         width: (parent.width - (2 * parent.columnSpacing)) / 3
         height: units.gu(6)
@@ -114,16 +114,16 @@ Grid {
         horizontalAlignment: Text.AlignHLeft
         verticalAlignment: Text.AlignVCenter
         fontBold: true
-        color: "#f97316"
+        color: AppTheme.accent
     }
 
     TSButton {
         visible: root.recordid !== 0
-        bgColor: "#fef1e7"
-        fgColor: "#f97316"
-        hoverColor: "#f3e0d1"
+        bgColor: AppTheme.accentSubtle
+        fgColor: AppTheme.accent
+        hoverColor: AppTheme.accentSoft
         iconName: "add"
-        iconColor: "#f97316"
+        iconColor: AppTheme.accent
         fontBold: true
         width: (parent.width - (2 * parent.columnSpacing)) / 3
         height: units.gu(6)

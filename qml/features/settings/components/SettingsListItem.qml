@@ -25,6 +25,7 @@
 import QtQuick 2.7
 import QtQuick.Controls 2.2
 import Lomiri.Components 1.3
+import "../../../components"
 
 /*
  * SettingsListItem - A clean, modern settings menu item with icon, label, and
@@ -57,13 +58,13 @@ Item {
     signal clicked()
 
     // Internal theming
-    readonly property bool isDark: theme.name === "Ubuntu.Components.Themes.SuruDark"
-    readonly property color bgColor: isDark ? "#1e1e1e" : "#ffffff"
-    readonly property color bgPressedColor: isDark ? "#2a2a2a" : "#f0f0f0"
-    readonly property color bgActiveColor: isDark ? "#2b241b" : "#fff1de"
-    readonly property color textColor: active ? LomiriColors.orange : (isDark ? "#e0e0e0" : "#333333")
-    readonly property color dividerColor: isDark ? "#333333" : "#e8e8e8"
-    readonly property color chevronColor: active ? LomiriColors.orange : (isDark ? "#666666" : "#c7c7cc")
+    readonly property bool isDark: AppTheme.isDark
+    readonly property color bgColor: AppTheme.surfaceBg
+    readonly property color bgPressedColor: AppTheme.cardPressedBg
+    readonly property color bgActiveColor: AppTheme.accentSubtle
+    readonly property color textColor: active ? AppTheme.accent : AppTheme.textPrimary
+    readonly property color dividerColor: AppTheme.dividerColor
+    readonly property color chevronColor: active ? AppTheme.accent : AppTheme.textMuted
 
     Rectangle {
         id: background
@@ -80,7 +81,7 @@ Item {
             width: units.dp(3)
             height: parent.height - units.gu(1.6)
             radius: units.dp(2)
-            color: LomiriColors.orange
+            color: AppTheme.accent
             visible: root.active
         }
 
@@ -126,7 +127,7 @@ Item {
                 width: Math.max(units.gu(2.6), badgeText.implicitWidth + units.gu(1.2))
                 height: units.gu(2.4)
                 radius: height / 2
-                color: LomiriColors.orange
+                color: AppTheme.accent
                 anchors.verticalCenter: parent.verticalCenter
 
                 Label {

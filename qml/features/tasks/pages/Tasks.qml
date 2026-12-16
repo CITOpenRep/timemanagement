@@ -59,9 +59,9 @@ Page {
             hasDraft: draftHandler.hasUnsavedChanges
         }
         StyleHints {
-            foregroundColor: "white"
-            backgroundColor: LomiriColors.orange
-            dividerColor: LomiriColors.slate
+            foregroundColor: AppTheme.headerFg
+            backgroundColor: AppTheme.headerBg
+            dividerColor: AppTheme.headerDivider
         }
 
         // Custom back button with unsaved changes check
@@ -771,7 +771,7 @@ Page {
                     Button {
                         visible: syncFailedForRecord
                         text: i18n.dtr("ubtms", "Retry Sync")
-                        color: LomiriColors.orange
+                        color: AppTheme.accent
                         onClicked: {
                             handleMissingOdooTask(recordid);
                         }

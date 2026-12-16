@@ -28,6 +28,7 @@ import QtQuick.Layouts 1.11
 import Qt.labs.settings 1.0
 import "../../../models/constants.js" as AppConst
 import QtQuick.LocalStorage 2.7 as Sql
+import ".."
 import "../../../models/accounts.js" as Accounts
 import "../../../models/global.js" as Global
 import "../../features/dashboard/js/chartUtils.js" as ChartUtils
@@ -143,7 +144,7 @@ Item {
         id: headlabel
         text: i18n.dtr("ubtms","Time spent based on priorities")
         font.pixelSize: units.gu(2)
-        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#444"
+        color: AppTheme.textSecondary
         anchors.topMargin: 5
         horizontalAlignment: Text.AlignHCenter
         anchors.horizontalCenter: parent.horizontalCenter
@@ -174,7 +175,7 @@ Item {
                 text: i18n.dtr("ubtms", "URGENT")
                 font.bold: true
                 font.pixelSize: units.gu(2)
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#333"
+                color: AppTheme.textPrimary
                 horizontalAlignment: Text.AlignHCenter
                 Layout.alignment: Qt.AlignHCenter
                 Layout.fillWidth: true
@@ -184,7 +185,7 @@ Item {
                 text: i18n.dtr("ubtms", "NOT URGENT")
                 font.bold: true
                 font.pixelSize: units.gu(2)
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#333"
+                color: AppTheme.textPrimary
                 horizontalAlignment: Text.AlignHCenter
                 Layout.alignment: Qt.AlignHCenter
                 Layout.fillWidth: true
@@ -208,7 +209,7 @@ Item {
                         text: i18n.dtr("ubtms", "IMPORTANT")
                         font.bold: true
                         font.pixelSize: units.gu(2)
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#333"
+                        color: AppTheme.textPrimary
                         anchors.verticalCenter: parent.verticalCenter
                         //anchors.horizontalCenter: parent.horizontalCenter
                         anchors.left: parent.left
@@ -225,7 +226,7 @@ Item {
                         text: i18n.dtr("ubtms", "NOT IMPORTANT")
                         font.bold: true
                         font.pixelSize: units.gu(2)
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#333"
+                        color: AppTheme.textPrimary
                         anchors.verticalCenter: parent.verticalCenter
                         //anchors.horizontalCenter: parent.horizontalCenter
                         anchors.left: parent.left
@@ -248,7 +249,7 @@ Item {
                 // Q1 - Urgent & Important
                 Rectangle {
                     id: q1Rect
-                    color: AppConst.Colors.Quadrants.Q1
+                    color: AppTheme.quadrantQ1
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     radius: units.gu(1)
@@ -309,7 +310,7 @@ Item {
                 // Q2 - Not Urgent & Important
                 Rectangle {
                     id: q2Rect
-                    color: AppConst.Colors.Quadrants.Q2
+                    color: AppTheme.quadrantQ2
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     radius: units.gu(1)
@@ -369,7 +370,7 @@ Item {
                 // Q3 - Urgent & Not Important
                 Rectangle {
                     id: q3Rect
-                    color: AppConst.Colors.Quadrants.Q3
+                    color: AppTheme.quadrantQ3
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     radius: units.gu(1)
@@ -430,7 +431,7 @@ Item {
                 // Q4 - Not Urgent & Not Important
                 Rectangle {
                     id: q4Rect
-                    color: AppConst.Colors.Quadrants.Q4
+                    color: AppTheme.quadrantQ4
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     radius: units.gu(1)

@@ -42,6 +42,7 @@ SyncStatusBadge 1.0 feedback/SyncStatusBadge.qml
 SyncHeaderContents 1.0 feedback/SyncHeaderContents.qml
 TSButton 1.0 base/TSButton.qml
 TSIconButton 1.0 base/TSIconButton.qml
+singleton AppTheme 1.0 base/AppTheme.qml
 TSLabel 1.0 base/TSLabel.qml
 TSProgressbar 1.0 base/TSProgressbar.qml
 SwipeListItem 1.0 base/SwipeListItem.qml

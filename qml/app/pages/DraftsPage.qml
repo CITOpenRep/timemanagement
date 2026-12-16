@@ -33,7 +33,7 @@ Page {
     title: i18n.dtr("ubtms", "Unsaved Drafts")
 
     readonly property bool isMultiColumn: typeof apLayout !== "undefined" && apLayout ? (apLayout.columns > 1) : false
-    readonly property bool isDark: typeof theme !== "undefined" && theme && theme.name === "Ubuntu.Components.Themes.SuruDark"
+    readonly property bool isDark: AppTheme.isDark
 
     ListModel {
         id: draftsModel
@@ -117,9 +117,9 @@ Page {
         id: pageHeader
         title: draftsPage.title
         StyleHints {
-            foregroundColor: "white"
-            backgroundColor: LomiriColors.orange
-            dividerColor: LomiriColors.slate
+            foregroundColor: AppTheme.headerFg
+            backgroundColor: AppTheme.headerBg
+            dividerColor: AppTheme.headerDivider
         }
 
         leadingActionBar.actions: [
@@ -182,7 +182,7 @@ Page {
             id: draftRow
             height: draftLayout.height + (divider.visible ? divider.height : 0)
             divider.visible: true
-            highlightColor: Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, 0.14)
+            highlightColor: Qt.rgba(AppTheme.accent.r, AppTheme.accent.g, AppTheme.accent.b, 0.14)
 
             leadingActions: ListItemActions {
                 actions: [
@@ -224,14 +224,14 @@ Page {
                     width: units.gu(4.2)
                     height: units.gu(4.2)
                     radius: units.gu(1)
-                    color: Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, 0.12)
+                    color: AppTheme.accentSoft
 
                     Icon {
                         anchors.centerIn: parent
                         width: units.gu(2.2)
                         height: units.gu(2.2)
                         name: draftsPage.iconForDraftType(model.draftType)
-                        color: LomiriColors.orange
+                        color: AppTheme.accent
                     }
                 }
 

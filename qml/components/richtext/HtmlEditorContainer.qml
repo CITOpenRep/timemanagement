@@ -20,6 +20,7 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
+import ".."
 
 Item {
     id: htmlEditorContainer
@@ -36,7 +37,7 @@ Item {
     property string placeholder: "Write something amazing..."
     
     /** Dark mode state - auto-detected from theme */
-    property bool darkMode: theme.name === "Ubuntu.Components.Themes.SuruDark"
+    property bool darkMode: AppTheme.isDark
     
     /** Whether to show the formatting toolbar */
     property bool showToolbar: true

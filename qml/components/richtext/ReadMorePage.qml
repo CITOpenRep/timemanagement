@@ -3,6 +3,7 @@ import Lomiri.Components 1.3
 import QtQuick.LocalStorage 2.7 as Sql
 import "../../../models/global.js" as Global
 import "../system"
+import ".."
 
 Page {
     id: readmepage
@@ -142,11 +143,9 @@ Page {
         title: i18n.dtr("ubtms","Description")
 
         StyleHints {
-
-            foregroundColor: "white"
-
-            backgroundColor: LomiriColors.orange
-            dividerColor: LomiriColors.slate
+            foregroundColor: AppTheme.headerFg
+            backgroundColor: AppTheme.headerBg
+            dividerColor: AppTheme.headerDivider
         }
 
         trailingActionBar.numberOfSlots: 3

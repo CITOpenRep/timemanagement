@@ -29,10 +29,10 @@ Text {
     }
 
     readonly property color quadrantColor: ({
-            "Do": AppConst.Colors.Quadrants.Q1,
-            "Plan": AppConst.Colors.Quadrants.Q2,
-            "Delegate": AppConst.Colors.Quadrants.Q3,
-            "Delete": AppConst.Colors.Quadrants.Q4
+            "Do": AppTheme.quadrantQ1,
+            "Plan": AppTheme.quadrantQ2,
+            "Delegate": AppTheme.quadrantQ3,
+            "Delete": AppTheme.quadrantQ4
         })[normalizedKey] || "#AAAAAA"
 
     text: quadrantKey

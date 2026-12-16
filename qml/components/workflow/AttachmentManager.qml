@@ -110,7 +110,7 @@ Item {
                 width: units.gu(3.5)
                 height: units.gu(3.5)
                 radius: width / 2
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#333333" : "#E8EAF6"
+                color: AppTheme.isDark ? "#333333" : "#E8EAF6"
                 Layout.alignment: Qt.AlignVCenter
                 visible: listView.count > 0
 
@@ -119,7 +119,7 @@ Item {
                     text: listView.count
                     font.pixelSize: units.gu(1.8)
                     font.bold: true
-                    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "#3F51B5"
+                    color: AppTheme.isDark ? "white" : "#3F51B5"
                 }
             }
 
@@ -131,7 +131,7 @@ Item {
                 id: uploadBtn
                 width: units.gu(5)
                 height: units.gu(5)
-                color: uploadMouseArea.pressed ? "#f97316" : "#f97316"
+                color: uploadMouseArea.pressed ? AppTheme.accentPressed : AppTheme.accent
                 radius: units.gu(1)
                 Layout.alignment: Qt.AlignVCenter
 
@@ -186,8 +186,8 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: units.gu(1.5)
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? theme.palette.normal.background : "#F8FAFC"
-                        border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#555555" : "#FFE4E6"
+                        color: AppTheme.cardBg
+                        border.color: AppTheme.isDark ? AppTheme.borderColor : "#FFE4E6"
                         border.width: units.dp(1)
                         z: -1
                     }
@@ -289,7 +289,7 @@ Item {
             // Busy overlay (optional)
             Rectangle {
                 anchors.fill: parent
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#cc111111" : "#ccffffff"
+                color: AppTheme.isDark ? "#cc111111" : "#ccffffff"
                 visible: attachmentManager._busy
                 
                 MouseArea {
@@ -315,7 +315,7 @@ Item {
                         text: attachmentManager._statusMessage || i18n.dtr("ubtms", "Processing...")
                         font.pixelSize: units.gu(2)
                         font.bold: true
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "#333333"
+                        color: AppTheme.textPrimary
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap
                     }

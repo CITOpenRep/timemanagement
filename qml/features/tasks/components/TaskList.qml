@@ -870,9 +870,9 @@ Item {
             width: parent.width
             height: visible ? units.gu(5) : 0
             visible: !flatViewMode && navigationStackModel.count > 0
-            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#1e1e1e" : "#f8fafc"
+            color: AppTheme.isDark ? "#1e1e1e" : "#f8fafc"
             radius: units.gu(0.6)
-            border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#2d2d2d" : "#e2e8f0"
+            border.color: AppTheme.borderSubtle
             border.width: units.gu(0.1)
             clip: true
 
@@ -889,10 +889,10 @@ Item {
                     height: units.gu(3.6)
                     anchors.verticalCenter: parent.verticalCenter
                     radius: units.gu(0.5)
-                    color: backMouseArea.pressed ? (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#333333" : "#e2e8f0")
-                         : (backMouseArea.containsMouse ? (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#262626" : "#edf2f7")
-                         : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#222222" : "#ffffff"))
-                    border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#3d3d3d" : "#cbd5e1"
+                    color: backMouseArea.pressed ? AppTheme.cardPressedBg
+                         : (backMouseArea.containsMouse ? AppTheme.subtleBg
+                         : AppTheme.cardBg)
+                    border.color: AppTheme.borderColor
                     border.width: 1
 
                     Row {
@@ -903,7 +903,7 @@ Item {
                             name: "back"
                             width: units.gu(1.6)
                             height: units.gu(1.6)
-                            color: AppConst.Colors.Orange
+                            color: AppTheme.accent
                             anchors.verticalCenter: parent.verticalCenter
                         }
 
@@ -911,7 +911,7 @@ Item {
                             text: i18n.dtr("ubtms", "Back")
                             font.pixelSize: units.gu(1.4)
                             font.bold: true
-                            color: AppConst.Colors.Orange
+                            color: AppTheme.accent
                             anchors.verticalCenter: parent.verticalCenter
                         }
                     }
@@ -935,7 +935,7 @@ Item {
                     Text {
                         text: i18n.dtr("ubtms", "Tasks")
                         font.pixelSize: units.gu(1.3)
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#9ca3af" : "#64748b"
+                        color: AppTheme.textSecondary
                         anchors.verticalCenter: parent.verticalCenter
 
                         MouseArea {
@@ -950,7 +950,7 @@ Item {
                     Text {
                         text: "/"
                         font.pixelSize: units.gu(1.3)
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#6b7280" : "#94a3b8"
+                        color: AppTheme.textMuted
                         anchors.verticalCenter: parent.verticalCenter
                     }
 
@@ -959,7 +959,7 @@ Item {
                         visible: navigationStackModel.count > 1
                         text: "..."
                         font.pixelSize: units.gu(1.3)
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#9ca3af" : "#64748b"
+                        color: AppTheme.textSecondary
                         anchors.verticalCenter: parent.verticalCenter
                     }
 
@@ -967,7 +967,7 @@ Item {
                         visible: navigationStackModel.count > 1
                         text: "/"
                         font.pixelSize: units.gu(1.3)
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#6b7280" : "#94a3b8"
+                        color: AppTheme.textMuted
                         anchors.verticalCenter: parent.verticalCenter
                     }
 
@@ -975,7 +975,7 @@ Item {
                         text: currentParentName !== "" ? currentParentName : i18n.dtr("ubtms", "Subtasks")
                         font.pixelSize: units.gu(1.4)
                         font.bold: true
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#f3f4f6" : "#1e293b"
+                        color: AppTheme.textPrimary
                         anchors.verticalCenter: parent.verticalCenter
                         elide: Text.ElideRight
                         maximumLineCount: 1
@@ -988,8 +988,8 @@ Item {
                         height: units.gu(2)
                         width: childCountBadgeText.width + units.gu(1)
                         radius: height / 2
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#2d2013" : "#fff7ed"
-                        border.color: AppConst.Colors.Orange
+                        color: AppTheme.accentSubtle
+                        border.color: AppTheme.accent
                         border.width: 1
                         anchors.verticalCenter: parent.verticalCenter
 
@@ -998,7 +998,7 @@ Item {
                             text: String(taskListView.count)
                             font.pixelSize: units.gu(1.1)
                             font.bold: true
-                            color: AppConst.Colors.Orange
+                            color: AppTheme.accent
                             anchors.centerIn: parent
                         }
                     }
@@ -1101,13 +1101,13 @@ Item {
                 width: units.gu(3)
                 height: units.gu(3)
                 anchors.horizontalCenter: parent.horizontalCenter
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#6b7280" : "#9ca3af"
+                color: AppTheme.textMuted
             }
 
             Text {
                 text: i18n.dtr("ubtms", "No subtasks found")
                 font.pixelSize: units.gu(1.5)
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#9ca3af" : "#64748b"
+                color: AppTheme.textSecondary
                 anchors.horizontalCenter: parent.horizontalCenter
             }
         }

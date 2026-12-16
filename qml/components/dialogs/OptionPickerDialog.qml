@@ -27,7 +27,7 @@ import QtQuick.Controls 2.2
 import QtQuick.Layouts 1.3
 import Lomiri.Components 1.3
 import "../../../models/constants.js" as AppConst
-import "../base"
+import ".."
 
 /**
  * OptionPickerDialog - Single shared searchable overlay picker.
@@ -60,13 +60,13 @@ Item {
     property var _onMultiClearCallback: null
     property var _onClosedCallback: null
 
-    property color selectedColor: AppConst.Colors.Primary || "#3498db"
-    readonly property bool isDarkTheme: (typeof Theme !== "undefined" && Theme.name === "Ubuntu.Components.Themes.SuruDark") || (typeof theme !== "undefined" && theme.name === "Ubuntu.Components.Themes.SuruDark")
-    readonly property color sheetBgColor: isDarkTheme ? "#1b1b1f" : "#ffffff"
-    readonly property color borderColor: isDarkTheme ? "#3a3a3f" : "#d9d9de"
-    readonly property color textColor: isDarkTheme ? "#ebebef" : "#222222"
-    readonly property color mutedTextColor: isDarkTheme ? "#9a9aa2" : "#777777"
-    readonly property color dividerColor: isDarkTheme ? "#2e2e34" : "#e6e6eb"
+    property color selectedColor: AppTheme.info
+    readonly property bool isDarkTheme: AppTheme.isDark
+    readonly property color sheetBgColor: AppTheme.surfaceBg
+    readonly property color borderColor: AppTheme.borderColor
+    readonly property color textColor: AppTheme.textPrimary
+    readonly property color mutedTextColor: AppTheme.textMuted
+    readonly property color dividerColor: AppTheme.dividerColor
     readonly property bool showSearchBar: _showSearchBar
     readonly property int filteredCount: filteredOptions.length
 

@@ -3,17 +3,18 @@ import QtQuick 2.12
 import Lomiri.Components 1.3
 import QtQuick.Layouts 1.12
 import "../js/chartUtils.js" as ChartUtils
+import "../../../components"
 
 Item {
     id: root
 
     property var taskData: ({})
     property real projectTotalHours: 0
-    property color accentColour: "#E95420"
+    property color accentColour: AppTheme.accent
 
     signal clicked()
 
-    readonly property bool isDark: Theme.name === "Ubuntu.Components.Themes.SuruDark"
+    readonly property bool isDark: AppTheme.isDark
 
     implicitHeight: units.gu(8)
 

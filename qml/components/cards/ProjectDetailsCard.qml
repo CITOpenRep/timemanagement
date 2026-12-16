@@ -41,12 +41,12 @@ ListItem {
     color: "transparent"
     highlightColor: "transparent"
 
-    readonly property bool isDark: theme.name === "Ubuntu.Components.Themes.SuruDark"
-    readonly property color bgColor: isDark ? "#121212" : "#ffffff"
-    readonly property color bgPressedColor: isDark ? "#222222" : "#f5f5f5"
-    readonly property color dividerColor: isDark ? "#2c2c2e" : "#e5e7eb"
-    readonly property color baseTextColor: isDark ? "#f3f4f6" : "#111827"
-    readonly property color subTextColor: isDark ? "#9ca3af" : "#6b7280"
+    readonly property bool isDark: AppTheme.isDark
+    readonly property color bgColor: AppTheme.pageBg
+    readonly property color bgPressedColor: AppTheme.cardPressedBg
+    readonly property color dividerColor: AppTheme.dividerColor
+    readonly property color baseTextColor: AppTheme.textPrimary
+    readonly property color subTextColor: AppTheme.textSecondary
 
     property bool isFavorite: true
     property string projectName: ""
@@ -380,7 +380,7 @@ ListItem {
                 Text {
                     id: titleText
                     text: projectName !== "" ? projectName : i18n.dtr("ubtms", "Unnamed Project")
-                    color: hasChildren ? AppConst.Colors.Orange : projectCard.baseTextColor
+                    color: hasChildren ? AppTheme.accent : projectCard.baseTextColor
                     font.pixelSize: units.gu(1.85)
                     font.weight: Font.Medium
                     elide: Text.ElideRight

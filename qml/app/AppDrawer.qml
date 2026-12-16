@@ -27,7 +27,7 @@ Controls.Drawer {
 
     Rectangle {
         anchors.fill: parent
-        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#111" : "#f2f2f7"
+        color: AppTheme.listBg
 
         Flickable {
             anchors.fill: parent
@@ -42,7 +42,7 @@ Controls.Drawer {
                     id: drawerHeader
                     width: parent.width
                     height: units.gu(8)
-                    color: LomiriColors.orange
+                    color: AppTheme.headerBg
 
                     Item {
                         anchors.fill: parent
@@ -180,7 +180,7 @@ Controls.Drawer {
                                     anchors.centerIn: parent
                                     width: units.gu(2.2)
                                     height: units.gu(2.2)
-                                    source: theme.name === "Ubuntu.Components.Themes.SuruDark" ? Qt.resolvedUrl("../images/daymode.png") : Qt.resolvedUrl("../images/darkmode.png")
+                                    source: AppTheme.isDark ? Qt.resolvedUrl("../images/daymode.png") : Qt.resolvedUrl("../images/darkmode.png")
                                     fillMode: Image.PreserveAspectFit
                                 }
 
@@ -190,11 +190,11 @@ Controls.Drawer {
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        Theme.name = theme.name === "Ubuntu.Components.Themes.SuruDark" ? "Ubuntu.Components.Themes.Ambiance" : "Ubuntu.Components.Themes.SuruDark";
+                                        Theme.name = AppTheme.isDark ? "Ubuntu.Components.Themes.Ambiance" : "Ubuntu.Components.Themes.SuruDark";
                                     }
 
                                     Controls.ToolTip.visible: themeMouseArea.containsMouse
-                                    Controls.ToolTip.text: theme.name === "Ubuntu.Components.Themes.SuruDark" ? i18n.dtr("ubtms", "Light mode") : i18n.dtr("ubtms", "Dark mode")
+                                    Controls.ToolTip.text: AppTheme.isDark ? i18n.dtr("ubtms", "Light mode") : i18n.dtr("ubtms", "Dark mode")
                                     Controls.ToolTip.delay: 400
                                 }
                             }
@@ -205,7 +205,7 @@ Controls.Drawer {
                 Rectangle {
                     width: parent.width
                     height: mainSection.height
-                    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#1e1e1e" : "#ffffff"
+                    color: AppTheme.surfaceBg
 
                     Column {
                         id: mainSection

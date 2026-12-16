@@ -24,6 +24,7 @@
 
 import QtQuick 2.7
 import Lomiri.Components 1.3
+import "../../../components"
 
 /*
  * SettingsPageLayout - Provides the standard layout wrapper for settings sub-pages.
@@ -48,7 +49,7 @@ Rectangle {
     anchors.right: parent.right
     anchors.bottom: parent.bottom
 
-    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#111" : "transparent"
+    color: AppTheme.isDark ? AppTheme.pageBg : "transparent"
 
     // Default property so children are placed inside the Flickable
     default property alias contentChildren: contentColumn.data

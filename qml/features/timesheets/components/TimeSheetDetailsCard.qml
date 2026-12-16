@@ -35,9 +35,9 @@ SwipeListItem {
     id: timesheetItem
     height: rowContent.implicitHeight + units.gu(3.6) + (showDivider ? divider.height : 0)
     color: timer_on
-        ? Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, 0.08)
+        ? AppTheme.accentSubtle
         : "transparent"
-    highlightColor: Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, 0.14)
+    highlightColor: Qt.rgba(AppTheme.accent.r, AppTheme.accent.g, AppTheme.accent.b, 0.14)
     showDivider: true
     triggerActionOnMouseRelease: true
     showActionHighlight: true
@@ -60,7 +60,7 @@ SwipeListItem {
     property string liveElapsedTime: ""
     property bool _syncedFromTimerService: false
 
-    readonly property bool isDark: typeof theme !== "undefined" && theme && theme.name === "Ubuntu.Components.Themes.SuruDark"
+    readonly property bool isDark: AppTheme.isDark
     readonly property bool isPlayPauseInlineVisible: recordId > 0 && (
         timer_on || accountId === 0 || instance === "Local" || instance === "local"
         || status === "draft" || status === "saved" || status === "updated" || status === "active"
@@ -68,7 +68,7 @@ SwipeListItem {
     readonly property string rawProjectColor: colorPallet > 0 ? Utils.getColorFromOdooIndex(colorPallet) : "transparent"
     readonly property bool hasAccentColor: timer_on || (rawProjectColor !== "" && rawProjectColor !== "transparent")
     readonly property color accentColor: {
-        if (timer_on) return LomiriColors.orange;
+        if (timer_on) return AppTheme.accent;
         if (hasAccentColor) return rawProjectColor;
         return "transparent";
     }
@@ -110,9 +110,9 @@ SwipeListItem {
         return i18n.dtr("ubtms", "Synced");
     }
     readonly property color settledStatusColor: {
-        if (timer_on) return LomiriColors.orange;
-        if (status === "draft") return "#F59E0B";
-        return LomiriColors.green;
+        if (timer_on) return AppTheme.accent;
+        if (status === "draft") return AppTheme.warning;
+        return AppTheme.success;
     }
 
     signal editRequested(int recordId)
@@ -327,7 +327,7 @@ SwipeListItem {
                 font.weight: timer_on ? Font.Bold : Font.DemiBold
                 maximumLineCount: 1
                 elide: Text.ElideRight
-                color: timer_on ? LomiriColors.orange : theme.palette.normal.backgroundText
+                color: timer_on ? AppTheme.accent : theme.palette.normal.backgroundText
             }
 
             RowLayout {
@@ -344,7 +344,7 @@ SwipeListItem {
                     textSize: Label.Medium
                     font.bold: true
                     color: timesheetItem.timer_on
-                        ? LomiriColors.orange
+                        ? AppTheme.accent
                         : theme.palette.normal.backgroundText
                 }
 
@@ -367,7 +367,7 @@ SwipeListItem {
                             ? "media-playback-pause"
                             : "media-playback-start"
                         color: timesheetItem.timer_on
-                            ? LomiriColors.orange
+                            ? AppTheme.accent
                             : theme.palette.normal.backgroundText
                     }
 
@@ -491,7 +491,7 @@ SwipeListItem {
                     text: i18n.dtr("ubtms", "DRAFT")
                     textSize: Label.XSmall
                     font.bold: true
-                    color: LomiriColors.orange
+                    color: AppTheme.accent
                 }
 
                 SyncStatusBadge {
@@ -543,7 +543,7 @@ SwipeListItem {
                         textSize: Label.XSmall
                         font.bold: timesheetItem.timer_on
                         color: timesheetItem.timer_on
-                            ? LomiriColors.orange
+                            ? AppTheme.accent
                             : theme.palette.normal.backgroundSecondaryText
                     }
                 }

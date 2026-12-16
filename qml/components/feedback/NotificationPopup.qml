@@ -73,9 +73,9 @@ Item {
 
                 // Dark mode friendly button styling
                 StyleHints {
-                    foregroundColor: "white"
+                    foregroundColor: AppTheme.accentFg
 
-                    backgroundColor: LomiriColors.orange
+                    backgroundColor: AppTheme.accent
                 }
             }
 

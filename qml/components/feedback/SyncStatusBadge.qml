@@ -24,6 +24,7 @@
 
 import QtQuick 2.12
 import Lomiri.Components 1.3
+import ".."
 
 Rectangle {
     id: badge
@@ -48,7 +49,7 @@ Rectangle {
         return "none";
     }
     readonly property string errorText: syncStateStore ? syncStateStore.getErrorText(accountId, modelName, localId, _storeRevision) : ""
-    readonly property bool isDark: typeof theme !== "undefined" && theme && theme.name === "Ubuntu.Components.Themes.SuruDark"
+    readonly property bool isDark: AppTheme.isDark
     readonly property bool isUploading: badgeState === "in_flight"
     readonly property bool isError: badgeState === "failed" || badgeState === "conflict"
 

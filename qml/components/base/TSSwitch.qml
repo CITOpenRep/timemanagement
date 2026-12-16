@@ -24,6 +24,7 @@
 
 import QtQuick 2.7
 import Lomiri.Components 1.3
+import ".."
 
 Item {
     id: root
@@ -34,7 +35,7 @@ Item {
     property bool checked: false
     property bool enabled: true
     property bool interactive: true
-    property color checkedColor: Qt.darker(LomiriColors.orange, 1.35)
+    property color checkedColor: Qt.darker(AppTheme.accent, 1.35)
     property color uncheckedColor: "#35ffffff"
     property color thumbColor: "white"
     property color checkedBorderColor: "transparent"

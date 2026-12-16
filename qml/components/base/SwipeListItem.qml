@@ -26,6 +26,7 @@ import QtQuick 2.7
 import QtFeedback 5.0
 import Lomiri.Components 1.3
 import Lomiri.Components.ListItems 1.3 as ListItem
+import ".."
 
 Item {
     id: root
@@ -33,7 +34,7 @@ Item {
     property Action leftSideAction: null
     property list<Action> rightSideActions
     property color color: "transparent"
-    property color highlightColor: Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, 0.14)
+    property color highlightColor: Qt.rgba(AppTheme.accent.r, AppTheme.accent.g, AppTheme.accent.b, 0.14)
     property bool locked: false
     property bool swipeEnabled: true
     property bool triggerActionOnMouseRelease: true
@@ -278,7 +279,7 @@ Item {
                         source: modelData.iconSource ? modelData.iconSource : ""
                         name: modelData.iconName ? modelData.iconName : ""
                         color: root.activeAction === modelData || !root.triggerActionOnMouseRelease
-                            ? LomiriColors.orange
+                            ? AppTheme.accent
                             : theme.palette.normal.backgroundSecondaryText
                     }
 
@@ -290,7 +291,7 @@ Item {
                             bottom: actItem.bottom
                             bottomMargin: units.gu(1.4)
                         }
-                        color: LomiriColors.orange
+                        color: AppTheme.accent
                         visible: root.activeAction === modelData && root.showActionHighlight
                         onVisibleChanged: {
                             if (visible) {

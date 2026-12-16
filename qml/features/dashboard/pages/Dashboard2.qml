@@ -38,9 +38,9 @@ Page {
     header: PageHeader {
         id: pageHeader
         StyleHints {
-            foregroundColor: "white"
-            backgroundColor: LomiriColors.orange
-            dividerColor: LomiriColors.slate
+            foregroundColor: AppTheme.headerFg
+            backgroundColor: AppTheme.headerBg
+            dividerColor: AppTheme.headerDivider
         }
 
         contents: FilterableHeaderContents {

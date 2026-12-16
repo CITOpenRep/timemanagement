@@ -1,5 +1,6 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
+import ".."
 
 Item {
     id: root
@@ -63,7 +64,7 @@ Item {
             width: Math.max(units.gu(18), actionLabel.implicitWidth + units.gu(4))
             height: units.gu(5)
             anchors.horizontalCenter: parent.horizontalCenter
-            color: LomiriColors.orange
+            color: AppTheme.accent
             onClicked: root.actionTriggered()
 
             Label {
@@ -71,7 +72,7 @@ Item {
                 anchors.centerIn: parent
                 text: root.actionText
                 font.weight: Font.DemiBold
-                color: "white"
+                color: AppTheme.accentFg
             }
         }
     }

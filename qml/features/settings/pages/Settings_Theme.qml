@@ -27,6 +27,7 @@ import QtQuick.Controls 2.2
 import QtQuick.LocalStorage 2.7 as Sql
 import Lomiri.Components 1.3
 import "../components"
+import "../../../components"
 
 Page {
     id: themeSettingsPage
@@ -75,7 +76,7 @@ Page {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#111" : "transparent"
+        color: AppTheme.isDark ? AppTheme.pageBg : "transparent"
 
         Column {
             width: parent.width - units.gu(4)
@@ -88,8 +89,8 @@ Page {
             Rectangle {
                 width: parent.width
                 height: themeSection.height + units.gu(2)
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#1a1a1a" : "#f8f8f8"
-                border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#444" : "#ddd"
+                color: AppTheme.surfaceBg
+                border.color: AppTheme.borderColor
                 border.width: 1
                 radius: units.gu(1)
 
@@ -106,14 +107,14 @@ Page {
                         text: i18n.dtr("ubtms", "App Theme Preference")
                         font.pixelSize: units.gu(2.5)
                         font.bold: true
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "#333"
+                        color: AppTheme.textPrimary
                         anchors.horizontalCenter: parent.horizontalCenter
                     }
 
                     Text {
                         text: i18n.dtr("ubtms", "Choose your preferred theme for the application")
                         font.pixelSize: units.gu(1.5)
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#b0b0b0" : "#666"
+                        color: AppTheme.textSecondary
                         anchors.horizontalCenter: parent.horizontalCenter
                         wrapMode: Text.WordWrap
                         width: parent.width
@@ -133,7 +134,7 @@ Page {
                                 width: units.gu(8)
                                 height: units.gu(6)
                                 color: "#ffffff"
-                                border.color: getCurrentTheme() === "Ubuntu.Components.Themes.Ambiance" ? LomiriColors.orange : "#ccc"
+                                border.color: getCurrentTheme() === "Ubuntu.Components.Themes.Ambiance" ? AppTheme.accent : "#ccc"
                                 border.width: getCurrentTheme() === "Ubuntu.Components.Themes.Ambiance" ? 3 : 1
                                 radius: units.gu(0.5)
 
@@ -174,7 +175,7 @@ Page {
                             Text {
                                 text: i18n.dtr("ubtms", "Light Theme")
                                 font.pixelSize: units.gu(1.5)
-                                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "#333"
+                                color: AppTheme.textPrimary
                                 anchors.horizontalCenter: parent.horizontalCenter
                             }
 
@@ -198,7 +199,7 @@ Page {
                                 width: units.gu(8)
                                 height: units.gu(6)
                                 color: "#2c2c2c"
-                                border.color: getCurrentTheme() === "Ubuntu.Components.Themes.SuruDark" ? LomiriColors.orange : "#666"
+                                border.color: getCurrentTheme() === "Ubuntu.Components.Themes.SuruDark" ? AppTheme.accent : "#666"
                                 border.width: getCurrentTheme() === "Ubuntu.Components.Themes.SuruDark" ? 3 : 1
                                 radius: units.gu(0.5)
 
@@ -239,7 +240,7 @@ Page {
                             Text {
                                 text: i18n.dtr("ubtms", "Dark Theme")
                                 font.pixelSize: units.gu(1.5)
-                                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "#333"
+                                color: AppTheme.textPrimary
                                 anchors.horizontalCenter: parent.horizontalCenter
                             }
 

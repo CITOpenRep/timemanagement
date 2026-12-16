@@ -160,9 +160,9 @@ Page {
     header: PageHeader {
         id: header
         StyleHints {
-            foregroundColor: "white"
-            backgroundColor: LomiriColors.orange
-            dividerColor: LomiriColors.slate
+            foregroundColor: AppTheme.headerFg
+            backgroundColor: AppTheme.headerBg
+            dividerColor: AppTheme.headerDivider
         }
         contents: FilterableHeaderContents {
             id: headerContents
@@ -470,7 +470,7 @@ Page {
                             contentItem: Text {
                                 text: parent.text
                                 font: parent.font
-                                color: Theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black"
+                                color: AppTheme.textPrimary
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
                             }
@@ -482,7 +482,7 @@ Page {
                             contentItem: Text {
                                 text: parent.text
                                 font: parent.font
-                                color: Theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black"
+                                color: AppTheme.textPrimary
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
                             }
@@ -494,7 +494,7 @@ Page {
                             contentItem: Text {
                                 text: parent.text
                                 font: parent.font
-                                color: Theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black"
+                                color: AppTheme.textPrimary
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
                             }

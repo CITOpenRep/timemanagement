@@ -10,6 +10,7 @@ import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
 import Lomiri.Components.Pickers 1.3
 import "../../../../models/timesheet.js" as TimesheetModel
+import "../../../components"
 
 Item {
     id: root
@@ -27,9 +28,7 @@ Item {
     property string groupBy: "none"
     property string searchQuery: ""
 
-    readonly property bool isDark: typeof theme !== "undefined"
-        ? (theme.name === "Ubuntu.Components.Themes.SuruDark")
-        : false
+    readonly property bool isDark: AppTheme.isDark
 
     readonly property int activeFilterCount: (onlyMyTimesheets ? 1 : 0)
         + (datePreset !== "all" ? 1 : 0)
@@ -366,7 +365,7 @@ Item {
 
             Button {
                 text: i18n.dtr("ubtms", "Apply Range")
-                color: LomiriColors.orange
+                color: AppTheme.accent
                 onClicked: {
                     var s = customDialog.tempStart;
                     var e = customDialog.tempEnd;

@@ -9,7 +9,7 @@ Rectangle {
     color: "transparent"
 
     // Helper property to check if dark mode is active
-    property bool isDark: typeof theme !== 'undefined' ? (theme.name === "Ubuntu.Components.Themes.SuruDark") : false
+    property bool isDark: AppTheme.isDark
 
     // Dynamic filter model - array of {label, filterKey} objects
     property var filterModel: []

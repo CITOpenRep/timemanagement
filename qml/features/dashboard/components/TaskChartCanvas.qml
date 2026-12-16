@@ -3,20 +3,21 @@ import QtQuick 2.12
 import Lomiri.Components 1.3
 import QtQuick.Layouts 1.12
 import "../js/chartUtils.js" as ChartUtils
+import "../../../components"
 
 Item {
     id: root
 
     property var tasksData: []
-    property color accentColour: "#E95420"
+    property color accentColour: AppTheme.accent
     property int highlightedIndex: -1
 
     signal taskSelected(string taskId)
 
-    readonly property bool isDark: Theme.name === "Ubuntu.Components.Themes.SuruDark"
+    readonly property bool isDark: AppTheme.isDark
     // Vibrant color palette for bars
     readonly property var barColors: [
-        "#E95420", "#3498DB", "#2ECC71", "#E74C3C", "#9B59B6",
+        String(AppTheme.accent).toUpperCase(), "#3498DB", "#2ECC71", "#E74C3C", "#9B59B6",
         "#F39C12", "#1ABC9C", "#E67E22", "#16A085", "#D35400"
     ]
 

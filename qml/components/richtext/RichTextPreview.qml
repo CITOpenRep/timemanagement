@@ -4,6 +4,7 @@ import QtQuick.LocalStorage 2.7 as Sql
 import "js/html-sanitizer.js" as HtmlSanitizer
 import "../../../models/global.js" as Global
 import "../system"
+import ".."
 
 Rectangle {
     id: root
@@ -397,7 +398,7 @@ Rectangle {
                 textFormat: useRichText ? Text.RichText : Text.PlainText
 
                 readOnly: is_read_only || root.listening || root.processing
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black"
+                color: AppTheme.textPrimary
                 wrapMode: Text.WordWrap
                 font.pixelSize: units.gu(2)
 
@@ -437,7 +438,7 @@ Rectangle {
                     color: "transparent"
                     radius: units.gu(0.5)
                     border.width: parent.activeFocus ? units.gu(0.2) : units.gu(0.1)
-                    border.color: parent.activeFocus ? LomiriColors.orange : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#d3d1d1" : "#999")
+                    border.color: parent.activeFocus ? AppTheme.accent : AppTheme.borderColor
                     // z: -1
                 }
 
@@ -459,7 +460,7 @@ Rectangle {
                         width: units.gu(3)
                         height: units.gu(3)
                         radius: units.gu(.5)
-                        color: root.listening ? LomiriColors.red : LomiriColors.orange
+                        color: root.listening ? AppTheme.danger : AppTheme.accent
                         
                         Icon {
                             id: voiceIcon
@@ -506,7 +507,7 @@ Rectangle {
                         width: units.gu(3)
                         height: units.gu(3)
                         radius: units.gu(.5)
-                        color: (root.listening || root.processing) ? LomiriColors.ash : LomiriColors.orange
+                        color: (root.listening || root.processing) ? LomiriColors.ash : AppTheme.accent
                         opacity: (root.listening || root.processing) ? 0.5 : 1.0
                         
                         Image {
