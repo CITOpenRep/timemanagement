@@ -308,5 +308,65 @@ Item {
                 compare(fq.rows.item(0).status, "pending");
             });
         }
+
+        function test_task_assignees_and_activity_draft_and_noop_save() {
+            seedRemoteAccount();
+            var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
+            var taskId = 0;
+
+            db.transaction(function(tx) {
+                tx.executeSql("INSERT INTO ir_model_app (account_id, name, technical_name, odoo_record_id) VALUES (777, 'Task', 'project.task', 101)");
+                tx.executeSql(
+                    "INSERT INTO project_task_app (account_id, name, project_id, parent_id, initial_planned_hours, priority, description, user_id, sub_project_id, start_date, end_date, deadline, state, personal_stage, odoo_record_id, status) " +
+                    "VALUES (777, 'Existing Task', 10, 0, 2.0, '1', 'Desc', '5', 0, '', '', '', 1, NULL, 555, '')"
+                );
+                taskId = tx.executeSql("SELECT last_insert_rowid() as id").rows.item(0).id;
+            });
+
+            // 1. No-op save on synced task should preserve clean status and skip enqueue
+            var noopRes = TaskModel.saveOrUpdateTask({
+                record_id: taskId,
+                accountId: 777,
+                name: "Existing Task",
+                projectId: 10,
+                parentId: 0,
+                plannedHours: 2.0,
+                priority: "1",
+                description: "Desc",
+                assigneeUserId: "5",
+                subProjectId: 0,
+                startDate: "",
+                endDate: "",
+                deadline: "",
+                stageOdooRecordId: 1,
+                personalStageOdooRecordId: null,
+                status: "updated"
+            });
+            verify(noopRes.success);
+            compare(TaskModel.getTaskDetails(taskId).status, "");
+
+            // 2. setTaskAssignees marks updated and enqueues dirtyFields=["user_id"]
+            var assignRes = TaskModel.setTaskAssignees(taskId, 777, [{ id: 5 }, { id: 8 }]);
+            verify(assignRes.success);
+            compare(TaskModel.getTaskDetails(taskId).status, "updated");
+            db.transaction(function(tx) {
+                var q = tx.executeSql("SELECT dirty_fields FROM sync_queue WHERE model_name = 'project.task' AND local_id = ?", [taskId]);
+                compare(q.rows.length, 1);
+                var parsed = JSON.parse(q.rows.item(0).dirty_fields);
+                var fields = Array.isArray(parsed) ? parsed : parsed.fields;
+                compare(fields[0], "user_id");
+            });
+
+            // 3. createActivityFromProjectOrTask creates draft with ir.model resId and does not queue until saved
+            var actCreate = ActivityModel.createActivityFromProjectOrTask(false, 777, 555);
+            verify(actCreate.success);
+            var draftAct = ActivityModel.getActivityById(actCreate.record_id, 777);
+            compare(draftAct.status, "draft");
+            compare(draftAct.resId, 101);
+            db.transaction(function(tx) {
+                var q2 = tx.executeSql("SELECT id FROM sync_queue WHERE model_name = 'mail.activity' AND local_id = ?", [actCreate.record_id]);
+                compare(q2.rows.length, 0);
+            });
+        }
     }
 }

@@ -212,10 +212,15 @@ Page {
     }
 
     function executeDeleteTimesheet(timesheetId) {
+        var tsDetails = Model.getTimeSheetDetails(timesheetId);
         var result = Model.markTimesheetAsDeleted(timesheetId);
         if (!result.success) {
             notifPopup.open("Error", result.message, "error");
         } else {
+            var acctId = tsDetails ? (tsDetails.instance_id || tsDetails.account_id || 0) : 0;
+            if (acctId > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
+                mainView.triggerDebouncedSync(acctId, "account.analytic.line", timesheetId);
+            }
             notifPopup.open("Deleted", result.message, "success");
             fetch_timesheets_list();
         }

@@ -784,9 +784,10 @@ Page {
             draftHandler.updateOriginalData(newBaseline);
             
             isReadOnly = true;
+            accountid = updateData.account_id;
             notifPopup.open("Saved", "Project Update has been saved successfully", "success");
-            if (accountid > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
-                mainView.triggerDebouncedSync(accountid);
+            if (updateData.account_id > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
+                mainView.triggerDebouncedSync(updateData.account_id, "project.update", recordid);
             }
         }
     }

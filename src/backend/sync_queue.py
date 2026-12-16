@@ -342,8 +342,8 @@ def _backfill_parent_odoo_id(conn, account_id, parent_model, local_id, new_odoo_
             (new_odoo_id, account_id, local_id),
         )
         cur.execute(
-            "UPDATE mail_activity_app SET task_id = ?, link_id = ?, resId = ? WHERE account_id = ? AND resModel = 'project.task' AND (link_id = ? OR task_id = ?) AND odoo_record_id IS NULL",
-            (new_odoo_id, new_odoo_id, new_odoo_id, account_id, local_id, local_id),
+            "UPDATE mail_activity_app SET task_id = ?, link_id = ? WHERE account_id = ? AND resModel = 'project.task' AND (link_id = ? OR task_id = ?) AND odoo_record_id IS NULL",
+            (new_odoo_id, new_odoo_id, account_id, local_id, local_id),
         )
         cur.execute(
             "UPDATE account_analytic_line_app SET task_id = ? WHERE account_id = ? AND task_id = ? AND odoo_record_id IS NULL",
@@ -375,8 +375,8 @@ def _backfill_parent_odoo_id(conn, account_id, parent_model, local_id, new_odoo_
             (new_odoo_id, account_id, local_id),
         )
         cur.execute(
-            "UPDATE mail_activity_app SET project_id = ?, link_id = ?, resId = ? WHERE account_id = ? AND resModel = 'project.project' AND (link_id = ? OR project_id = ?) AND odoo_record_id IS NULL",
-            (new_odoo_id, new_odoo_id, new_odoo_id, account_id, local_id, local_id),
+            "UPDATE mail_activity_app SET project_id = ?, link_id = ? WHERE account_id = ? AND resModel = 'project.project' AND (link_id = ? OR project_id = ?) AND odoo_record_id IS NULL",
+            (new_odoo_id, new_odoo_id, account_id, local_id, local_id),
         )
         cur.execute(
             "UPDATE account_analytic_line_app SET project_id = ? WHERE account_id = ? AND project_id = ? AND odoo_record_id IS NULL",

@@ -1074,7 +1074,12 @@ def push_record_to_odoo(
             # Handle favorites sync for project.project (is_favorite is computed in Odoo)
             if model_name == "project.project":
                 if dirty_fields is None or "favorites" in dirty_fields or "is_favorite" in dirty_fields:
-                    sync_project_favorite(client, record, record.get("db_path", "app_settings.db"))
+                    fav_ok = sync_project_favorite(client, record, record.get("db_path", "app_settings.db"))
+                    if not fav_ok:
+                        if sync_context is not None:
+                            sync_context["status"] = "error"
+                            sync_context["error"] = "Failed to sync project favorite status"
+                        return None
 
             return record["odoo_record_id"]
 
@@ -1093,7 +1098,7 @@ def push_record_to_odoo(
             return None
 
     else:
-        SKIP_FIELDS = {"last_update_status", "is_favorite", "create_uid"}  # is_favorite is computed; create_uid is server-managed
+        SKIP_FIELDS = {"last_update_status", "is_favorite", "create_uid", "write_date", "id", "remaining_hours"}
 
         odoo_data = {}
         for odoo_field, sqlite_field in field_map.items():
@@ -1181,6 +1186,11 @@ def push_record_to_odoo(
             new_id = client.call(model_name, "create", [odoo_data])
             display_name = get_record_display_name(record, model_name)
             log.info(f"[CREATE] {model_name}: {display_name} created successfully (new odoo_id={new_id})")
+
+            if model_name == "project.project" and record.get("favorites"):
+                fav_record = dict(record)
+                fav_record["odoo_record_id"] = new_id
+                sync_project_favorite(client, fav_record, record.get("db_path", "app_settings.db"))
 
             if sync_context is None:
                 # Atomic status reset: only clear if status is still 'updated' to prevent race conditions

@@ -523,9 +523,12 @@ Page {
                 notifPopup.open("Error", "Unable to Save the Task", "error");
                 return false;
             } else {
-                if (recordid === 0 && result.taskId && tempAttachmentId !== 0) {
-                    var accIdToLink = ids.account_id !== null && ids.account_id !== undefined ? ids.account_id : 0;
-                    Task.updateAttachmentResourceId("project.task", tempAttachmentId, result.taskId, accIdToLink);
+                if (recordid === 0 && result.taskId) {
+                    if (tempAttachmentId !== 0) {
+                        var accIdToLink = ids.account_id !== null && ids.account_id !== undefined ? ids.account_id : 0;
+                        Task.updateAttachmentResourceId("project.task", tempAttachmentId, result.taskId, accIdToLink);
+                    }
+                    recordid = result.taskId;
                 }
                 notifPopup.open("Saved", "Task has been saved successfully", "success");
 
@@ -546,8 +549,9 @@ Page {
                     mainView.taskDataChanged();
                 }
 
-                if (saveData.account_id > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
-                    mainView.triggerDebouncedSync(saveData.account_id);
+                var savedTaskId = result.taskId || recordid;
+                if (saveData.accountId > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
+                    mainView.triggerDebouncedSync(saveData.accountId, "project.task", savedTaskId);
                 }
 
                 // Navigate back to list view after successful save (unless skipNavigation is true)
@@ -622,7 +626,7 @@ Page {
             }
 
             if (currentTask.account_id > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
-                mainView.triggerDebouncedSync(currentTask.account_id);
+                mainView.triggerDebouncedSync(currentTask.account_id, "project.task", currentTask.id);
             }
 
             notifPopup.open("Success", "Task stage changed to: " + stageName, "success");
@@ -654,7 +658,7 @@ Page {
             }
 
             if (currentTask.account_id > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
-                mainView.triggerDebouncedSync(currentTask.account_id);
+                mainView.triggerDebouncedSync(currentTask.account_id, "project.task", currentTask.id);
             }
 
             var message = personalStageOdooRecordId === null ? "Personal stage cleared" : "Personal stage changed to: " + personalStageName;

@@ -706,11 +706,30 @@ function saveActivityData(data, recordId) {
             var parsedDueDate = Utils.extractDate(data.updatedDate);
             if (recordId > 0) {
                 var oldRs = tx.executeSql(
-                    `SELECT account_id, activity_type_id, summary, user_id, due_date, notes, resModel, resId, task_id, project_id, link_id, state, odoo_record_id
+                    `SELECT account_id, activity_type_id, summary, user_id, due_date, notes, resModel, resId, task_id, project_id, link_id, state, odoo_record_id, status
                      FROM mail_activity_app WHERE id = ? LIMIT 1`,
                     [recordId]
                 );
                 var oldRow = oldRs.rows.length > 0 ? oldRs.rows.item(0) : null;
+
+                var dirtyFields = null;
+                if (oldRow && oldRow.odoo_record_id) {
+                    dirtyFields = DBCommon.computeDirtyFields(oldRow, {
+                        activity_type_id: data.updatedActivity,
+                        summary: data.updatedSummary,
+                        user_id: data.updatedUserId,
+                        due_date: parsedDueDate,
+                        notes: data.updatedNote,
+                        resModel: data.resModel,
+                        resId: data.resId,
+                        task_id: data.task_id,
+                        project_id: data.project_id,
+                        link_id: data.link_id,
+                        state: data.state
+                    });
+                }
+                var hasSyncableChanges = !oldRow || !oldRow.odoo_record_id || (dirtyFields && dirtyFields.length > 0);
+                var nextStatus = hasSyncableChanges ? data.status : (oldRow.status || '');
 
                 // UPDATE existing record
                 tx.executeSql(
@@ -744,39 +763,21 @@ function saveActivityData(data, recordId) {
                         data.link_id,
                         data.state,
                         timestamp,
-                        data.status,
+                        nextStatus,
                         recordId
                     ]
                 );
                 savedRecordId = recordId;
-                if (data.updatedAccount > 0 && (data.status === "updated" || data.status === "created")) {
-                    var dirtyFields = null;
-                    if (oldRow && oldRow.odoo_record_id) {
-                        dirtyFields = DBCommon.computeDirtyFields(oldRow, {
-                            activity_type_id: data.updatedActivity,
-                            summary: data.updatedSummary,
-                            user_id: data.updatedUserId,
-                            due_date: parsedDueDate,
-                            notes: data.updatedNote,
-                            resModel: data.resModel,
-                            resId: data.resId,
-                            task_id: data.task_id,
-                            project_id: data.project_id,
-                            link_id: data.link_id,
-                            state: data.state
-                        });
-                    }
-                    if (!oldRow || !oldRow.odoo_record_id || (dirtyFields && dirtyFields.length > 0)) {
-                        DBCommon.enqueueSyncOperation(tx, {
-                            accountId: data.updatedAccount,
-                            modelName: "mail.activity",
-                            tableName: "mail_activity_app",
-                            localId: savedRecordId,
-                            operation: "upsert",
-                            dirtyFields: dirtyFields,
-                            baseValues: oldRow ? DBCommon.rowToObject(oldRow) : null
-                        });
-                    }
+                if (data.updatedAccount > 0 && (nextStatus === "updated" || nextStatus === "created") && hasSyncableChanges) {
+                    DBCommon.enqueueSyncOperation(tx, {
+                        accountId: data.updatedAccount,
+                        modelName: "mail.activity",
+                        tableName: "mail_activity_app",
+                        localId: savedRecordId,
+                        operation: "upsert",
+                        dirtyFields: dirtyFields,
+                        baseValues: oldRow ? DBCommon.rowToObject(oldRow) : null
+                    });
                 }
                 Logger.debug("Activity", "Activity record updated: ID "+ recordId)
             } else {
@@ -851,6 +852,7 @@ function createActivityFromProjectOrTask(isProject, account_id, link_id) {
 
     try {
         var resModel = isProject ? "project.project" : "project.task";
+        var resModelOdooId = Accounts.getOdooModelId(account_id, resModel) || 0;
         var timestamp = Utils.getFormattedTimestampUTC();
         var createDate = timestamp.split(" ")[0];
 
@@ -869,13 +871,13 @@ function createActivityFromProjectOrTask(isProject, account_id, link_id) {
                     createDate,             //
                     "No Notes",               // notes (blank)
                     resModel,
-                    link_id,
+                    resModelOdooId,
                     isProject ? null : link_id,  // task_id if linking to task
                     isProject ? link_id : null,  // project_id if linking to project
                     link_id,
                     "planned",        // default activity state
                     timestamp,
-                    "updated"         // mark for sync (must be 'updated' for sync_to_odoo to pick it up)
+                    "draft"           // stays draft until saved in Activities.qml
                 ]
             );
 

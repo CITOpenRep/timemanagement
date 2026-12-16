@@ -398,7 +398,7 @@ Page {
             'favorites': currentFavorites,
             'color': project_color,
             'stage': (project && project.stage !== undefined) ? project.stage : 0,
-            'status': "updated",
+            'status': (ids.account_id === 0) ? "saved" : "updated",
             'user_id': ids.assignee_id
         };
 
@@ -420,7 +420,7 @@ Page {
                 }
 
                 if (project_data.account_id > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
-                    mainView.triggerDebouncedSync(project_data.account_id);
+                    mainView.triggerDebouncedSync(project_data.account_id, "project.project", recordid);
                 }
 
                 draftHandler.clearDraft();
@@ -1050,7 +1050,7 @@ Page {
             }
 
             if (project.account_id > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
-                mainView.triggerDebouncedSync(project.account_id);
+                mainView.triggerDebouncedSync(project.account_id, "project.project", project.id);
             }
 
             notifPopup.open("Success", "Project stage changed to: " + stageName, "success");

@@ -143,6 +143,9 @@ MainView {
         onMessageReceived: function (evt) {
             if (evt && evt.event === "sync_completed" && evt.payload === true) {
                 mainView.accountDataRefreshRequested(-1);
+            } else if (evt && evt.event === "queue_synced" && evt.payload && evt.payload.pushed > 0) {
+                var syncedAcct = evt.payload.account_id !== undefined ? Number(evt.payload.account_id) : -1;
+                mainView.accountDataRefreshRequested(isNaN(syncedAcct) ? -1 : syncedAcct);
             }
         }
     }

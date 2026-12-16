@@ -719,10 +719,28 @@ function createUpdateProject(project_data, recordid) {
                 }
             } else {
                 var oldProjRs = tx.executeSql(
-                    'SELECT account_id, name, parent_id, planned_start_date, planned_end_date, allocated_hours, favorites, description, color_pallet, stage, user_id, odoo_record_id FROM project_project_app WHERE id = ? LIMIT 1',
+                    'SELECT account_id, name, parent_id, planned_start_date, planned_end_date, allocated_hours, favorites, description, color_pallet, stage, user_id, odoo_record_id, status FROM project_project_app WHERE id = ? LIMIT 1',
                     [recordid]
                 );
                 var oldProjRow = oldProjRs.rows.length > 0 ? oldProjRs.rows.item(0) : null;
+
+                var projDirty = null;
+                if (oldProjRow && oldProjRow.odoo_record_id) {
+                    projDirty = DBCommon.computeDirtyFields(oldProjRow, {
+                        name: project_data.name,
+                        parent_id: project_data.parent_id,
+                        planned_start_date: project_data.planned_start_date,
+                        planned_end_date: project_data.planned_end_date,
+                        allocated_hours: convertedHours,
+                        favorites: project_data.favorites,
+                        description: project_data.description,
+                        color_pallet: project_data.color,
+                        stage: stageValue,
+                        user_id: project_data.user_id || null
+                    });
+                }
+                var projHasChanges = !oldProjRow || !oldProjRow.odoo_record_id || (projDirty && projDirty.length > 0);
+                var nextProjStatus = projHasChanges ? project_data.status : (oldProjRow.status || '');
 
                 tx.executeSql('UPDATE project_project_app SET \
                             account_id = ?, name = ?, parent_id = ?, planned_start_date = ?, planned_end_date = ?, \
@@ -730,35 +748,18 @@ function createUpdateProject(project_data, recordid) {
                             where id = ?',
                     [project_data.account_id, project_data.name, project_data.parent_id,
                     project_data.planned_start_date, project_data.planned_end_date, convertedHours,
-                    project_data.favorites, project_data.description, timestamp, project_data.color, stageValue, project_data.status, project_data.user_id || null, recordid]);
+                    project_data.favorites, project_data.description, timestamp, project_data.color, stageValue, nextProjStatus, project_data.user_id || null, recordid]);
 
-                if (project_data.account_id > 0 && (project_data.status === "updated" || project_data.status === "created")) {
-                    var projDirty = null;
-                    if (oldProjRow && oldProjRow.odoo_record_id) {
-                        projDirty = DBCommon.computeDirtyFields(oldProjRow, {
-                            name: project_data.name,
-                            parent_id: project_data.parent_id,
-                            planned_start_date: project_data.planned_start_date,
-                            planned_end_date: project_data.planned_end_date,
-                            allocated_hours: convertedHours,
-                            favorites: project_data.favorites,
-                            description: project_data.description,
-                            color_pallet: project_data.color,
-                            stage: stageValue,
-                            user_id: project_data.user_id || null
-                        });
-                    }
-                    if (!oldProjRow || !oldProjRow.odoo_record_id || (projDirty && projDirty.length > 0)) {
-                        DBCommon.enqueueSyncOperation(tx, {
-                            accountId: project_data.account_id,
-                            modelName: "project.project",
-                            tableName: "project_project_app",
-                            localId: newRecordId,
-                            operation: "upsert",
-                            dirtyFields: projDirty,
-                            baseValues: oldProjRow ? DBCommon.rowToObject(oldProjRow) : null
-                        });
-                    }
+                if (project_data.account_id > 0 && (nextProjStatus === "updated" || nextProjStatus === "created") && projHasChanges) {
+                    DBCommon.enqueueSyncOperation(tx, {
+                        accountId: project_data.account_id,
+                        modelName: "project.project",
+                        tableName: "project_project_app",
+                        localId: newRecordId,
+                        operation: "upsert",
+                        dirtyFields: projDirty,
+                        baseValues: oldProjRow ? DBCommon.rowToObject(oldProjRow) : null
+                    });
                 }
             }
             messageObj['is_success'] = true;
@@ -829,10 +830,24 @@ function createUpdateSnapShot(update_data, recordid) {
                 messageObj.message = "Project Update created successfully!";
             } else {
                 var oldUpdRs = tx.executeSql(
-                    "SELECT account_id, project_id, name, project_status, progress, description, user_id, odoo_record_id FROM project_update_app WHERE id = ? LIMIT 1",
+                    "SELECT account_id, project_id, name, project_status, progress, description, user_id, odoo_record_id, status FROM project_update_app WHERE id = ? LIMIT 1",
                     [recordid]
                 );
                 var oldUpdRow = oldUpdRs.rows.length > 0 ? oldUpdRs.rows.item(0) : null;
+
+                var updDirty = null;
+                if (oldUpdRow && oldUpdRow.odoo_record_id) {
+                    updDirty = DBCommon.computeDirtyFields(oldUpdRow, {
+                        project_id: update_data.project_id,
+                        name: update_data.name,
+                        project_status: update_data.project_status,
+                        progress: update_data.progress,
+                        description: update_data.description,
+                        user_id: update_data.user_id
+                    });
+                }
+                var updHasChanges = !oldUpdRow || !oldUpdRow.odoo_record_id || (updDirty && updDirty.length > 0);
+                var nextUpdStatus = updHasChanges ? "updated" : (oldUpdRow.status || "");
 
                 // UPDATE existing project update
                 tx.executeSql(
@@ -849,34 +864,21 @@ function createUpdateSnapShot(update_data, recordid) {
                         update_data.description,
                         update_data.user_id,
                         timestamp,    // full timestamp
-                        "updated",    // sync tracking flag
+                        nextUpdStatus,
                         recordid
                     ]
                 );
 
-                if (update_data.account_id > 0) {
-                    var updDirty = null;
-                    if (oldUpdRow && oldUpdRow.odoo_record_id) {
-                        updDirty = DBCommon.computeDirtyFields(oldUpdRow, {
-                            project_id: update_data.project_id,
-                            name: update_data.name,
-                            project_status: update_data.project_status,
-                            progress: update_data.progress,
-                            description: update_data.description,
-                            user_id: update_data.user_id
-                        });
-                    }
-                    if (!oldUpdRow || !oldUpdRow.odoo_record_id || (updDirty && updDirty.length > 0)) {
-                        DBCommon.enqueueSyncOperation(tx, {
-                            accountId: update_data.account_id,
-                            modelName: "project.update",
-                            tableName: "project_update_app",
-                            localId: newRecordId,
-                            operation: "upsert",
-                            dirtyFields: updDirty,
-                            baseValues: oldUpdRow ? DBCommon.rowToObject(oldUpdRow) : null
-                        });
-                    }
+                if (update_data.account_id > 0 && updHasChanges) {
+                    DBCommon.enqueueSyncOperation(tx, {
+                        accountId: update_data.account_id,
+                        modelName: "project.update",
+                        tableName: "project_update_app",
+                        localId: newRecordId,
+                        operation: "upsert",
+                        dirtyFields: updDirty,
+                        baseValues: oldUpdRow ? DBCommon.rowToObject(oldUpdRow) : null
+                    });
                 }
 
                 messageObj.message = "Project Update updated successfully!";

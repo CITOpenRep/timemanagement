@@ -231,6 +231,10 @@ ListItem {
         var result = Task.updateTaskPersonalStage(localId, personalStageOdooRecordId, accountId);
 
         if (result.success) {
+            taskCard.status = (accountId === 0) ? "saved" : "updated";
+            if (accountId > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
+                mainView.triggerDebouncedSync(accountId, "project.task", localId);
+            }
             var message = personalStageOdooRecordId === null ? "Personal stage cleared" : "Personal stage changed to: " + personalStageName;
             notifPopup.open("Success", message, "success");
 
@@ -555,11 +559,16 @@ ListItem {
                                                 // console.log("Priority click - localId:", localId, "typeof newPriority:", typeof newPriority);
 
                                                 // Convert to string like Task Edit Mode does
-                                                var result = Task.setTaskPriority(localId, newPriority.toString(), "updated");
+                                                var targetPriorityStatus = (accountId === 0) ? "saved" : "updated";
+                                                var result = Task.setTaskPriority(localId, newPriority.toString(), targetPriorityStatus);
                                                 //  console.log("setTaskPriority result:", JSON.stringify(result));
 
                                                 if (result.success) {
                                                     taskCard.priority = newPriority;
+                                                    taskCard.status = targetPriorityStatus;
+                                                    if (accountId > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
+                                                        mainView.triggerDebouncedSync(accountId, "project.task", localId);
+                                                    }
 
                                                     // Emit signal to notify parent components that task was updated
                                                     taskUpdated(localId);
