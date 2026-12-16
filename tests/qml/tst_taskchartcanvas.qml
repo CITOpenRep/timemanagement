@@ -2,6 +2,7 @@ import QtQuick 2.7
 import QtTest 1.0
 import Lomiri.Components 1.3
 import "../../qml/features/dashboard/components"
+import "../../qml/components"
 
 MainView {
     id: testRoot
@@ -56,7 +57,7 @@ MainView {
 
         function test_barColorsPalette() {
             var colors = testCanvas.barColors;
-            verify(colors.indexOf("#E95420") !== -1);
+            verify(colors.indexOf(String(AppTheme.accent).toUpperCase()) !== -1);
             verify(colors.indexOf("#3498DB") !== -1);
             verify(colors.indexOf("#2ECC71") !== -1);
         }

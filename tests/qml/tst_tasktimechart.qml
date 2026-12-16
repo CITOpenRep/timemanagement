@@ -2,6 +2,7 @@ import QtQuick 2.7
 import QtTest 1.0
 import Lomiri.Components 1.3
 import "../../qml/features/dashboard/charts"
+import "../../qml/components"
 
 MainView {
     id: testRoot
@@ -153,7 +154,7 @@ MainView {
         }
 
         function test_activeAccentColor() {
-            compare(testChart.activeAccent, "#e95420");
+            verify(Qt.colorEqual(testChart.activeAccent, AppTheme.accent));
 
             testChart.openProject({ id: "p1", name: "Custom", totalHours: 5, colour: "#2ecc71" });
             compare(testChart.activeAccent, "#2ecc71");

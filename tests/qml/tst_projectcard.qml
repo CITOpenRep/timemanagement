@@ -2,6 +2,7 @@ import QtQuick 2.7
 import QtTest 1.0
 import Lomiri.Components 1.3
 import "../../qml/features/dashboard/components"
+import "../../qml/components"
 
 MainView {
     id: testRoot
@@ -59,7 +60,7 @@ MainView {
                 name: "White Theme Project",
                 colour: "#FFFFFF"
             };
-            compare(testCard.projectColor, "#e95420");
+            verify(Qt.colorEqual(testCard.projectColor, AppTheme.accent));
         }
 
         function test_clickedSignalEmission() {

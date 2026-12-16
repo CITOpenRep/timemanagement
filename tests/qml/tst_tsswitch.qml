@@ -2,6 +2,7 @@ import QtQuick 2.7
 import QtTest 1.0
 import Lomiri.Components 1.3
 import "../../qml/components/base"
+import "../../qml/components"
 
 Item {
     id: testRoot
@@ -65,7 +66,7 @@ Item {
             testSwitch.interactive = true;
             testSwitch.width = units.gu(4.2);
             testSwitch.height = units.gu(2.1);
-            testSwitch.checkedColor = Qt.darker(LomiriColors.orange, 1.35);
+            testSwitch.checkedColor = Qt.darker(AppTheme.accent, 1.35);
             testSwitch.uncheckedColor = "#35ffffff";
             testSwitch.thumbColor = "white";
             testSwitch.checkedBorderColor = "transparent";
@@ -87,7 +88,7 @@ Item {
             compare(testSwitch.implicitWidth, units.gu(4.2));
             compare(testSwitch.implicitHeight, units.gu(2.1));
             compare(testSwitch.opacity, 1.0);
-            compare(testSwitch.checkedColor, Qt.darker(LomiriColors.orange, 1.35));
+            compare(testSwitch.checkedColor, Qt.darker(AppTheme.accent, 1.35));
             compare(testSwitch.borderWidth, units.dp(1));
             compare(testSwitch.borderColor, testSwitch.uncheckedBorderColor);
         }

@@ -29,10 +29,10 @@ Text {
     }
 
     readonly property color quadrantColor: ({
-            "Do": AppTheme.quadrantQ1,
-            "Plan": AppTheme.quadrantQ2,
-            "Delegate": AppTheme.quadrantQ3,
-            "Delete": AppTheme.quadrantQ4
+            "Do": AppTheme.quadrantQ1Label,
+            "Plan": AppTheme.quadrantQ2Label,
+            "Delegate": AppTheme.quadrantQ3Label,
+            "Delete": AppTheme.quadrantQ4Label
         })[normalizedKey] || "#AAAAAA"
 
     text: quadrantKey

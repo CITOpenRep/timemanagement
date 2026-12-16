@@ -7,11 +7,12 @@ QtObject {
 
     readonly property bool isDark: Theme.name === "Ubuntu.Components.Themes.SuruDark"
 
-    property string activeScheme: "ubuntu"
+    property string activeScheme: "ocean_teal"
 
     readonly property var schemes: ({
         "ubuntu": {
             "accent": "#E95420",
+            "accentDark": "#E95420",
             "accentPressed": "#C94618",
             "accentDarkPressed": "#D3481B",
             "accentHover": "#D3481B",
@@ -20,14 +21,59 @@ QtObject {
             "headerLightDivider": "#C94618",
             "headerDarkBg": "#E95420",
             "headerDarkFg": "#FFFFFF",
-            "headerDarkDivider": "#C94618"
+            "headerDarkDivider": "#C94618",
+            "quadrantQ1": "#E53935",
+            "quadrantQ2": "#1E88E5",
+            "quadrantQ3": "#43A047",
+            "quadrantQ4": "#757575",
+            "quadrantQ1Fg": "#FFFFFF",
+            "quadrantQ2Fg": "#FFFFFF",
+            "quadrantQ3Fg": "#FFFFFF",
+            "quadrantQ4Fg": "#FFFFFF",
+            "quadrantQ1Label": "#E53935",
+            "quadrantQ2Label": "#1E88E5",
+            "quadrantQ3Label": "#43A047",
+            "quadrantQ4Label": "#757575",
+            "quadrantQ1DarkLabel": "#E53935",
+            "quadrantQ2DarkLabel": "#1E88E5",
+            "quadrantQ3DarkLabel": "#43A047",
+            "quadrantQ4DarkLabel": "#757575"
+        },
+        "ocean_teal": {
+            "accent": "#0E6F90",
+            "accentDark": "#0E94BA",
+            "accentPressed": "#09526B",
+            "accentDarkPressed": "#0B7898",
+            "accentHover": "#0B5E7A",
+            "headerLightBg": "#0E6F90",
+            "headerLightFg": "#FFFFFF",
+            "headerLightDivider": "#09526B",
+            "headerDarkBg": "#0B4F68",
+            "headerDarkFg": "#FFFFFF",
+            "headerDarkDivider": "#07394C",
+            "quadrantQ1": "#0E6F90",
+            "quadrantQ2": "#06AED4",
+            "quadrantQ3": "#67E3F9",
+            "quadrantQ4": "#CFF9FE",
+            "quadrantQ1Fg": "#FFFFFF",
+            "quadrantQ2Fg": "#FFFFFF",
+            "quadrantQ3Fg": "#155B75",
+            "quadrantQ4Fg": "#155B75",
+            "quadrantQ1Label": "#0E6F90",
+            "quadrantQ2Label": "#0587A8",
+            "quadrantQ3Label": "#155B75",
+            "quadrantQ4Label": "#4E7484",
+            "quadrantQ1DarkLabel": "#38C6E4",
+            "quadrantQ2DarkLabel": "#5CD6EE",
+            "quadrantQ3DarkLabel": "#8BE9FA",
+            "quadrantQ4DarkLabel": "#9BB8C2"
         }
     })
 
-    readonly property var _scheme: schemes[activeScheme] || schemes["ubuntu"]
+    readonly property var _scheme: schemes[activeScheme] || schemes["ocean_teal"]
 
     // Brand & interactive accent tokens
-    readonly property color accent: _scheme.accent
+    readonly property color accent: isDark ? _scheme.accentDark : _scheme.accent
     readonly property color accentPressed: isDark ? _scheme.accentDarkPressed : _scheme.accentPressed
     readonly property color accentHover: _scheme.accentHover
     readonly property color accentSoft: isDark ? Qt.rgba(accent.r, accent.g, accent.b, 0.20)
@@ -86,10 +132,18 @@ QtObject {
                                            : Qt.rgba(info.r, info.g, info.b, 0.10)
 
     // Task priority quadrants
-    readonly property color quadrantQ1: "#E53935"
-    readonly property color quadrantQ2: "#1E88E5"
-    readonly property color quadrantQ3: "#43A047"
-    readonly property color quadrantQ4: "#757575"
+    readonly property color quadrantQ1: _scheme.quadrantQ1
+    readonly property color quadrantQ2: _scheme.quadrantQ2
+    readonly property color quadrantQ3: _scheme.quadrantQ3
+    readonly property color quadrantQ4: _scheme.quadrantQ4
+    readonly property color quadrantQ1Fg: _scheme.quadrantQ1Fg
+    readonly property color quadrantQ2Fg: _scheme.quadrantQ2Fg
+    readonly property color quadrantQ3Fg: _scheme.quadrantQ3Fg
+    readonly property color quadrantQ4Fg: _scheme.quadrantQ4Fg
+    readonly property color quadrantQ1Label: isDark ? _scheme.quadrantQ1DarkLabel : _scheme.quadrantQ1Label
+    readonly property color quadrantQ2Label: isDark ? _scheme.quadrantQ2DarkLabel : _scheme.quadrantQ2Label
+    readonly property color quadrantQ3Label: isDark ? _scheme.quadrantQ3DarkLabel : _scheme.quadrantQ3Label
+    readonly property color quadrantQ4Label: isDark ? _scheme.quadrantQ4DarkLabel : _scheme.quadrantQ4Label
 
     function setScheme(name) {
         if (schemes.hasOwnProperty(name))
