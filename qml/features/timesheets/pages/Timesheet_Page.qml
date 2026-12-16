@@ -103,13 +103,6 @@ Page {
             title: timesheetsheader.title
             subtitle: filterPanel.summaryText
             showNormalSubtitle: filterPanel.summaryText !== ""
-
-            MouseArea {
-                objectName: "timesheetHeaderSubtitleTapArea"
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: filterPanel.expanded = !filterPanel.expanded
-            }
         }
         StyleHints {
             foregroundColor: "white"
