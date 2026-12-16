@@ -37,7 +37,11 @@ QtObject {
             "quadrantQ1DarkLabel": "#E53935",
             "quadrantQ2DarkLabel": "#1E88E5",
             "quadrantQ3DarkLabel": "#43A047",
-            "quadrantQ4DarkLabel": "#757575"
+            "quadrantQ4DarkLabel": "#757575",
+            "chartPalette": [
+                "#E95420", "#3498DB", "#2ECC71", "#E74C3C", "#9B59B6",
+                "#F39C12", "#1ABC9C", "#E67E22", "#16A085", "#D35400"
+            ]
         },
         "ocean_teal": {
             "accent": "#0E6F90",
@@ -66,7 +70,11 @@ QtObject {
             "quadrantQ1DarkLabel": "#38C6E4",
             "quadrantQ2DarkLabel": "#5CD6EE",
             "quadrantQ3DarkLabel": "#8BE9FA",
-            "quadrantQ4DarkLabel": "#9BB8C2"
+            "quadrantQ4DarkLabel": "#9BB8C2",
+            "chartPalette": [
+                "#0E6F90", "#06AED4", "#67E3F9", "#155B75", "#0284C7",
+                "#22D3EE", "#0D9488", "#38BDF8", "#0369A1", "#99F6E4"
+            ]
         }
     })
 
@@ -144,6 +152,7 @@ QtObject {
     readonly property color quadrantQ2Label: isDark ? _scheme.quadrantQ2DarkLabel : _scheme.quadrantQ2Label
     readonly property color quadrantQ3Label: isDark ? _scheme.quadrantQ3DarkLabel : _scheme.quadrantQ3Label
     readonly property color quadrantQ4Label: isDark ? _scheme.quadrantQ4DarkLabel : _scheme.quadrantQ4Label
+    readonly property var chartPalette: _scheme.chartPalette
 
     function setScheme(name) {
         if (schemes.hasOwnProperty(name))

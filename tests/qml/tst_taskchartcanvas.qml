@@ -57,9 +57,8 @@ MainView {
 
         function test_barColorsPalette() {
             var colors = testCanvas.barColors;
+            verify(colors.length >= 3);
             verify(colors.indexOf(String(AppTheme.accent).toUpperCase()) !== -1);
-            verify(colors.indexOf("#3498DB") !== -1);
-            verify(colors.indexOf("#2ECC71") !== -1);
         }
 
         function test_taskSelectedSignalEmission() {

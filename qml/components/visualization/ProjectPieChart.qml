@@ -231,7 +231,7 @@ Item {
         }, 0) + otherTotal;
 
         // 🎨 Vibrant color palette
-        var colors = ["#F94144", "#F3722C", "#F8961E", "#F9844A", "#F9C74F", "#90BE6D", "#43AA8B", "#577590", "#277DA1", "#8E44AD"];
+        var colors = AppTheme.chartPalette;
 
         for (var i = 0; i < topProjects.length; i++) {
             var item = topProjects[i];

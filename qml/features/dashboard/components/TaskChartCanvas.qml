@@ -16,10 +16,7 @@ Item {
 
     readonly property bool isDark: AppTheme.isDark
     // Vibrant color palette for bars
-    readonly property var barColors: [
-        String(AppTheme.accent).toUpperCase(), "#3498DB", "#2ECC71", "#E74C3C", "#9B59B6",
-        "#F39C12", "#1ABC9C", "#E67E22", "#16A085", "#D35400"
-    ]
+    readonly property var barColors: AppTheme.chartPalette
 
     property real maxHours: ChartUtils.maxTaskHours(root.tasksData) > 0 ? ChartUtils.maxTaskHours(root.tasksData) : 1
 

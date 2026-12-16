@@ -93,7 +93,7 @@ Item {
                 var barSet = mySeries.append(proj.name, values);
                 if (barSet) {
                     var stageName = proj.stage_name ? proj.stage_name.toLowerCase() : "";
-                    var barColor = LomiriColors.blue;
+                    var barColor = AppTheme.accent;
                     
                     if (stageName.indexOf("done") !== -1 || stageName.indexOf("completed") !== -1) {
                         barColor = "#388E3C"; // Green
