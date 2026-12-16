@@ -31,14 +31,16 @@ import "../../../../models/timer_service.js" as TimerService
 import "../../../../models/timesheet.js" as Timesheet
 import "../../../components"
 
-ListItem {
+SwipeListItem {
     id: timesheetItem
-    height: rowContent.implicitHeight + units.gu(3.6) + (divider.visible ? divider.height : 0)
+    height: rowContent.implicitHeight + units.gu(3.6) + (showDivider ? divider.height : 0)
     color: timer_on
         ? Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, 0.08)
         : "transparent"
     highlightColor: Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, 0.14)
-    divider.visible: true
+    showDivider: true
+    triggerActionOnMouseRelease: true
+    showActionHighlight: true
 
     property string name: ""
     property string project: ""
@@ -229,60 +231,59 @@ ListItem {
         onTimerResumed: syncTimerState()
     }
 
-    leadingActions: ListItemActions {
-        actions: [
-            Action {
-                iconName: "delete"
-                onTriggered: deleteRequested(recordId)
-            }
-        ]
+    leftSideAction: Action {
+        id: deleteAction
+        iconName: "delete"
+        text: i18n.dtr("ubtms", "Delete")
+        onTriggered: deleteRequested(recordId)
     }
 
-    trailingActions: ListItemActions {
-        actions: [
-            Action {
-                iconName: "edit"
-                onTriggered: editRequested(recordId)
-            },
-            Action {
-                id: playpauseaction
-                iconSource: {
-                    if (timesheetItem.timer_on && !timesheetItem.timer_paused) {
-                        return "../../../images/pause.png";
-                    }
-                    if (recordId === TimerService.getActiveTimesheetId() && TimerService.isRunning() && !TimerService.isPaused()) {
-                        return "../../../images/pause.png";
-                    }
-                    return "../../../images/play.png";
-                }
-                visible: recordId > 0
-                text: i18n.dtr("ubtms", "update Timesheet")
-                onTriggered: {
-                    play_pause_workflow();
-                }
-            },
-            Action {
-                id: startstopaction
-                iconSource: "../../../images/stop.png"
-                visible: timesheetItem.timer_on || ((recordId === TimerService.getActiveTimesheetId()) && (TimerService.isRunning()))
-                text: i18n.dtr("ubtms", "update Timesheet")
-                onTriggered: {
-                    stop_workflow();
-                }
-            },
-            Action {
-                id: readyAction
-                visible: !timesheetItem.timer_on && (recordId !== TimerService.getActiveTimesheetId()) && status !== "saved" && status !== "updated" && status !== "synced" && (accountId > 0 || (accountId < 0 && instance !== "Local" && instance !== "local"))
-                iconName: "tick"
-                text: i18n.dtr("ubtms", "Mark Ready for Sync")
-                onTriggered: {
-                    save_workflow();
-                }
-            }
-        ]
+    Action {
+        id: editAction
+        iconName: "edit"
+        text: i18n.dtr("ubtms", "Edit")
+        onTriggered: editRequested(recordId)
     }
 
-    clip: true
+    Action {
+        id: playpauseaction
+        iconSource: {
+            if (timesheetItem.timer_on && !timesheetItem.timer_paused) {
+                return Qt.resolvedUrl("../../../images/pause.png");
+            }
+            if (recordId === TimerService.getActiveTimesheetId() && TimerService.isRunning() && !TimerService.isPaused()) {
+                return Qt.resolvedUrl("../../../images/pause.png");
+            }
+            return Qt.resolvedUrl("../../../images/play.png");
+        }
+        visible: recordId > 0
+        text: i18n.dtr("ubtms", "update Timesheet")
+        onTriggered: {
+            play_pause_workflow();
+        }
+    }
+
+    Action {
+        id: startstopaction
+        iconSource: Qt.resolvedUrl("../../../images/stop.png")
+        visible: timesheetItem.timer_on || ((recordId === TimerService.getActiveTimesheetId()) && (TimerService.isRunning()))
+        text: i18n.dtr("ubtms", "update Timesheet")
+        onTriggered: {
+            stop_workflow();
+        }
+    }
+
+    Action {
+        id: readyAction
+        visible: !timesheetItem.timer_on && (recordId !== TimerService.getActiveTimesheetId()) && status !== "saved" && status !== "updated" && status !== "synced" && (accountId > 0 || (accountId < 0 && instance !== "Local" && instance !== "local"))
+        iconName: "tick"
+        text: i18n.dtr("ubtms", "Mark Ready for Sync")
+        onTriggered: {
+            save_workflow();
+        }
+    }
+
+    rightSideActions: [editAction, playpauseaction, startstopaction, readyAction]
 
     Rectangle {
         id: coloripalletwidget
@@ -293,7 +294,7 @@ ListItem {
         anchors.top: parent.top
         anchors.topMargin: units.gu(1.8)
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: (divider.visible ? divider.height : 0) + units.gu(1.8)
+        anchors.bottomMargin: (timesheetItem.showDivider ? timesheetItem.divider.height : 0) + units.gu(1.8)
         width: units.dp(3.5)
         radius: units.dp(1.75)
         color: timesheetItem.accentColor

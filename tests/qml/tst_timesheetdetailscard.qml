@@ -303,5 +303,26 @@ MainView {
             verify(statusPos.x > badgePos.x + accountBadge.width);
             verify(Math.abs(statusPos.y - badgePos.y) <= units.gu(1));
         }
+
+        function test_dekkoSwipeActionsConfigured() {
+            compare(testCard.triggerActionOnMouseRelease, true);
+            compare(testCard.showActionHighlight, true);
+            verify(testCard.leftSideAction !== null);
+            compare(testCard.leftSideAction.iconName, "delete");
+            verify(testCard.rightSideActions.length >= 4);
+
+            testCard.recordId = 101;
+            testCard.accountId = 2;
+            testCard.status = "draft";
+            testCard.timer_on = false;
+            compare(testCard._visibleRightSideActions.length, 3);
+
+            testCard.status = "synced";
+            compare(testCard._visibleRightSideActions.length, 2);
+
+            testCard.leftSideAction.trigger();
+            compare(deleteRequestedSpy.count, 1);
+            compare(deleteRequestedSpy.signalArguments[0][0], 101);
+        }
     }
 }

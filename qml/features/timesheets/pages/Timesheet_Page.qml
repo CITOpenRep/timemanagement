@@ -24,6 +24,7 @@
 import QtQuick 2.7
 import QtQuick.Controls 2.2
 import Lomiri.Components 1.3
+import Lomiri.Components.Popups 1.3
 import QtQuick.Window 2.2
 import Ubuntu.Components 1.3 as Ubuntu
 import QtQuick.LocalStorage 2.7
@@ -201,10 +202,57 @@ Page {
         }
     }
 
+    property int pendingDeleteId: -1
+    property string pendingDeleteTitle: ""
+
     NotificationPopup {
         id: notifPopup
         width: units.gu(80)
         height: units.gu(80)
+    }
+
+    function executeDeleteTimesheet(timesheetId) {
+        var result = Model.markTimesheetAsDeleted(timesheetId);
+        if (!result.success) {
+            notifPopup.open("Error", result.message, "error");
+        } else {
+            notifPopup.open("Deleted", result.message, "success");
+            fetch_timesheets_list();
+        }
+    }
+
+    Component {
+        id: deleteConfirmationDialogComponent
+        Dialog {
+            id: deleteConfirmDialog
+            title: i18n.dtr("ubtms", "Delete Timesheet")
+            text: timesheets.pendingDeleteTitle !== ""
+                ? i18n.dtr("ubtms", "Are you sure you want to delete \"%1\"?").arg(timesheets.pendingDeleteTitle)
+                : i18n.dtr("ubtms", "Are you sure you want to delete this timesheet?")
+
+            Button {
+                text: i18n.dtr("ubtms", "Cancel")
+                onClicked: {
+                    timesheets.pendingDeleteId = -1;
+                    timesheets.pendingDeleteTitle = "";
+                    PopupUtils.close(deleteConfirmDialog);
+                }
+            }
+
+            Button {
+                text: i18n.dtr("ubtms", "Delete")
+                color: LomiriColors.red
+                onClicked: {
+                    var targetId = timesheets.pendingDeleteId;
+                    timesheets.pendingDeleteId = -1;
+                    timesheets.pendingDeleteTitle = "";
+                    PopupUtils.close(deleteConfirmDialog);
+                    if (targetId > 0) {
+                        timesheets.executeDeleteTimesheet(targetId);
+                    }
+                }
+            }
+        }
     }
 
     // Add ListHeader filter here
@@ -719,13 +767,9 @@ Page {
                             });
                         }
                         onDeleteRequested: {
-                            var result = Model.markTimesheetAsDeleted(model.id);
-                            if (!result.success) {
-                                notifPopup.open("Error", result.message, "error");
-                            } else {
-                                notifPopup.open("Deleted", result.message, "success");
-                                fetch_timesheets_list();
-                            }
+                            timesheets.pendingDeleteId = model.id;
+                            timesheets.pendingDeleteTitle = model.name || i18n.dtr("ubtms", "No Description");
+                            PopupUtils.open(deleteConfirmationDialogComponent, timesheets);
                         }
                         onRefresh: {
                             fetch_timesheets_list();
