@@ -195,9 +195,10 @@ MainView {
             tryCompare(mainItem, "x", 0, 1500);
         }
 
-        function test_fullRightToLeftSwipeCancelsActionAndSnapsBack() {
+        function test_fullRightToLeftSwipeKeepsActionsOpenWithoutTriggering() {
             var mainItem = findChildByObjectName(swipeItem, "swipeMainItem");
-            verify(mainItem !== null);
+            var rightActionsView = findChildByObjectName(swipeItem, "swipeRightActionsView");
+            verify(mainItem !== null && rightActionsView !== null);
 
             var startX = swipeItem.width - units.gu(3);
             var y = swipeItem.height / 2;
@@ -206,7 +207,7 @@ MainView {
             mouseMove(swipeItem, startX - units.gu(13.0), y, 10, Qt.LeftButton);
             compare(swipeItem.activeAction, playAction);
 
-            // Continue swiping all the way past the action tray to cancel
+            // Continue swiping all the way past the action tray to cancel auto-trigger
             mouseMove(swipeItem, units.gu(2), y, 10, Qt.LeftButton);
             compare(swipeItem.activeAction, null);
 
@@ -214,8 +215,16 @@ MainView {
             wait(100);
             compare(editSpy.count, 0);
             compare(playSpy.count, 0);
+            var expectedOpenX = -(rightActionsView.width - swipeItem.actionSpacing);
+            tryCompare(mainItem, "x", expectedOpenX, 1500);
+            compare(swipeItem.swipeState, "RightToLeft");
+
+            // Tapping on the row closes the open tray without triggering actions
+            mouseClick(swipeItem, units.gu(4), y);
             tryCompare(mainItem, "x", 0, 1500);
             compare(swipeItem.swipeState, "Normal");
+            compare(editSpy.count, 0);
+            compare(playSpy.count, 0);
         }
     }
 }

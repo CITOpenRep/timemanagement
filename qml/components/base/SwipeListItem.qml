@@ -81,19 +81,14 @@ Item {
 
     function returnToBoundsRTL() {
         var actionFullWidth = actionWidth + actionSpacing;
-        var activationOffset = actionFullWidth * 0.55;
         var xOffset = Math.abs(main.x);
         var count = _visibleRightSideActions.length;
+        var index = count > 0 ? Math.min(Math.floor(xOffset / actionFullWidth), count) : 0;
 
-        // Swiping past all visible actions cancels the gesture and snaps closed.
-        if (count === 0 || xOffset >= activationOffset + count * actionFullWidth) {
-            main.x = 0;
-            return;
-        }
-
-        var index = Math.floor(xOffset / actionFullWidth);
         if (index < 1) {
             main.x = 0;
+        } else if (index === count) {
+            main.x = -(rightActionsView.width - actionSpacing);
         } else {
             main.x = -(actionFullWidth * index);
         }
