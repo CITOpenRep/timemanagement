@@ -226,5 +226,33 @@ MainView {
             compare(editSpy.count, 0);
             compare(playSpy.count, 0);
         }
+
+        function test_fullLeftToRightSwipeKeepsActionOpenWithoutTriggering() {
+            var mainItem = findChildByObjectName(swipeItem, "swipeMainItem");
+            verify(mainItem !== null);
+
+            var startX = units.gu(3);
+            var y = swipeItem.height / 2;
+            mousePress(swipeItem, startX, y, Qt.LeftButton);
+            mouseMove(swipeItem, startX + units.gu(2), y, 10, Qt.LeftButton);
+            mouseMove(swipeItem, startX + units.gu(6.5), y, 10, Qt.LeftButton);
+            compare(swipeItem.leftActionHighlighted, true);
+
+            // Continue swiping all the way past the leading action to cancel auto-trigger
+            mouseMove(swipeItem, swipeItem.width - units.gu(2), y, 10, Qt.LeftButton);
+            compare(swipeItem.leftActionHighlighted, false);
+
+            mouseRelease(swipeItem, swipeItem.width - units.gu(2), y, Qt.LeftButton);
+            wait(100);
+            compare(deleteSpy.count, 0);
+            tryCompare(mainItem, "x", swipeItem.leftActionWidth, 1500);
+            compare(swipeItem.swipeState, "LeftToRight");
+
+            // Tapping on the row closes the open leading action without triggering
+            mouseClick(swipeItem, swipeItem.width - units.gu(4), y);
+            tryCompare(mainItem, "x", 0, 1500);
+            compare(swipeItem.swipeState, "Normal");
+            compare(deleteSpy.count, 0);
+        }
     }
 }

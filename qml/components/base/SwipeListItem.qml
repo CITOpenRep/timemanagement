@@ -52,7 +52,7 @@ Item {
     readonly property real leftThreshold: 0.45
     readonly property real leftTriggerX: leftActionWidth * leftThreshold
     readonly property bool leftActionEnabled: leftSideAction !== null && leftSideAction.visible && leftSideAction.enabled
-    readonly property bool leftActionHighlighted: leftActionEnabled && main.x >= leftTriggerX
+    property bool leftActionHighlighted: false
     readonly property string swipeState: main.x === 0 ? "Normal" : (main.x > 0 ? "LeftToRight" : "RightToLeft")
     readonly property bool swiping: mainItemMoving.running || mouseArea.drag.active
     readonly property bool highlighted: mouseArea.pressed && !mouseArea.drag.active
@@ -135,6 +135,10 @@ Item {
         var activationOffset = actionFullWidth * 0.55;
         var xOffset = Math.abs(main.x);
 
+        root.leftActionHighlighted = root.leftActionEnabled
+            && main.x >= root.leftTriggerX
+            && main.x <= (root.leftActionWidth + root.actionThreshold);
+
         if (main.x < 0 && _visibleRightSideActions.length > 0 && xOffset >= activationOffset) {
             var index = Math.floor((xOffset - activationOffset) / actionFullWidth);
             if (index < _visibleRightSideActions.length) {
@@ -151,6 +155,7 @@ Item {
         main.x = 0;
         root.activeItem = null;
         root.activeAction = null;
+        root.leftActionHighlighted = false;
     }
 
     Component.onCompleted: _syncVisibleActions()
@@ -194,7 +199,7 @@ Item {
             bottomMargin: divider.visible ? divider.height : 0
             right: main.left
         }
-        width: root.leftActionWidth + root.actionThreshold
+        width: Math.max(root.leftActionWidth + root.actionThreshold, main.x)
         visible: root.leftActionEnabled
         color: root.leftActionHighlighted
             ? LomiriColors.red
@@ -419,7 +424,7 @@ Item {
             target: (mouseArea.isLocked || triggerAction.running) ? null : main
             axis: Drag.XAxis
             minimumX: rightActionsView.visible ? -root.width : 0
-            maximumX: leftActionView.visible ? leftActionView.width : 0
+            maximumX: leftActionView.visible ? root.width : 0
             threshold: root.actionThreshold
         }
 
@@ -448,6 +453,7 @@ Item {
                 root.returnToBounds();
                 root.activeAction = null;
                 root.activeItem = null;
+                root.leftActionHighlighted = false;
             }
         }
 
@@ -455,6 +461,7 @@ Item {
             root.returnToBounds();
             root.activeAction = null;
             root.activeItem = null;
+            root.leftActionHighlighted = false;
         }
 
         onClicked: {
