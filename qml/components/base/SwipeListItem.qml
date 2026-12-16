@@ -81,14 +81,19 @@ Item {
 
     function returnToBoundsRTL() {
         var actionFullWidth = actionWidth + actionSpacing;
+        var activationOffset = actionFullWidth * 0.55;
         var xOffset = Math.abs(main.x);
         var count = _visibleRightSideActions.length;
-        var index = count > 0 ? Math.min(Math.floor(xOffset / actionFullWidth), count) : 0;
 
+        // Swiping past all visible actions cancels the gesture and snaps closed.
+        if (count === 0 || xOffset >= activationOffset + count * actionFullWidth) {
+            main.x = 0;
+            return;
+        }
+
+        var index = Math.floor(xOffset / actionFullWidth);
         if (index < 1) {
             main.x = 0;
-        } else if (index === count) {
-            main.x = -(rightActionsView.width - actionSpacing);
         } else {
             main.x = -(actionFullWidth * index);
         }
@@ -136,13 +141,15 @@ Item {
         var xOffset = Math.abs(main.x);
 
         if (main.x < 0 && _visibleRightSideActions.length > 0 && xOffset >= activationOffset) {
-            var index = Math.min(Math.floor((xOffset - activationOffset) / actionFullWidth), _visibleRightSideActions.length - 1);
-            root.activeItem = rightActionsRepeater.itemAt(index);
-            root.activeAction = _visibleRightSideActions[index];
-        } else {
-            root.activeItem = null;
-            root.activeAction = null;
+            var index = Math.floor((xOffset - activationOffset) / actionFullWidth);
+            if (index < _visibleRightSideActions.length) {
+                root.activeItem = rightActionsRepeater.itemAt(index);
+                root.activeAction = _visibleRightSideActions[index];
+                return;
+            }
         }
+        root.activeItem = null;
+        root.activeAction = null;
     }
 
     function resetSwipe() {
@@ -416,7 +423,7 @@ Item {
         drag {
             target: (mouseArea.isLocked || triggerAction.running) ? null : main
             axis: Drag.XAxis
-            minimumX: rightActionsView.visible ? -rightActionsView.width : 0
+            minimumX: rightActionsView.visible ? -root.width : 0
             maximumX: leftActionView.visible ? leftActionView.width : 0
             threshold: root.actionThreshold
         }

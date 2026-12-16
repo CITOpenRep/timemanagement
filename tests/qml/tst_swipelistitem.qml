@@ -194,5 +194,28 @@ MainView {
             compare(deleteSpy.count, 0);
             tryCompare(mainItem, "x", 0, 1500);
         }
+
+        function test_fullRightToLeftSwipeCancelsActionAndSnapsBack() {
+            var mainItem = findChildByObjectName(swipeItem, "swipeMainItem");
+            verify(mainItem !== null);
+
+            var startX = swipeItem.width - units.gu(3);
+            var y = swipeItem.height / 2;
+            mousePress(swipeItem, startX, y, Qt.LeftButton);
+            mouseMove(swipeItem, startX - units.gu(2.5), y, 10, Qt.LeftButton);
+            mouseMove(swipeItem, startX - units.gu(13.0), y, 10, Qt.LeftButton);
+            compare(swipeItem.activeAction, playAction);
+
+            // Continue swiping all the way past the action tray to cancel
+            mouseMove(swipeItem, units.gu(2), y, 10, Qt.LeftButton);
+            compare(swipeItem.activeAction, null);
+
+            mouseRelease(swipeItem, units.gu(2), y, Qt.LeftButton);
+            wait(100);
+            compare(editSpy.count, 0);
+            compare(playSpy.count, 0);
+            tryCompare(mainItem, "x", 0, 1500);
+            compare(swipeItem.swipeState, "Normal");
+        }
     }
 }
