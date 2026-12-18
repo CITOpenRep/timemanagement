@@ -44,11 +44,11 @@ Page {
     property string startupSyncScope: "all"
     property bool _loadingSettings: false
 
-    readonly property bool isDarkTheme: theme.name === "Ubuntu.Components.Themes.SuruDark"
-    readonly property color cardBgColor: isDarkTheme ? "#1a1a1a" : "#ffffff"
-    readonly property color cardBorderColor: isDarkTheme ? "#3a3a3f" : "#dddddd"
-    readonly property color primaryTextColor: isDarkTheme ? "#e0e0e0" : "#333333"
-    readonly property color secondaryTextColor: isDarkTheme ? "#b0b0b0" : "#666666"
+    readonly property bool isDarkTheme: AppTheme.isDark
+    readonly property color cardBgColor: AppTheme.surfaceBg
+    readonly property color cardBorderColor: AppTheme.borderColor
+    readonly property color primaryTextColor: AppTheme.textPrimary
+    readonly property color secondaryTextColor: AppTheme.textSecondary
 
     readonly property var intervalOptions: [
         { id: 5, name: i18n.dtr("ubtms", "5 minutes") },
@@ -206,7 +206,7 @@ Page {
                             anchors.verticalCenter: parent.verticalCenter
                             style: Component {
                                 SwitchStyle {
-                                    checkedBackgroundColor: LomiriColors.orange
+                                    checkedBackgroundColor: AppTheme.accent
                                 }
                             }
                             onClicked: {

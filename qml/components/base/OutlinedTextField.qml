@@ -26,9 +26,9 @@ Item {
         anchors.fill: parent
         anchors.topMargin: units.gu(1)
         radius: units.gu(0.8)
-        border.color: inputField.activeFocus ? LomiriColors.blue : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#555" : "#c0c0c0")
+        border.color: inputField.activeFocus ? AppTheme.accent : AppTheme.borderColor
         border.width: inputField.activeFocus ? 2 : 1
-        color: inputField.readOnly ? (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#252525" : "#f0f0f0") : "transparent"
+        color: inputField.readOnly ? AppTheme.inputBg : "transparent"
         clip: true
 
         TextInput {
@@ -37,7 +37,7 @@ Item {
             anchors.leftMargin: units.gu(1.5)
             anchors.rightMargin: units.gu(1)
             verticalAlignment: TextInput.AlignVCenter
-            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black"
+            color: AppTheme.textPrimary
             font.pixelSize: units.gu(2)
             selectByMouse: true
             
@@ -51,7 +51,7 @@ Item {
             anchors.rightMargin: units.gu(1)
             verticalAlignment: Text.AlignVCenter
             text: root.placeholderText
-            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#777" : "#999"
+            color: AppTheme.textMuted
             font.pixelSize: units.gu(2)
             visible: !inputField.text && !inputField.activeFocus
         }
@@ -68,13 +68,13 @@ Item {
         anchors.verticalCenter: borderRect.top
         
         // Match the background of the card
-        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#1a1a1a" : "white"
+        color: AppTheme.cardBg
         
         Text {
             id: label
             anchors.centerIn: parent
             text: root.labelText
-            color: inputField.activeFocus ? LomiriColors.blue : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#aaa" : "#555")
+            color: inputField.activeFocus ? AppTheme.accent : AppTheme.textSecondary
             font.pixelSize: units.gu(1.3)
         }
     }

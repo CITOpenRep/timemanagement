@@ -66,9 +66,9 @@ Page {
             title: updatesheader.title
         }
         StyleHints {
-            foregroundColor: "white"
-            backgroundColor: LomiriColors.orange
-            dividerColor: LomiriColors.slate
+            foregroundColor: AppTheme.headerFg
+            backgroundColor: AppTheme.headerBg
+            dividerColor: AppTheme.headerDivider
         }
 
         leadingActionBar.actions: [
@@ -395,10 +395,15 @@ Page {
             }
 
             onDeleteRequested: {
-                var result = Project.markProjectUpdateAsDeleted(model.id);
+                var deletedUpdateId = model.id;
+                var deletedAccountId = model.account_id;
+                var result = Project.markProjectUpdateAsDeleted(deletedUpdateId);
                 if (!result.success) {
                     notifPopup.open("Error", result.message, "error");
                 } else {
+                    if (deletedAccountId > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
+                        mainView.triggerDebouncedSync(deletedAccountId, "project.update", deletedUpdateId);
+                    }
                     notifPopup.open("Deleted", result.message, "success");
                     fetchupdates();
                 }

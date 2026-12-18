@@ -2,6 +2,7 @@ import QtQuick 2.7
 import QtTest 1.0
 import Lomiri.Components 1.3
 import "../../qml/components/base"
+import "../../qml/components"
 
 Item {
     id: testRoot
@@ -60,7 +61,7 @@ Item {
 
             var fillRect = findFillRect();
             verify(fillRect !== null, "Fill Rectangle should exist");
-            compare(fillRect.color, LomiriColors.orange);
+            verify(Qt.colorEqual(fillRect.color, AppTheme.accent));
             compare(fillRect.height, testProgressBar.height);
             compare(fillRect.radius, testProgressBar.height / 2);
 

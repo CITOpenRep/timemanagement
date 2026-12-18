@@ -89,13 +89,13 @@ Item {
                     Text {
                         text: "Quick reschedule options:"
                         font.bold: true
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black"
+                        color: AppTheme.textPrimary
                     }
 
                     TSButton {
                         text: "Tomorrow"
                         width: parent.width
-                        bgColor: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#404258" : "#22BABB"
+                        bgColor: AppTheme.accent
                         onClicked: {
                             var tomorrow = new Date();
                             tomorrow.setDate(tomorrow.getDate() + 1);
@@ -108,7 +108,7 @@ Item {
                     TSButton {
                         text: "Next Week"
                         width: parent.width
-                        bgColor: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#404258" : "#22BABB"
+                        bgColor: AppTheme.accent
                         onClicked: {
                             var today = new Date();
                             var daysUntilNextMonday = today.getDay() === 0 ? 1 : (8 - today.getDay());
@@ -121,7 +121,7 @@ Item {
                     TSButton {
                         text: "Next Month"
                         width: parent.width
-                        bgColor: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#404258" : "#22BABB"
+                        bgColor: AppTheme.accent
                         onClicked: {
                             var today = new Date();
                             var nextMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1); // First day of next month
@@ -137,7 +137,7 @@ Item {
                 Rectangle {
                     width: parent.width
                     height: 1
-                    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#444" : "#ddd"
+                    color: AppTheme.borderColor
                 }
 
                 // Custom date range selection
@@ -148,7 +148,7 @@ Item {
                     Text {
                         text: "Custom date range:"
                         font.bold: true
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black"
+                        color: AppTheme.textPrimary
                     }
 
                     // Start Date Selection
@@ -159,13 +159,13 @@ Item {
                         Text {
                             text: "Start Date:"
                             width: units.gu(12)
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black"
+                            color: AppTheme.textPrimary
                             anchors.verticalCenter: parent.verticalCenter
                         }
 
                         TSButton {
                             text: Qt.formatDate(selectedStartDate, "dd-MM-yyyy")
-                            bgColor: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#404258" : "#22BABB"
+                            bgColor: AppTheme.accent
                             width: parent.width - units.gu(13)
                             onClicked: {
                                 let result = PickerPanel.openDatePicker(rangeDialog, "selectedStartDate", "Years|Months|Days");
@@ -184,13 +184,13 @@ Item {
                         Text {
                             text: "End Date:"
                             width: units.gu(12)
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black"
+                            color: AppTheme.textPrimary
                             anchors.verticalCenter: parent.verticalCenter
                         }
 
                         TSButton {
                             text: Qt.formatDate(selectedEndDate, "dd-MM-yyyy")
-                            bgColor: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#404258" : "#22BABB"
+                            bgColor: AppTheme.accent
                             width: parent.width - units.gu(13)
                             onClicked: {
                                 let result = PickerPanel.openDatePicker(rangeDialog, "selectedEndDate", "Years|Months|Days");
@@ -208,7 +208,7 @@ Item {
                             var daysDiff = Math.floor(timeDiff / (1000 * 60 * 60 * 24));
                             return "Duration: " + (daysDiff + 1) + " day(s)";
                         }
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#bbb" : "#666"
+                        color: AppTheme.textSecondary
                     }
                 }
 

@@ -1,7 +1,6 @@
 import QtQuick 2.7
 import QtQuick.Controls 2.2
 import Lomiri.Components 1.3
-import "../../../models/constants.js" as AppConst
 import ".."
 
 /**
@@ -28,9 +27,9 @@ Item {
     signal aboutToExpand()
 
     // Styling properties (kept for compatibility)
-    property color bgColor: enabledState ? AppConst.Colors.Button : AppConst.Colors.ButtonDisabled
-    property color fgColor: AppConst.Colors.ButtonText
-    property color hoverColor: AppConst.Colors.ButtonHover
+    property color bgColor: enabledState ? AppTheme.accent : AppTheme.accentDisabled
+    property color fgColor: AppTheme.accentFg
+    property color hoverColor: AppTheme.accentHover
     property int radius: units.gu(0.8)
 
     function update_label(text) {

@@ -231,6 +231,10 @@ ListItem {
         var result = Task.updateTaskPersonalStage(localId, personalStageOdooRecordId, accountId);
 
         if (result.success) {
+            taskCard.status = (accountId === 0) ? "saved" : "updated";
+            if (accountId > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
+                mainView.triggerDebouncedSync(accountId, "project.task", localId);
+            }
             var message = personalStageOdooRecordId === null ? "Personal stage cleared" : "Personal stage changed to: " + personalStageName;
             notifPopup.open("Success", message, "success");
 
@@ -320,11 +324,11 @@ ListItem {
 
     Rectangle {
         anchors.fill: parent
-        border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#444" : "#dcdcdc"
+        border.color: AppTheme.borderColor
         radius: units.gu(0.2)
         anchors.leftMargin: units.gu(0.2)
         anchors.rightMargin: units.gu(0.2)
-        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#111" : "#fff"
+        color: AppTheme.pageBg
 
         MouseArea {
             id: cardTapArea
@@ -382,7 +386,7 @@ ListItem {
                 //visible: allocatedHours === 0 && spentHours > 0
                 visible: false
                 text: i18n.dtr("ubtms", "Unable to track progress – no planned hours")
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#ff6666" : "#e53935"
+                color: AppTheme.isDark ? "#ff6666" : "#e53935"
                 font.pixelSize: units.gu(1.5)
                 anchors.bottomMargin: units.gu(.5)
             }
@@ -393,7 +397,7 @@ ListItem {
                 // visible: spentHours === 0
                 visible: false
                 text: i18n.dtr("ubtms", "No progress yet")
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#ff6666" : "#e53935"
+                color: AppTheme.isDark ? "#ff6666" : "#e53935"
                 font.pixelSize: units.gu(1.5)
                 anchors.bottomMargin: units.gu(.5)
             }
@@ -469,7 +473,7 @@ ListItem {
                             Text {
                                 id: projectTitleText
                                 text: ((taskName !== "" ? hasChildren ? truncateText(taskName, 20) : truncateText(taskName, 30) : "Unnamed Task"))
-                                color: hasChildren ? AppConst.Colors.Orange : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black")
+                                color: hasChildren ? AppTheme.accent : AppTheme.textPrimary
                                 font.pixelSize: units.gu(2)
 
                                 wrapMode: Text.WordWrap
@@ -484,7 +488,7 @@ ListItem {
                                 visible: isMyTasksContext && accountId >= 0 && localId > 0 && !Task.isUserAssignedToTask(localId, Account.getCurrentUserOdooId(accountId))
                                 width: visible ? units.gu(3) : 0
                                 height: units.gu(2)
-                                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#555" : "#e0e0e0"
+                                color: AppTheme.isDark ? "#555" : "#e0e0e0"
                                 radius: units.gu(0.5)
                                 anchors.verticalCenter: projectTitleText.verticalCenter
 
@@ -493,7 +497,7 @@ ListItem {
                                     width: units.gu(1.5)
                                     height: units.gu(1.5)
                                     anchors.centerIn: parent
-                                    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#888" : "#666"
+                                    color: AppTheme.textMuted
                                 }
                             }
                         }
@@ -506,7 +510,7 @@ ListItem {
                             elide: Text.ElideRight
                             width: parent.width - units.gu(2)
                             height: units.gu(2)
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#bbb" : "#222"
+                            color: AppTheme.textSecondary
                         }
 
                         // Priority Stars replacing the Details label
@@ -555,11 +559,16 @@ ListItem {
                                                 // console.log("Priority click - localId:", localId, "typeof newPriority:", typeof newPriority);
 
                                                 // Convert to string like Task Edit Mode does
-                                                var result = Task.setTaskPriority(localId, newPriority.toString(), "updated");
+                                                var targetPriorityStatus = (accountId === 0) ? "saved" : "updated";
+                                                var result = Task.setTaskPriority(localId, newPriority.toString(), targetPriorityStatus);
                                                 //  console.log("setTaskPriority result:", JSON.stringify(result));
 
                                                 if (result.success) {
                                                     taskCard.priority = newPriority;
+                                                    taskCard.status = targetPriorityStatus;
+                                                    if (accountId > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
+                                                        mainView.triggerDebouncedSync(accountId, "project.task", localId);
+                                                    }
 
                                                     // Emit signal to notify parent components that task was updated
                                                     taskUpdated(localId);
@@ -618,10 +627,10 @@ ListItem {
                                 height: units.gu(2.4)
                                 width: taskStageText.width + units.gu(1.6)
                                 radius: height / 2
-                                color: isStageDone ? (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#064e3b" : "#ecfdf5")
-                                     : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#1e293b" : "#f1f5f9")
-                                border.color: isStageDone ? (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#059669" : "#a7f3d0")
-                                     : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#334155" : "#cbd5e1")
+                                color: isStageDone ? (AppTheme.isDark ? "#064e3b" : "#ecfdf5")
+                                     : (AppTheme.isDark ? "#1e293b" : "#f1f5f9")
+                                border.color: isStageDone ? (AppTheme.isDark ? "#059669" : "#a7f3d0")
+                                     : (AppTheme.isDark ? "#334155" : "#cbd5e1")
                                 border.width: 1
 
                                 Text {
@@ -630,8 +639,8 @@ ListItem {
                                     font.pixelSize: units.gu(1.2)
                                     font.bold: true
                                     anchors.centerIn: parent
-                                    color: isStageDone ? (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#6ee7b7" : "#047857")
-                                         : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#cbd5e1" : "#475569")
+                                    color: isStageDone ? (AppTheme.isDark ? "#6ee7b7" : "#047857")
+                                         : (AppTheme.isDark ? "#cbd5e1" : "#475569")
                                 }
                             }
 
@@ -643,11 +652,11 @@ ListItem {
                                 width: subtasksBadgeRow.implicitWidth + units.gu(1.6)
                                 radius: height / 2
                                 color: subtasksMouseArea.pressed
-                                     ? (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#3d2a1a" : "#fed7aa")
+                                     ? AppTheme.accentSoft
                                      : (subtasksMouseArea.containsMouse
-                                         ? (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#352414" : "#ffedd5")
-                                         : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#24180d" : "#fff7ed"))
-                                border.color: AppConst.Colors.Orange
+                                         ? AppTheme.accentSoft
+                                         : AppTheme.accentSubtle)
+                                border.color: AppTheme.accent
                                 border.width: 1
 
                                 Row {
@@ -659,7 +668,7 @@ ListItem {
                                         text: childCount > 0 ? (i18n.dtr("ubtms", "Subtasks") + " (" + childCount + ")") : i18n.dtr("ubtms", "Subtasks")
                                         font.pixelSize: units.gu(1.2)
                                         font.bold: true
-                                        color: AppConst.Colors.Orange
+                                        color: AppTheme.accent
                                         anchors.verticalCenter: parent.verticalCenter
                                     }
 
@@ -667,7 +676,7 @@ ListItem {
                                         name: "next"
                                         width: units.gu(1.2)
                                         height: units.gu(1.2)
-                                        color: AppConst.Colors.Orange
+                                        color: AppTheme.accent
                                         anchors.verticalCenter: parent.verticalCenter
                                     }
                                 }
@@ -709,8 +718,8 @@ ListItem {
     width: draftLabel.width + units.gu(1.2)
     height: units.gu(2)
     radius: height / 2
-    color: "#FFF3E0"
-    border.color: "#FF9800"
+    color: AppTheme.accentSubtle
+    border.color: AppTheme.accent
     border.width: units.gu(0.15)
 anchors.right: parent.right
 
@@ -720,7 +729,7 @@ anchors.right: parent.right
         text: i18n.dtr("ubtms", "DRAFT")
         font.pixelSize: units.gu(1.1)
         font.bold: true
-        color: "#F57C00"
+        color: AppTheme.accent
         anchors.centerIn: parent
     }
 }
@@ -739,21 +748,21 @@ anchors.right: parent.right
                         font.pixelSize: units.gu(1.5)
                         horizontalAlignment: Text.AlignRight
                         width: parent.width
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#bbb" : "#555"
+                        color: AppTheme.textSecondary
                     }
                     Text {
                         text: i18n.dtr("ubtms", "Start Date: ") + (startDate !== "" ? toDateOnly(startDate) : i18n.dtr("ubtms", "Not set"))
                         font.pixelSize: units.gu(1.5)
                         horizontalAlignment: Text.AlignRight
                         width: parent.width
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#bbb" : "#222"
+                        color: AppTheme.textSecondary
                     }
                     Text {
                         text: i18n.dtr("ubtms", "End Date: ") + (endDate !== "" ? toDateOnly(endDate) : i18n.dtr("ubtms", "Not set"))
                         font.pixelSize: units.gu(1.5)
                         horizontalAlignment: Text.AlignRight
                         width: parent.width
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#bbb" : "#222"
+                        color: AppTheme.textSecondary
                     }
 
                     Text {
@@ -763,7 +772,7 @@ anchors.right: parent.right
                         width: parent.width
                         color: {
                             var statusText = Utils.getTimeStatusInText(taskCard.deadline || taskCard.endDate);
-                            return (statusText === "N/A" || statusText === "Invalid") ? (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#bbb" : "#555") : (statusText.indexOf("overdue") !== -1 ? (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#ff6666" : "#e53935") : "green");
+                            return (statusText === "N/A" || statusText === "Invalid") ? AppTheme.textSecondary : (statusText.indexOf("overdue") !== -1 ? (AppTheme.isDark ? "#ff6666" : "#e53935") : "green");
                         }
                     }
                 }

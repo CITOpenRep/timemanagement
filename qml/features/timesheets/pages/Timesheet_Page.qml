@@ -105,9 +105,9 @@ Page {
             showNormalSubtitle: filterPanel.summaryText !== ""
         }
         StyleHints {
-            foregroundColor: "white"
-            backgroundColor: LomiriColors.orange
-            dividerColor: LomiriColors.slate
+            foregroundColor: AppTheme.headerFg
+            backgroundColor: AppTheme.headerBg
+            dividerColor: AppTheme.headerDivider
         }
 
         leadingActionBar.actions: [
@@ -205,10 +205,15 @@ Page {
     }
 
     function executeDeleteTimesheet(timesheetId) {
+        var tsDetails = Model.getTimeSheetDetails(timesheetId);
         var result = Model.markTimesheetAsDeleted(timesheetId);
         if (!result.success) {
             notifPopup.open("Error", result.message, "error");
         } else {
+            var acctId = tsDetails ? (tsDetails.instance_id || tsDetails.account_id || 0) : 0;
+            if (acctId > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
+                mainView.triggerDebouncedSync(acctId, "account.analytic.line", timesheetId);
+            }
             notifPopup.open("Deleted", result.message, "success");
             fetch_timesheets_list();
         }
@@ -699,7 +704,7 @@ Page {
                     width: rowWrapper.width
                     height: units.gu(5.0)
                     color: "transparent"
-                    highlightColor: Qt.rgba(LomiriColors.blue.r, LomiriColors.blue.g, LomiriColors.blue.b, 0.10)
+                    highlightColor: Qt.rgba(AppTheme.accent.r, AppTheme.accent.g, AppTheme.accent.b, 0.10)
                     divider.visible: true
 
                     Label {
@@ -707,7 +712,7 @@ Page {
                         text: model.itemType === "loadMoreGroups"
                             ? i18n.dtr("ubtms", "Show more groups (%1 remaining)").arg(model.remainingCount)
                             : i18n.dtr("ubtms", "Show more (%1 remaining)").arg(model.remainingCount)
-                        color: LomiriColors.blue
+                        color: AppTheme.accent
                         font.weight: Font.DemiBold
                         textSize: Label.Small
                     }

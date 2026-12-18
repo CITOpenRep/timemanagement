@@ -148,6 +148,27 @@ function saveOrUpdateTask(data) {
                     oldRow = existingRs.rows.item(0);
                 }
 
+                var dirtyFields = null;
+                if (oldRow && oldRow.odoo_record_id) {
+                    dirtyFields = DBCommon.computeDirtyFields(oldRow, {
+                        name: data.name,
+                        project_id: finalProjectId,
+                        parent_id: resolvedParentId,
+                        initial_planned_hours: data.plannedHours,
+                        priority: data.priority,
+                        description: data.description,
+                        user_id: userIdValue,
+                        sub_project_id: data.subProjectId,
+                        start_date: data.startDate,
+                        end_date: data.endDate,
+                        deadline: data.deadline,
+                        state: taskStageVal,
+                        personal_stage: data.personalStageOdooRecordId || null
+                    });
+                }
+                var hasSyncableChanges = !oldRow || !oldRow.odoo_record_id || (dirtyFields && dirtyFields.length > 0);
+                var nextStatus = hasSyncableChanges ? data.status : (oldRow.status || '');
+
                 // UPDATE
                 tx.executeSql('UPDATE project_task_app SET \
                     account_id = ?, name = ?, project_id = ?, parent_id = ?, initial_planned_hours = ?, priority = ?, description = ?, user_id = ?, sub_project_id = ?, \
@@ -159,40 +180,20 @@ function saveOrUpdateTask(data) {
                         data.startDate, data.endDate, data.deadline,
                         taskStageVal,
                         data.personalStageOdooRecordId || null,
-                        timestamp, data.status, data.record_id
+                        timestamp, nextStatus, data.record_id
                     ]
                 );
 
-                if (data.accountId > 0 && (data.status === "updated" || data.status === "created")) {
-                    var dirtyFields = null;
-                    if (oldRow && oldRow.odoo_record_id) {
-                        dirtyFields = DBCommon.computeDirtyFields(oldRow, {
-                            name: data.name,
-                            project_id: finalProjectId,
-                            parent_id: resolvedParentId,
-                            initial_planned_hours: data.plannedHours,
-                            priority: data.priority,
-                            description: data.description,
-                            user_id: userIdValue,
-                            sub_project_id: data.subProjectId,
-                            start_date: data.startDate,
-                            end_date: data.endDate,
-                            deadline: data.deadline,
-                            state: taskStageVal,
-                            personal_stage: data.personalStageOdooRecordId || null
-                        });
-                    }
-                    if (!oldRow || !oldRow.odoo_record_id || (dirtyFields && dirtyFields.length > 0)) {
-                        DBCommon.enqueueSyncOperation(tx, {
-                            accountId: data.accountId,
-                            modelName: "project.task",
-                            tableName: "project_task_app",
-                            localId: taskRecordId,
-                            operation: "upsert",
-                            dirtyFields: dirtyFields,
-                            baseValues: oldRow ? DBCommon.rowToObject(oldRow) : null
-                        });
-                    }
+                if (data.accountId > 0 && (nextStatus === "updated" || nextStatus === "created") && hasSyncableChanges) {
+                    DBCommon.enqueueSyncOperation(tx, {
+                        accountId: data.accountId,
+                        modelName: "project.task",
+                        tableName: "project_task_app",
+                        localId: taskRecordId,
+                        operation: "upsert",
+                        dirtyFields: dirtyFields,
+                        baseValues: oldRow ? DBCommon.rowToObject(oldRow) : null
+                    });
                 }
 
             } else {
@@ -495,12 +496,23 @@ function setTaskAssignees(taskId, accountId, assignees) {
 
         db.transaction(function (tx) {
             var assigneeIds = formatAssigneeIds(assignees);
+            var statusVal = (accountId === 0) ? "saved" : "updated";
 
             // Update the user_id field with the comma-separated assignee IDs
-            tx.executeSql(
-                'UPDATE project_task_app SET user_id = ?, last_modified = ? WHERE id = ? AND account_id = ?',
-                [assigneeIds, timestamp, taskId, accountId]
+            var upd = tx.executeSql(
+                'UPDATE project_task_app SET user_id = ?, last_modified = ?, status = ? WHERE id = ? AND account_id = ?',
+                [assigneeIds, timestamp, statusVal, taskId, accountId]
             );
+            if (upd.rowsAffected > 0 && accountId > 0) {
+                DBCommon.enqueueSyncOperation(tx, {
+                    accountId: accountId,
+                    modelName: "project.task",
+                    tableName: "project_task_app",
+                    localId: taskId,
+                    operation: "upsert",
+                    dirtyFields: ["user_id"]
+                });
+            }
         });
 
         return { success: true };
@@ -2449,7 +2461,7 @@ function passesDateFilter(task, filterType, currentDate) {
     // Check if task's stage has fold == 1
     // If fold == 1, task should only be displayed in "all" or "done" filters
     // However, exclude cancelled tasks from done filter even if they have fold == 1
-    if (task.state && isTaskStageFolded(task.state)) {
+    if (task.state && isTaskStageFolded(task.state, task.account_id)) {
         if (filterType === "done" && isTaskInCancelledStage(task)) {
             return false; // Don't show cancelled tasks in done filter
         }
@@ -3625,22 +3637,14 @@ function getTasksByPersonalStagePaginated(personalStageOdooRecordId, assigneeIds
                 whereClauses.push("(" + assigneeClauses.join(" OR ") + ")");
             }
 
-            // Fold filter: exclude tasks in folded stages unless includeFoldedTasks
+            // Fold filter: exclude tasks whose stage is folded on their own account
             if (!includeFoldedTasks) {
-                // Get all folded stage IDs
-                var foldedStageIds = [];
-                var foldQuery = "SELECT odoo_record_id FROM project_task_type_app WHERE fold = 1";
-                var foldResult = tx.executeSql(foldQuery);
-                for (var f = 0; f < foldResult.rows.length; f++) {
-                    foldedStageIds.push(foldResult.rows.item(f).odoo_record_id);
-                }
-                if (foldedStageIds.length > 0) {
-                    var placeholders = foldedStageIds.map(function () { return "?"; }).join(",");
-                    whereClauses.push("(t.state IS NULL OR t.state NOT IN (" + placeholders + "))");
-                    for (var fi = 0; fi < foldedStageIds.length; fi++) {
-                        params.push(foldedStageIds[fi]);
-                    }
-                }
+                whereClauses.push(
+                    "(t.state IS NULL OR NOT EXISTS (" +
+                    "SELECT 1 FROM project_task_type_app pt " +
+                    "WHERE pt.odoo_record_id = t.state AND pt.account_id = t.account_id AND pt.fold = 1" +
+                    "))"
+                );
             }
 
             // Search filter

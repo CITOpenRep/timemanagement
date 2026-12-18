@@ -102,28 +102,28 @@ Item {
 
                     TSButton {
                         text: "Tomorrow"
-                        bgColor: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#404258" : "#22BABB"
+                        bgColor: AppTheme.accent
                         Layout.fillWidth: true
                         onClicked: selectSingleDate(Utils.getTomorrow())
                     }
 
                     TSButton {
                         text: i18n.dtr("ubtms", "Next Week")
-                        bgColor: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#404258" : "#22BABB"
+                        bgColor: AppTheme.accent
                         Layout.fillWidth: true
                         onClicked: selectSingleDate(Utils.getNextWeekSameDay(currentDate))
                     }
 
                     TSButton {
                         text: i18n.dtr("ubtms", "Next Month")
-                        bgColor: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#404258" : "#22BABB"
+                        bgColor: AppTheme.accent
                         Layout.fillWidth: true
                         onClicked: selectSingleDate(Utils.getNextMonthSameDay(currentDate))
                     }
 
                     TSButton {
                         text: i18n.dtr("ubtms", "Custom")
-                        bgColor: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#404258" : "#22BABB"
+                        bgColor: AppTheme.accent
                         Layout.fillWidth: true
                         onClicked: showCustomPicker = !showCustomPicker
                     }
@@ -145,7 +145,7 @@ Item {
 
                     TSButton {
                         id: customDateButton
-                        bgColor: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#404258" : "#22BABB"
+                        bgColor: AppTheme.accent
                         property date date: new Date()
                         text: date ? Qt.formatDateTime(date, "dd-MM-yy") : "Custom"
                         Layout.fillWidth: true

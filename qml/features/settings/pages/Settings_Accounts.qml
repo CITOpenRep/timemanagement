@@ -65,19 +65,19 @@ Page {
 
     readonly property var backendBridge: (typeof mainView !== "undefined" && mainView.backend_bridge) ? mainView.backend_bridge : ((typeof rootApp !== "undefined" && rootApp.backend_bridge) ? rootApp.backend_bridge : null)
 
-    readonly property bool isDark: theme.name === "Ubuntu.Components.Themes.SuruDark"
-    readonly property color pageBgColor: isDark ? "#111111" : "#f5f5f5"
-    readonly property color rowBgColor: isDark ? "#1e1e1e" : "#ffffff"
-    readonly property color rowPressedColor: isDark ? "#2a2a2a" : "#f0f0f0"
-    readonly property color rowActiveColor: isDark ? "#2b241b" : "#fff1de"
-    readonly property color textColor: isDark ? "#e0e0e0" : "#333333"
-    readonly property color secondaryTextColor: isDark ? "#8e8e93" : "#6e7178"
-    readonly property color dividerColor: isDark ? "#333333" : "#e8e8e8"
-    readonly property color chevronColor: isDark ? "#666666" : "#c7c7cc"
-    readonly property color mutedSurfaceColor: isDark ? "#2a2d33" : "#eceff3"
-    readonly property color defaultBadgeBgColor: isDark ? "#3d2a18" : "#ffe4cc"
-    readonly property color statusSuccessColor: isDark ? "#66bb6a" : "#2e7d32"
-    readonly property color statusErrorColor: isDark ? "#ef5350" : "#c62828"
+    readonly property bool isDark: AppTheme.isDark
+    readonly property color pageBgColor: AppTheme.listBg
+    readonly property color rowBgColor: AppTheme.surfaceBg
+    readonly property color rowPressedColor: AppTheme.cardPressedBg
+    readonly property color rowActiveColor: AppTheme.accentSubtle
+    readonly property color textColor: AppTheme.textPrimary
+    readonly property color secondaryTextColor: AppTheme.textSecondary
+    readonly property color dividerColor: AppTheme.dividerColor
+    readonly property color chevronColor: AppTheme.textMuted
+    readonly property color mutedSurfaceColor: AppTheme.subtleBg
+    readonly property color defaultBadgeBgColor: AppTheme.accentSoft
+    readonly property color statusSuccessColor: AppTheme.success
+    readonly property color statusErrorColor: AppTheme.danger
     readonly property color statusMutedColor: isDark ? "#8e8e93" : "#767980"
 
     function resetSyncState() {
@@ -165,7 +165,7 @@ Page {
 
             Button {
                 text: i18n.dtr("ubtms", "Save")
-                color: LomiriColors.orange
+                color: AppTheme.accent
                 onClicked: {
                     if (accountToConfigureId > 0) {
                         var vals = dialogSyncFields.getSelectedValues();
@@ -430,7 +430,7 @@ Page {
 
     function getSyncStatusColor(accountId) {
         if (syncingAccountId === accountId) {
-            return LomiriColors.orange;
+            return AppTheme.accent;
         }
         var raw = lastSyncStatuses[accountId] || "";
         if (raw.indexOf("Successful") !== -1) {
@@ -530,7 +530,7 @@ Page {
                 objectName: "addAccountFooterItem"
                 width: accountsListView.width
                 iconName: "add"
-                iconColor: LomiriColors.orange
+                iconColor: AppTheme.accent
                 text: i18n.dtr("ubtms", "Add Odoo Account")
                 showDivider: false
                 onClicked: accountsSettingsPage.openSubPage("Account_Page.qml")
@@ -615,7 +615,7 @@ Page {
                         width: units.dp(3)
                         height: parent.height - units.gu(1.6)
                         radius: units.dp(2)
-                        color: LomiriColors.orange
+                        color: AppTheme.accent
                         visible: rowBackground.isDefaultRemote
                     }
 
@@ -646,7 +646,7 @@ Page {
                                     font.pixelSize: units.gu(1.65)
                                     font.weight: Font.DemiBold
                                     color: rowBackground.isDefaultRemote
-                                        ? LomiriColors.orange
+                                        ? AppTheme.accent
                                         : (model.id === 0 ? accountsSettingsPage.secondaryTextColor : accountsSettingsPage.textColor)
                                 }
                             }
@@ -692,11 +692,11 @@ Page {
                                         height: units.gu(2.0)
                                         radius: width / 2
                                         color: model.is_default === 1
-                                            ? LomiriColors.orange
+                                            ? AppTheme.accent
                                             : (defaultRadioArea.pressed ? accountsSettingsPage.rowPressedColor : "transparent")
                                         border.color: model.is_default === 1
-                                            ? LomiriColors.orange
-                                            : (accountsSettingsPage.isDark ? "#55555c" : "#b8bcc4")
+                                            ? AppTheme.accent
+                                            : AppTheme.borderColor
                                         border.width: units.dp(1.5)
 
                                         Icon {
@@ -751,7 +751,7 @@ Page {
                                         width: units.gu(2.0)
                                         height: units.gu(2.0)
                                         name: "sync"
-                                        color: LomiriColors.orange
+                                        color: AppTheme.accent
 
                                         SequentialAnimation {
                                             running: syncingIndicator.visible
@@ -778,7 +778,7 @@ Page {
                                         anchors.centerIn: parent
                                         text: "›"
                                         font.pixelSize: units.gu(2.8)
-                                        color: rowBackground.isDefaultRemote ? LomiriColors.orange : accountsSettingsPage.chevronColor
+                                        color: rowBackground.isDefaultRemote ? AppTheme.accent : accountsSettingsPage.chevronColor
                                     }
                                 }
                             }
@@ -803,7 +803,7 @@ Page {
                                     Layout.fillWidth: false
                                     Layout.maximumWidth: Math.max(0, parent.width - (defaultBadge.visible ? defaultBadge.width + units.gu(0.7) : 0))
                                     font.pixelSize: units.gu(1.8)
-                                    color: rowBackground.isDefaultRemote ? LomiriColors.orange : accountsSettingsPage.textColor
+                                    color: rowBackground.isDefaultRemote ? AppTheme.accent : accountsSettingsPage.textColor
                                     elide: Text.ElideRight
                                 }
 
@@ -822,7 +822,7 @@ Page {
                                         text: i18n.dtr("ubtms", "Default")
                                         font.pixelSize: units.gu(1.0)
                                         font.weight: Font.DemiBold
-                                        color: LomiriColors.orange
+                                        color: AppTheme.accent
                                     }
                                 }
 

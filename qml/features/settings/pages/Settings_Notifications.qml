@@ -162,7 +162,7 @@ Page {
 
         Rectangle {
             anchors.fill: parent
-            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#111" : "transparent"
+            color: AppTheme.isDark ? AppTheme.pageBg : "transparent"
         }
 
         Column {
@@ -179,8 +179,8 @@ Page {
             Rectangle {
                 width: parent.width
                 height: masterNotificationSection.height + units.gu(2)
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#1a1a1a" : "#f8f8f8"
-                border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#444" : "#ddd"
+                color: AppTheme.surfaceBg
+                border.color: AppTheme.borderColor
                 border.width: 1
                 radius: units.gu(1)
 
@@ -197,14 +197,14 @@ Page {
                         text: i18n.dtr("ubtms", "Push Notifications")
                         font.pixelSize: units.gu(2.5)
                         font.bold: true
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "#333"
+                        color: AppTheme.textPrimary
                         anchors.horizontalCenter: parent.horizontalCenter
                     }
 
                     Text {
                         text: i18n.dtr("ubtms", "Receive push notifications for task updates and reminders")
                         font.pixelSize: units.gu(1.5)
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#b0b0b0" : "#666"
+                        color: AppTheme.textSecondary
                         anchors.horizontalCenter: parent.horizontalCenter
                         wrapMode: Text.WordWrap
                         width: parent.width
@@ -220,7 +220,7 @@ Page {
                               i18n.dtr("ubtms", "Mode: Push Service Active")
                         font.pixelSize: units.gu(1.3)
                         font.italic: true
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#90c090" : "#2d7a2d"
+                        color: AppTheme.isDark ? "#90c090" : "#2d7a2d"
                         anchors.horizontalCenter: parent.horizontalCenter
                     }
 
@@ -234,7 +234,7 @@ Page {
                         Text {
                             text: i18n.dtr("ubtms", "Enable Notifications")
                             font.pixelSize: units.gu(2)
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "#333"
+                            color: AppTheme.textPrimary
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - notificationMasterSwitch.width - units.gu(4)
                         }
@@ -246,7 +246,7 @@ Page {
                             anchors.verticalCenter: parent.verticalCenter
                             style: Component {
                                 SwitchStyle {
-                                    checkedBackgroundColor: LomiriColors.orange
+                                    checkedBackgroundColor: AppTheme.accent
                                 }
                             }
                             onClicked: {
@@ -277,8 +277,8 @@ Page {
             Rectangle {
                 width: parent.width
                 height: notificationScheduleSection.height + units.gu(2)
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#1a1a1a" : "#f8f8f8"
-                border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#444" : "#ddd"
+                color: AppTheme.surfaceBg
+                border.color: AppTheme.borderColor
                 border.width: 1
                 radius: units.gu(1)
                 opacity: notificationSettingsPage.notificationsEffectivelyEnabled ? 1.0 : 0.5
@@ -296,14 +296,14 @@ Page {
                         text: i18n.dtr("ubtms", "Notification Schedule")
                         font.pixelSize: units.gu(2.5)
                         font.bold: true
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "#333"
+                        color: AppTheme.textPrimary
                         anchors.horizontalCenter: parent.horizontalCenter
                     }
 
                     Text {
                         text: i18n.dtr("ubtms", "Set your timezone, working days and active hours to receive notifications only during work time")
                         font.pixelSize: units.gu(1.5)
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#b0b0b0" : "#666"
+                        color: AppTheme.textSecondary
                         anchors.horizontalCenter: parent.horizontalCenter
                         wrapMode: Text.WordWrap
                         width: parent.width
@@ -319,7 +319,7 @@ Page {
                         Text {
                             text: i18n.dtr("ubtms", "Enable Schedule")
                             font.pixelSize: units.gu(2)
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "#333"
+                            color: AppTheme.textPrimary
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - notificationScheduleSwitch.width - units.gu(4)
                         }
@@ -331,7 +331,7 @@ Page {
                             anchors.verticalCenter: parent.verticalCenter
                             style: Component {
                                 SwitchStyle {
-                                    checkedBackgroundColor: LomiriColors.orange
+                                    checkedBackgroundColor: AppTheme.accent
                                 }
                             }
                             onClicked: {
@@ -353,7 +353,7 @@ Page {
                         Text {
                             text: i18n.dtr("ubtms", "Timezone")
                             font.pixelSize: units.gu(2)
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "#333"
+                            color: AppTheme.textPrimary
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - timezoneCombo.width - units.gu(4)
                         }
@@ -417,7 +417,7 @@ Page {
                         text: i18n.dtr("ubtms", "Working Days")
                         font.pixelSize: units.gu(1.8)
                         font.bold: true
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "#333"
+                        color: AppTheme.textPrimary
                         anchors.horizontalCenter: parent.horizontalCenter
                         opacity: notificationScheduleSection.scheduleActive ? 1.0 : 0.5
                     }
@@ -426,7 +426,7 @@ Page {
                         text: i18n.dtr("ubtms", "Notifications will only be sent on selected days")
                         font.pixelSize: units.gu(1.3)
                         font.italic: true
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#888" : "#888"
+                        color: AppTheme.textMuted
                         anchors.horizontalCenter: parent.horizontalCenter
                         wrapMode: Text.WordWrap
                         width: parent.width - units.gu(2)
@@ -471,16 +471,16 @@ Page {
 
                                 color: {
                                     if (!notificationScheduleSection.scheduleActive)
-                                        return theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#222" : "#e0e0e0";
+                                        return AppTheme.pillBg;
                                     if (isSelected)
-                                        return theme.name === "Ubuntu.Components.Themes.SuruDark" ? Qt.darker(LomiriColors.orange, 1.15) : LomiriColors.orange;
-                                    return theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#333" : "#fff";
+                                        return AppTheme.isDark ? Qt.darker(AppTheme.accent, 1.15) : AppTheme.accent;
+                                    return AppTheme.cardBg;
                                 }
 
                                 border.color: {
                                     if (isSelected && notificationScheduleSection.scheduleActive)
-                                        return theme.name === "Ubuntu.Components.Themes.SuruDark" ? LomiriColors.orange : Qt.darker(LomiriColors.orange, 1.15);
-                                    return theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#555" : "#ccc";
+                                        return AppTheme.isDark ? AppTheme.accent : Qt.darker(AppTheme.accent, 1.15);
+                                    return AppTheme.borderColor;
                                 }
 
                                 Text {
@@ -490,8 +490,8 @@ Page {
                                     font.bold: dayButton.isSelected
                                     color: {
                                         if (dayButton.isSelected && notificationScheduleSection.scheduleActive)
-                                            return "#fff";
-                                        return theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#b0b0b0" : "#555";
+                                            return AppTheme.accentFg;
+                                        return AppTheme.textSecondary;
                                     }
                                 }
 
@@ -514,7 +514,7 @@ Page {
                         text: i18n.dtr("ubtms", "Working Hours (notifications allowed)")
                         font.pixelSize: units.gu(1.8)
                         font.bold: true
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "#333"
+                        color: AppTheme.textPrimary
                         anchors.horizontalCenter: parent.horizontalCenter
                         opacity: notificationScheduleSection.scheduleActive ? 1.0 : 0.5
                     }
@@ -529,7 +529,7 @@ Page {
                         Text {
                             text: i18n.dtr("ubtms", "From")
                             font.pixelSize: units.gu(2)
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "#333"
+                            color: AppTheme.textPrimary
                             anchors.verticalCenter: parent.verticalCenter
                             width: units.gu(8)
                         }
@@ -538,8 +538,8 @@ Page {
                             id: startTimeButton
                             width: units.gu(12)
                             height: units.gu(4)
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#333" : "#fff"
-                            border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#555" : "#ccc"
+                            color: AppTheme.cardBg
+                            border.color: AppTheme.borderColor
                             border.width: 1
                             radius: units.gu(0.5)
 
@@ -549,7 +549,7 @@ Page {
                                 anchors.centerIn: parent
                                 text: parent.timeValue
                                 font.pixelSize: units.gu(2)
-                                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "#333"
+                                color: AppTheme.textPrimary
                             }
 
                             MouseArea {
@@ -567,7 +567,7 @@ Page {
                         Text {
                             text: i18n.dtr("ubtms", "To")
                             font.pixelSize: units.gu(2)
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "#333"
+                            color: AppTheme.textPrimary
                             anchors.verticalCenter: parent.verticalCenter
                             width: units.gu(4)
                         }
@@ -576,8 +576,8 @@ Page {
                             id: endTimeButton
                             width: units.gu(12)
                             height: units.gu(4)
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#333" : "#fff"
-                            border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#555" : "#ccc"
+                            color: AppTheme.cardBg
+                            border.color: AppTheme.borderColor
                             border.width: 1
                             radius: units.gu(0.5)
 
@@ -587,7 +587,7 @@ Page {
                                 anchors.centerIn: parent
                                 text: parent.timeValue
                                 font.pixelSize: units.gu(2)
-                                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "#333"
+                                color: AppTheme.textPrimary
                             }
 
                             MouseArea {
@@ -608,7 +608,7 @@ Page {
                         text: i18n.dtr("ubtms", "Push notifications will only be sent during working hours on working days. Overnight schedules (e.g., 22:00 to 06:00) are supported.")
                         font.pixelSize: units.gu(1.3)
                         font.italic: true
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#888" : "#888"
+                        color: AppTheme.textMuted
                         anchors.horizontalCenter: parent.horizontalCenter
                         wrapMode: Text.WordWrap
                         width: parent.width - units.gu(2)

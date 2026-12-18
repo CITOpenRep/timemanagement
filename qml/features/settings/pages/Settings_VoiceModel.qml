@@ -586,7 +586,7 @@ Page {
                     
                     Button {
                         text: warningDialog.isSelectAction ? i18n.dtr("ubtms", "Select Anyway") : i18n.dtr("ubtms", "Download Anyway")
-                        color: LomiriColors.orange
+                        color: AppTheme.accent
                         onClicked: {
                             PopupUtils.close(warningDialog);
                             if (warningDialog.isSelectAction) {
@@ -707,7 +707,7 @@ Page {
                     anchors.verticalCenter: parent.verticalCenter
                     text: i18n.dtr("ubtms", "Enable Voice Input")
                     font.pixelSize: units.gu(2)
-                    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#f5f5f5" : "#111"
+                    color: AppTheme.textPrimary
                 }
 
                 Switch {
@@ -717,7 +717,7 @@ Page {
                     checked: isVoiceInputEnabled
                     style: Component {
                         SwitchStyle {
-                            checkedBackgroundColor: LomiriColors.orange
+                            checkedBackgroundColor: AppTheme.accent
                         }
                     }
                     onCheckedChanged: {
@@ -740,7 +740,7 @@ Page {
                     anchors.verticalCenter: parent.verticalCenter
                     text: i18n.dtr("ubtms", "Low Memory Mode (Saves ~1.5 GB RAM)")
                     font.pixelSize: units.gu(2)
-                    color: !isVoiceInputEnabled ? "#888" : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#f5f5f5" : "#111")
+                    color: !isVoiceInputEnabled ? AppTheme.textMuted : AppTheme.textPrimary
                 }
 
                 Switch {
@@ -750,7 +750,7 @@ Page {
                     checked: isVoiceLowMemoryMode
                     style: Component {
                         SwitchStyle {
-                            checkedBackgroundColor: LomiriColors.orange
+                            checkedBackgroundColor: AppTheme.accent
                         }
                     }
                     onCheckedChanged: {
@@ -772,7 +772,7 @@ Page {
                     anchors.left: parent.left
                     anchors.leftMargin: units.gu(2)
                     anchors.verticalCenter: parent.verticalCenter
-                    color: LomiriColors.orange
+                    color: AppTheme.accent
                 }
             }
 
@@ -811,7 +811,7 @@ Page {
                     Rectangle {
                         anchors.fill: parent
                         color: activeModelPath === model.path ? 
-                               (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#2b241b" : "#fff1de") : 
+                               AppTheme.accentSubtle : 
                                "transparent"
                         visible: activeModelPath === model.path
                         
@@ -821,7 +821,7 @@ Page {
                             width: units.dp(3)
                             height: parent.height - units.gu(1.6)
                             radius: units.dp(2)
-                            color: LomiriColors.orange
+                            color: AppTheme.accent
                             visible: activeModelPath === model.path
                         }
                     }
@@ -840,7 +840,7 @@ Page {
                             text: model.name
                             font.pixelSize: units.gu(2)
                             font.bold: activeModelPath === model.path
-                            color: activeModelPath === model.path ? LomiriColors.orange : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#f5f5f5" : "#111")
+                            color: activeModelPath === model.path ? AppTheme.accent : AppTheme.textPrimary
                             elide: Text.ElideRight
                             width: parent.width
                         }
@@ -848,7 +848,7 @@ Page {
                         Text {
                             text: model.path + (model.size ? " (" + model.size + ")" : "")
                             font.pixelSize: units.gu(1.3)
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#888" : "#777"
+                            color: AppTheme.textMuted
                             elide: Text.ElideMiddle
                             width: parent.width
                         }
@@ -865,7 +865,7 @@ Page {
                             name: "ok"
                             width: units.gu(2.5)
                             height: units.gu(2.5)
-                            color: LomiriColors.orange
+                            color: AppTheme.accent
                             visible: activeModelPath === model.path
                         }
 
@@ -916,7 +916,7 @@ Page {
                     anchors.left: parent.left
                     anchors.leftMargin: units.gu(2)
                     anchors.verticalCenter: parent.verticalCenter
-                    color: LomiriColors.orange
+                    color: AppTheme.accent
                 }
             }
 
@@ -965,7 +965,7 @@ Page {
                         Text {
                             text: model.name
                             font.pixelSize: units.gu(2)
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#f5f5f5" : "#111"
+                            color: AppTheme.textPrimary
                             elide: Text.ElideRight
                             width: parent.width
                         }
@@ -973,7 +973,7 @@ Page {
                         Text {
                             text: model.size
                             font.pixelSize: units.gu(1.3)
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#888" : "#777"
+                            color: AppTheme.textMuted
                             elide: Text.ElideMiddle
                             width: parent.width
                         }
@@ -1030,7 +1030,7 @@ Page {
                                 ColorOverlay {
                                     anchors.fill: downloadImg
                                     source: downloadImg
-                                    color: LomiriColors.orange
+                                    color: AppTheme.accent
                                 }
                             }
 
@@ -1039,7 +1039,7 @@ Page {
                                 name: "close"
                                 width: units.gu(2.5)
                                 height: units.gu(2.5)
-                                color: LomiriColors.red
+                                color: AppTheme.danger
                                 visible: ((!isDownloading || downloadingModelId !== model.id) && failedModelId === model.id) || (isDownloading && downloadingModelId === model.id)
                                 
                                 MouseArea {
@@ -1055,7 +1055,7 @@ Page {
                                 name: "media-playback-start"
                                 width: units.gu(2.5)
                                 height: units.gu(2.5)
-                                color: LomiriColors.green
+                                color: AppTheme.success
                                 visible: (!isDownloading || downloadingModelId !== model.id) && failedModelId === model.id
                                 
                                 MouseArea {
@@ -1072,7 +1072,7 @@ Page {
                                 name: "media-playback-pause"
                                 width: units.gu(2.5)
                                 height: units.gu(2.5)
-                                color: LomiriColors.orange
+                                color: AppTheme.accent
                                 visible: isDownloading && downloadingModelId === model.id
                                 
                                 MouseArea {

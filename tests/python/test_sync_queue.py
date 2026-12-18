@@ -1218,3 +1218,421 @@ def test_activity_richtext_notes_push_and_followup_preservation(tmp_path):
     conn.close()
 
     assert followup_row == (odoo_sanitized_followup_html, "")
+
+
+def test_backfill_parent_preserves_activity_res_model_id(tmp_path):
+    from backend.sync_queue import flush_sync_queue, invalidate_cached_client
+    from common import invalidate_cached_model_schema, save_cached_model_schema
+
+    db_path = str(tmp_path / "test_backfill.db")
+    _setup_test_db(db_path, 10)
+    invalidate_cached_model_schema(db_path)
+    invalidate_cached_client()
+    save_cached_model_schema(db_path, 10, "project.task", _task_field_info())
+    save_cached_model_schema(db_path, 10, "mail.activity", {
+        "id": {"type": "integer"},
+        "activity_type_id": {"type": "many2one"},
+        "summary": {"type": "char"},
+        "date_deadline": {"type": "date"},
+        "user_id": {"type": "many2one"},
+        "note": {"type": "html"},
+        "res_model": {"type": "char"},
+        "res_id": {"type": "integer"},
+        "res_model_id": {"type": "many2one"},
+        "state": {"type": "selection"},
+        "write_date": {"type": "datetime"},
+    })
+
+    conn = sqlite3.connect(db_path)
+    conn.execute("INSERT INTO project_task_app (id, account_id, name, project_id, status, mutation_seq) VALUES (77, 10, 'New Task', 50, 'updated', 1)")
+    conn.execute("INSERT INTO mail_activity_app (id, account_id, activity_type_id, summary, due_date, user_id, notes, resModel, resId, task_id, link_id, state, status, mutation_seq, odoo_record_id) VALUES (99, 10, 1, 'Check', '2026-12-01', 5, 'Notes', 'project.task', 101, 77, 77, 'planned', 'updated', 1, NULL)")
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, operation, queued_seq, status) VALUES (10, 'project.task', 'project_task_app', 77, 'upsert', 1, 'pending')")
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, operation, queued_seq, status) VALUES (10, 'mail.activity', 'mail_activity_app', 99, 'upsert', 1, 'pending')")
+    conn.commit()
+    conn.close()
+
+    client = MagicMock()
+    client.uid = 5
+
+    def fake_call(model, method, args=None, kwargs=None):
+        if model == "project.task" and method == "create":
+            return 700
+        if model == "mail.activity" and method == "create":
+            return 800
+        if method == "read":
+            return [{"id": args[0][0], "write_date": "2026-12-01 11:00:00"}]
+        return []
+
+    client.call.side_effect = fake_call
+
+    stats = flush_sync_queue(db_path, account_id=10, client=client)
+    assert stats["pushed"] == 2
+
+    conn = sqlite3.connect(db_path)
+    row = conn.execute("SELECT resId, task_id, link_id, odoo_record_id FROM mail_activity_app WHERE id = 99").fetchone()
+    conn.close()
+    assert row == (101, 700, 700, 800)
+
+
+def test_project_create_skips_computed_fields_and_syncs_favorite(tmp_path):
+    from backend.sync_queue import flush_sync_queue, invalidate_cached_client
+    from common import invalidate_cached_model_schema, save_cached_model_schema
+
+    db_path = str(tmp_path / "test_proj_create.db")
+    _setup_test_db(db_path, 10)
+    invalidate_cached_model_schema(db_path)
+    invalidate_cached_client()
+    save_cached_model_schema(db_path, 10, "project.project", {
+        "id": {"type": "integer"},
+        "name": {"type": "char"},
+        "remaining_hours": {"type": "float"},
+        "is_favorite": {"type": "boolean"},
+        "write_date": {"type": "datetime"},
+    })
+
+    conn = sqlite3.connect(db_path)
+    conn.execute("INSERT INTO project_project_app (id, account_id, name, favorites, last_modified, status, mutation_seq) VALUES (12, 10, 'Fav Project', 1, '2026-12-01 10:00:00', 'updated', 1)")
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, operation, queued_seq, status) VALUES (10, 'project.project', 'project_project_app', 12, 'upsert', 1, 'pending')")
+    conn.commit()
+    conn.close()
+
+    client = MagicMock()
+    client.uid = 5
+    create_payloads = []
+    write_calls = []
+
+    def fake_call(model, method, args=None, kwargs=None):
+        if model == "project.project" and method == "create":
+            create_payloads.append(args[0])
+            return 900
+        if model == "project.project" and method == "read":
+            if kwargs and "favorite_user_ids" in kwargs.get("fields", []):
+                return [{"id": 900, "is_favorite": False, "favorite_user_ids": []}]
+            return [{"id": 900, "write_date": "2026-12-01 10:05:00"}]
+        if model == "project.project" and method == "write":
+            write_calls.append((args[0], args[1]))
+            return True
+        return []
+
+    client.call.side_effect = fake_call
+
+    stats = flush_sync_queue(db_path, account_id=10, client=client)
+    assert stats["pushed"] == 1
+    assert len(create_payloads) == 1
+    assert "id" not in create_payloads[0]
+    assert "write_date" not in create_payloads[0]
+    assert "remaining_hours" not in create_payloads[0]
+    assert write_calls == [([900], {"favorite_user_ids": [(4, 5)]})]
+
+
+def test_project_favorite_failure_schedules_retry(tmp_path):
+    from backend.sync_queue import flush_sync_queue, invalidate_cached_client
+    from common import invalidate_cached_model_schema, save_cached_model_schema
+
+    db_path = str(tmp_path / "test_proj_fav_retry.db")
+    _setup_test_db(db_path, 10)
+    invalidate_cached_model_schema(db_path)
+    invalidate_cached_client()
+    save_cached_model_schema(db_path, 10, "project.project", {
+        "id": {"type": "integer"},
+        "name": {"type": "char"},
+        "is_favorite": {"type": "boolean"},
+        "write_date": {"type": "datetime"},
+    })
+
+    conn = sqlite3.connect(db_path)
+    conn.execute("INSERT INTO project_project_app (id, account_id, name, favorites, odoo_record_id, status, mutation_seq) VALUES (15, 10, 'Proj', 1, 910, 'updated', 1)")
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, odoo_record_id, operation, dirty_fields, queued_seq, status) VALUES (10, 'project.project', 'project_project_app', 15, 910, 'favorite', '[\"favorites\"]', 1, 'pending')")
+    conn.commit()
+    conn.close()
+
+    client = MagicMock()
+    client.uid = 5
+
+    def fake_call(model, method, args=None, kwargs=None):
+        if model == "project.project" and method == "read":
+            if kwargs and "favorite_user_ids" in kwargs.get("fields", []):
+                raise RuntimeError("503 Service Unavailable")
+            return [{"id": 910, "write_date": "2026-12-01 10:00:00"}]
+        return []
+
+    client.call.side_effect = fake_call
+
+    stats = flush_sync_queue(db_path, account_id=10, client=client)
+    assert stats["pushed"] == 0
+    assert stats["min_retry_delay"] is not None
+
+    conn = sqlite3.connect(db_path)
+    q_row = conn.execute("SELECT status, retry_count FROM sync_queue WHERE local_id = 15").fetchone()
+    conn.close()
+    assert q_row == ("pending", 1)
+
+
+def test_unreachable_account_caches_connection_failure_and_priority_runs_first(tmp_path, monkeypatch):
+    import backend.sync_queue as sq
+    from common import invalidate_cached_model_schema, save_cached_model_schema
+
+    db_path = str(tmp_path / "test_conn_cache.db")
+    _setup_test_db(db_path, 8)
+    conn = sqlite3.connect(db_path)
+    conn.execute("INSERT INTO users (id, name, link, database, api_key, username) VALUES (12, 'Acct 12', 'https://odoo12.example.com', 'db12', 'key12', 'user12')")
+    conn.commit()
+    conn.close()
+    invalidate_cached_model_schema(db_path)
+    sq.invalidate_cached_client()
+    save_cached_model_schema(db_path, 12, "project.project", {
+        "id": {"type": "integer"},
+        "name": {"type": "char"},
+        "write_date": {"type": "datetime"},
+    })
+
+    conn = sqlite3.connect(db_path)
+    conn.execute("INSERT INTO project_project_app (id, account_id, name, status, mutation_seq) VALUES (1, 8, 'Timeout 1', 'updated', 1)")
+    conn.execute("INSERT INTO project_project_app (id, account_id, name, status, mutation_seq) VALUES (2, 8, 'Timeout 2', 'updated', 1)")
+    conn.execute("INSERT INTO project_project_app (id, account_id, name, status, mutation_seq) VALUES (3, 12, 'Priority Proj', 'updated', 1)")
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, operation, queued_seq, status) VALUES (8, 'project.project', 'project_project_app', 1, 'upsert', 1, 'pending')")
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, operation, queued_seq, status) VALUES (8, 'project.project', 'project_project_app', 2, 'upsert', 1, 'pending')")
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, operation, queued_seq, status) VALUES (12, 'project.project', 'project_project_app', 3, 'upsert', 1, 'pending')")
+    conn.commit()
+    conn.close()
+
+    call_order = []
+    client12 = MagicMock()
+    client12.uid = 5
+    client12.call.side_effect = lambda m, meth, a=None, kw=None: 999 if meth == "create" else [{"id": 999, "write_date": "2026-12-16 14:00:00"}]
+
+    def fake_get_client(acct):
+        call_order.append(acct["id"])
+        if acct["id"] == 8:
+            raise ConnectionError("Login timed out - check network connection")
+        return client12
+
+    monkeypatch.setattr(sq, "_get_or_create_client", fake_get_client)
+
+    stats = sq.flush_sync_queue(db_path, priority_account_id=12)
+    assert stats["pushed"] == 1
+    assert call_order == [12, 8]
+
+
+def test_odoo_access_error_marks_failed_immediately(tmp_path):
+    from backend.sync_queue import flush_sync_queue, invalidate_cached_client
+    from common import invalidate_cached_model_schema, save_cached_model_schema
+
+    db_path = str(tmp_path / "test_perm_fail.db")
+    _setup_test_db(db_path, 10)
+    invalidate_cached_model_schema(db_path)
+    invalidate_cached_client()
+    save_cached_model_schema(db_path, 10, "project.project", {
+        "id": {"type": "integer"},
+        "name": {"type": "char"},
+        "write_date": {"type": "datetime"},
+    })
+
+    conn = sqlite3.connect(db_path)
+    conn.execute("INSERT INTO project_project_app (id, account_id, name, odoo_record_id, last_modified, status, mutation_seq) VALUES (20, 10, 'Restricted', 55, '2026-12-16 14:00:00', 'updated', 1)")
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, odoo_record_id, operation, queued_seq, status) VALUES (10, 'project.project', 'project_project_app', 20, 55, 'upsert', 1, 'pending')")
+    conn.commit()
+    conn.close()
+
+    client = MagicMock()
+    client.uid = 5
+
+    def fake_call(model, method, args=None, kwargs=None):
+        if method == "read":
+            return [{"id": 55, "name": "Old", "write_date": "2026-12-01 10:00:00"}]
+        if method == "write":
+            raise RuntimeError("Failed calling 'write' on 'project.project': <Fault 4: \"You are not allowed to modify 'Project' (project.project) records.\">")
+        return []
+
+    client.call.side_effect = fake_call
+
+    stats = flush_sync_queue(db_path, account_id=10, client=client)
+    assert stats["failed"] == 1
+
+    conn = sqlite3.connect(db_path)
+    q_row = conn.execute("SELECT status, retry_count FROM sync_queue WHERE local_id = 20").fetchone()
+    conn.close()
+    assert q_row == ("failed", 1)
+
+
+def test_sync_from_odoo_preserves_notifications_when_queue_has_failed_items(tmp_path):
+    import sync_from_odoo
+    from common import add_notification, invalidate_cached_model_schema, save_cached_model_schema
+
+    db_path = str(tmp_path / "test_preserve_notif.db")
+    _setup_test_db(db_path, 10)
+    invalidate_cached_model_schema(db_path)
+    save_cached_model_schema(db_path, 10, "project.project", {
+        "id": {"type": "integer"},
+        "name": {"type": "char"},
+        "write_date": {"type": "datetime"},
+    })
+
+    conn = sqlite3.connect(db_path)
+    conn.execute("INSERT INTO project_project_app (id, account_id, name, odoo_record_id, status, mutation_seq) VALUES (1, 10, 'Proj', 50, 'updated', 1)")
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, odoo_record_id, operation, status, last_error) VALUES (10, 'project.project', 'project_project_app', 1, 50, 'upsert', 'failed', 'AccessError')")
+    conn.commit()
+    conn.close()
+
+    add_notification(db_path=db_path, account_id=10, notif_type="Sync", message="Failed to sync project.project: Proj", payload={"record_id": 1})
+
+    client = MagicMock()
+    client.call.side_effect = lambda m, meth, a=None, kw=None: []
+
+    sync_from_odoo.sync_model(client, "project.project", "project_project_app", 10, db_path=db_path, run_orphan_check=False)
+
+    conn = sqlite3.connect(db_path)
+    notifs = conn.execute("SELECT message FROM notification WHERE account_id = 10 AND type = 'Sync'").fetchall()
+    conn.close()
+    assert len(notifs) == 1
+    assert "Failed to sync project.project" in notifs[0][0]
+
+
+def test_sync_background_caches_model_access_and_reports_failed_queue(tmp_path, monkeypatch):
+    import importlib
+    sync_mod = importlib.import_module("backend.sync")
+    from config import get_setting
+
+    db_path = str(tmp_path / "test_sync_report.db")
+    _setup_test_db(db_path, 10)
+
+    conn = sqlite3.connect(db_path)
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, odoo_record_id, operation, status, last_error) VALUES (10, 'project.project', 'project_project_app', 1, 50, 'upsert', 'failed', 'AccessError')")
+    conn.commit()
+    conn.close()
+
+    reports = []
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            self.uid = 5
+
+        def register_push_device(self, *args, **kwargs):
+            return {"mode": "none"}
+
+        def call(self, model, method, args=None, kwargs=None):
+            if method == "check_access_rights" and model == "project.project":
+                return False
+            if method == "check_access_rights":
+                return True
+            return []
+
+    monkeypatch.setattr(sync_mod, "OdooClient", FakeClient)
+    monkeypatch.setattr(sync_mod, "sync_all_from_odoo", lambda *a, **kw: None)
+    monkeypatch.setattr(sync_mod, "flush_sync_queue", lambda *a, **kw: {"pushed": 0, "failed": 0, "conflict": 0})
+    monkeypatch.setattr(sync_mod, "write_sync_report_to_db", lambda db, acc, st, msg: reports.append((acc, st, msg)))
+
+    sync_mod.sync(db_path, 10, sync_mode="fast")
+
+    perms = json.loads(get_setting(db_path, "model_access_10", "{}"))
+    assert perms["project.project"]["write"] is False
+    assert perms["project.task"]["write"] is True
+    assert any("Failed" in r[1] for r in reports)
+
+
+def test_discard_sync_queue_item_reverts_baseline_and_clears_error(tmp_path, monkeypatch):
+    from backend import discard_sync_queue_item
+    from backend import sync_queue as sq_mod
+    from common import add_notification
+
+    db_path = str(tmp_path / "test_discard.db")
+    _setup_test_db(db_path, 10)
+
+    conn = sqlite3.connect(db_path)
+    conn.execute(
+        "INSERT INTO project_project_app (id, account_id, name, odoo_record_id, status, mutation_seq) VALUES (1, 10, 'Edited Name', 50, 'updated', 1)"
+    )
+    dirty_payload = json.dumps({"fields": ["name"], "base": {"name": "Original Name"}})
+    conn.execute(
+        "INSERT INTO sync_queue (account_id, model_name, table_name, local_id, odoo_record_id, operation, dirty_fields, status, last_error) VALUES (10, 'project.project', 'project_project_app', 1, 50, 'upsert', ?, 'failed', 'AccessError')",
+        (dirty_payload,),
+    )
+    conn.commit()
+    conn.close()
+
+    add_notification(db_path=db_path, account_id=10, notif_type="Sync", message="Failed to sync project.project: Edited Name", payload={"record_id": 1})
+
+    events = []
+    monkeypatch.setattr(sq_mod, "send", lambda ev, payload: events.append((ev, payload)))
+
+    assert discard_sync_queue_item(db_path, 10, "project.project", 1) is True
+
+    conn = sqlite3.connect(db_path)
+    proj_row = conn.execute("SELECT name, status FROM project_project_app WHERE id = 1").fetchone()
+    q_count = conn.execute("SELECT COUNT(*) FROM sync_queue WHERE local_id = 1").fetchone()[0]
+    notif_count = conn.execute("SELECT COUNT(*) FROM notification WHERE account_id = 10 AND type = 'Sync'").fetchone()[0]
+    conn.close()
+
+    assert proj_row == ("Original Name", "")
+    assert q_count == 0
+    assert notif_count == 0
+    assert ("queue_item_state", {"account_id": 10, "model_name": "project.project", "local_id": 1, "state": "synced"}) in events
+    assert ("queue_discarded", {"account_id": 10, "model_name": "project.project", "local_id": 1}) in events
+
+
+def test_discard_preserves_notifications_when_other_model_error_remains(tmp_path):
+    from backend import discard_sync_queue_item
+    from common import add_notification
+
+    db_path = str(tmp_path / "test_discard_partial.db")
+    _setup_test_db(db_path, 10)
+
+    conn = sqlite3.connect(db_path)
+    conn.execute("INSERT INTO project_project_app (id, account_id, name, odoo_record_id, status) VALUES (1, 10, 'P1', 50, 'updated')")
+    conn.execute("INSERT INTO project_project_app (id, account_id, name, odoo_record_id, status) VALUES (2, 10, 'P2', 51, 'updated')")
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, odoo_record_id, operation, status, last_error) VALUES (10, 'project.project', 'project_project_app', 1, 50, 'upsert', 'failed', 'Err1')")
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, odoo_record_id, operation, status, last_error) VALUES (10, 'project.project', 'project_project_app', 2, 51, 'upsert', 'failed', 'Err2')")
+    conn.commit()
+    conn.close()
+
+    add_notification(db_path=db_path, account_id=10, notif_type="Sync", message="Failed to sync project.project: P2", payload={"record_id": 2})
+
+    assert discard_sync_queue_item(db_path, 10, "project.project", 1) is True
+
+    conn = sqlite3.connect(db_path)
+    notif_count = conn.execute("SELECT COUNT(*) FROM notification WHERE account_id = 10 AND type = 'Sync'").fetchone()[0]
+    conn.close()
+    assert notif_count == 1
+
+
+def test_retry_sync_queue_item_resets_backoff_and_wakes_worker(tmp_path, monkeypatch):
+    from backend import retry_sync_queue_item
+    from backend import sync_queue as sq_mod
+
+    db_path = str(tmp_path / "test_retry_item.db")
+    _setup_test_db(db_path, 10)
+
+    conn = sqlite3.connect(db_path)
+    conn.execute("INSERT INTO project_task_app (id, account_id, name, odoo_record_id, status) VALUES (7, 10, 'Task', 99, 'updated')")
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, odoo_record_id, operation, status, retry_count, next_retry_at, last_error) VALUES (10, 'project.task', 'project_task_app', 7, 99, 'upsert', 'failed', 3, '2099-01-01T00:00:00Z', 'Timed out')")
+    conn.commit()
+    conn.close()
+
+    woken = []
+    monkeypatch.setattr(sq_mod, "wake_sync_queue", lambda dp=None, account_id=-1: woken.append((dp, account_id)) or True)
+
+    assert retry_sync_queue_item(db_path, 10, "project.task", 7) is True
+    assert woken == [(db_path, 10)]
+
+    conn = sqlite3.connect(db_path)
+    q_row = conn.execute("SELECT status, retry_count, next_retry_at, last_error FROM sync_queue WHERE local_id = 7").fetchone()
+    conn.close()
+    assert q_row == ("pending", 0, None, None)
+
+
+def test_flush_reports_min_retry_delay_for_future_pending_item(tmp_path):
+    from backend.sync_queue import flush_sync_queue
+
+    db_path = str(tmp_path / "test_future_retry.db")
+    _setup_test_db(db_path, 10)
+
+    future_ts = (datetime.now(timezone.utc) + timedelta(seconds=15)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    conn = sqlite3.connect(db_path)
+    conn.execute("INSERT INTO project_task_app (id, account_id, name, odoo_record_id, status) VALUES (8, 10, 'Task', 88, 'updated')")
+    conn.execute("INSERT INTO sync_queue (account_id, model_name, table_name, local_id, odoo_record_id, operation, status, retry_count, next_retry_at, last_error) VALUES (10, 'project.task', 'project_task_app', 8, 88, 'upsert', 'pending', 1, ?, 'Timed out')", (future_ts,))
+    conn.commit()
+    conn.close()
+
+    stats = flush_sync_queue(db_path, account_id=10, client=MagicMock())
+    assert stats["min_retry_delay"] is not None
+    assert stats["min_retry_delay"] >= 1

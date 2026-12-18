@@ -2,8 +2,8 @@ import QtQuick 2.7
 import QtTest 1.0
 import QtGraphicalEffects 1.0
 import Lomiri.Components 1.3
-import "../../models/constants.js" as AppConst
 import "../../qml/components/base"
+import "../../qml/components"
 
 Item {
     id: testRoot
@@ -93,8 +93,8 @@ Item {
             testButton.radius = Qt.binding(function() { return testButton.width / 2; });
             testButton.width = Qt.binding(function() { return testButton.buttonSize; });
             testButton.height = Qt.binding(function() { return testButton.buttonSize; });
-            testButton.bgColor = AppConst.Colors.Button.toLowerCase();
-            testButton.fgColor = AppConst.Colors.ButtonText;
+            testButton.bgColor = AppTheme.accent;
+            testButton.fgColor = AppTheme.accentFg;
             clickedSpy.clear();
         }
 
@@ -109,7 +109,7 @@ Item {
             compare(testButton.iconSize, units.gu(3));
             compare(testButton.iconBold, true);
             compare(testButton.radius, units.gu(2.5));
-            compare(testButton.bgColor, AppConst.Colors.Button.toLowerCase());
+            verify(Qt.colorEqual(testButton.bgColor, AppTheme.accent));
         }
 
         function test_initialVisualHierarchy() {

@@ -45,9 +45,9 @@ Page {
     header: PageHeader {
         id: projectheader
         StyleHints {
-            foregroundColor: "white"
-            backgroundColor: LomiriColors.orange
-            dividerColor: LomiriColors.slate
+            foregroundColor: AppTheme.headerFg
+            backgroundColor: AppTheme.headerBg
+            dividerColor: AppTheme.headerDivider
         }
 
         leadingActionBar.actions: [
@@ -129,6 +129,15 @@ Page {
                     console.error(result.error);
                     // You might want to add error notification here
                 }
+            }
+        }
+    }
+
+    Connections {
+        target: typeof mainView !== "undefined" ? mainView : null
+        onAccountDataRefreshRequested: {
+            if (project.visible) {
+                projectlist.refresh();
             }
         }
     }

@@ -72,13 +72,13 @@ Item {
                 selectedId: rootFilter.presetId
 
                 bgColor: "transparent"
-                borderColor: "white"
-                textColor: "white"
-                mutedTextColor: "white"
-                headerBgColor: LomiriColors.orange
-                headerTextColor: "white"
-                dropdownBorderColor: "white"
-                selectedColor: LomiriColors.orange
+                borderColor: AppTheme.headerFg
+                textColor: AppTheme.headerFg
+                mutedTextColor: AppTheme.headerFg
+                headerBgColor: AppTheme.headerBg
+                headerTextColor: AppTheme.headerFg
+                dropdownBorderColor: AppTheme.headerFg
+                selectedColor: AppTheme.accent
 
                 modelData: [
                     { id: -1, name: i18n.dtr("ubtms", "No Filter (All Time)") },
@@ -296,7 +296,7 @@ Item {
 
             Button {
                 text: i18n.dtr("ubtms", "Apply Range")
-                color: LomiriColors.orange
+                color: AppTheme.accent
                 onClicked: {
                     var sStr = Qt.formatDate(customDialog.tempStart, "yyyy-MM-dd");
                     var eStr = Qt.formatDate(customDialog.tempEnd, "yyyy-MM-dd");

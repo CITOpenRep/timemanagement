@@ -68,8 +68,8 @@ Item {
         id: fab
         width: fabSize
         height: fabSize
-        bgColor: LomiriColors.orange
-        fgColor: "white"
+        bgColor: AppTheme.accent
+        fgColor: AppTheme.accentFg
         hoverColor: Qt.darker(bgColor, 1.2)
         radius: width / 2
         anchors.bottom: parent.bottom
@@ -195,8 +195,8 @@ Item {
                     height: units.gu(3.5)
                     radius: width / 2
                     iconName: "edit-clear"
-                    bgColor: LomiriColors.orange
-                    fgColor: "white"
+                    bgColor: AppTheme.accent
+                    fgColor: AppTheme.accentFg
                     hoverColor: Qt.darker(bgColor, 1.2)
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.right: parent.right
@@ -275,7 +275,7 @@ Item {
                         visible: selectedIndex === model.originalIndex
                         width: units.gu(0.5)
                         height: parent.height * 0.6
-                        color: LomiriColors.orange
+                        color: AppTheme.accent
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.leftMargin: units.gu(0.5)

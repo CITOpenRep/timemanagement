@@ -121,9 +121,9 @@ Page {
             hasDraft: draftHandler.hasUnsavedChanges
         }
         StyleHints {
-            foregroundColor: "white"
-            backgroundColor: LomiriColors.orange
-            dividerColor: LomiriColors.slate
+            foregroundColor: AppTheme.headerFg
+            backgroundColor: AppTheme.headerBg
+            dividerColor: AppTheme.headerDivider
         }
         trailingActionBar.numberOfSlots: 4
         trailingActionBar.delegate: Component {
@@ -460,7 +460,7 @@ Page {
                             font.pixelSize: units.gu(2)
                             width: parent.width - units.gu(13)
                             anchors.verticalCenter: parent.verticalCenter
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black"
+                            color: AppTheme.textPrimary
                         }
                     }
                     
@@ -480,7 +480,7 @@ Page {
                             font.pixelSize: units.gu(2)
                             width: parent.width - units.gu(13)
                             anchors.verticalCenter: parent.verticalCenter
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black"
+                            color: AppTheme.textPrimary
                             wrapMode: Text.WordWrap
                         }
                     }
@@ -519,7 +519,7 @@ Page {
                             color: "transparent"
                             radius: units.gu(0.5)
                             border.width: parent.activeFocus ? units.gu(0.2) : units.gu(0.1)
-                            border.color: parent.activeFocus ? LomiriColors.orange : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#d3d1d1" : "#999")
+                            border.color: parent.activeFocus ? AppTheme.accent : AppTheme.borderColor
                         }
                     }
                 }
@@ -578,7 +578,7 @@ Page {
                             font.pixelSize: units.gu(2)
                             width: parent.width * 0.3
                             horizontalAlignment: Text.AlignRight
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black"
+                            color: AppTheme.textPrimary
                         }
                     }
                     
@@ -784,9 +784,10 @@ Page {
             draftHandler.updateOriginalData(newBaseline);
             
             isReadOnly = true;
+            accountid = updateData.account_id;
             notifPopup.open("Saved", "Project Update has been saved successfully", "success");
-            if (accountid > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
-                mainView.triggerDebouncedSync(accountid);
+            if (updateData.account_id > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
+                mainView.triggerDebouncedSync(updateData.account_id, "project.update", recordid);
             }
         }
     }

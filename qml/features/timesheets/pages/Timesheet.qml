@@ -57,10 +57,9 @@ Page {
     header: PageHeader {
         id: tsHeader
         StyleHints {
-            foregroundColor: "white"
-
-            backgroundColor: LomiriColors.orange
-            dividerColor: LomiriColors.slate
+            foregroundColor: AppTheme.headerFg
+            backgroundColor: AppTheme.headerBg
+            dividerColor: AppTheme.headerDivider
         }
 
         title: timeSheet.title + (draftHandler.hasUnsavedChanges ? " •" : "")
@@ -231,7 +230,7 @@ Page {
             notifPopup.open("Saved", "Timesheet has been saved successfully", "success");
             
             if (!isLocal && !isTimerActive && timesheet_data.instance_id > 0 && (ids.task_id !== null || ids.subtask_id !== null || determinedStatus === "updated") && typeof rootApp !== "undefined" && rootApp && typeof rootApp.triggerDebouncedSync === "function") {
-                rootApp.triggerDebouncedSync(timesheet_data.instance_id);
+                rootApp.triggerDebouncedSync(timesheet_data.instance_id, "account.analytic.line", recordid);
             }
 
             // If timer is running, update the active timer title in TimerService
@@ -337,7 +336,7 @@ Page {
 
         notifPopup.open("Finalized", isLocal ? "Timesheet has been saved successfully" : "Timesheet is now ready to sync", "success");
         if (!isLocal && timesheet_data.instance_id > 0 && typeof rootApp !== "undefined" && rootApp && typeof rootApp.triggerDebouncedSync === "function") {
-            rootApp.triggerDebouncedSync(timesheet_data.instance_id);
+            rootApp.triggerDebouncedSync(timesheet_data.instance_id, "account.analytic.line", recordid);
         }
         return true;
     }

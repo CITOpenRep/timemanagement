@@ -26,6 +26,7 @@ import QtQuick 2.7
 import QtFeedback 5.0
 import Lomiri.Components 1.3
 import Lomiri.Components.ListItems 1.3 as ListItem
+import ".."
 
 Item {
     id: root
@@ -33,7 +34,7 @@ Item {
     property Action leftSideAction: null
     property list<Action> rightSideActions
     property color color: "transparent"
-    property color highlightColor: Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, 0.14)
+    property color highlightColor: Qt.rgba(AppTheme.accent.r, AppTheme.accent.g, AppTheme.accent.b, 0.14)
     property bool locked: false
     property bool swipeEnabled: true
     property bool triggerActionOnMouseRelease: true
@@ -51,7 +52,7 @@ Item {
     readonly property real leftThreshold: 0.45
     readonly property real leftTriggerX: leftActionWidth * leftThreshold
     readonly property bool leftActionEnabled: leftSideAction !== null && leftSideAction.visible && leftSideAction.enabled
-    readonly property bool leftActionHighlighted: leftActionEnabled && main.x >= leftTriggerX
+    property bool leftActionHighlighted: false
     readonly property string swipeState: main.x === 0 ? "Normal" : (main.x > 0 ? "LeftToRight" : "RightToLeft")
     readonly property bool swiping: mainItemMoving.running || mouseArea.drag.active
     readonly property bool highlighted: mouseArea.pressed && !mouseArea.drag.active
@@ -134,20 +135,27 @@ Item {
         var activationOffset = actionFullWidth * 0.55;
         var xOffset = Math.abs(main.x);
 
+        root.leftActionHighlighted = root.leftActionEnabled
+            && main.x >= root.leftTriggerX
+            && main.x <= (root.leftActionWidth + root.actionThreshold);
+
         if (main.x < 0 && _visibleRightSideActions.length > 0 && xOffset >= activationOffset) {
-            var index = Math.min(Math.floor((xOffset - activationOffset) / actionFullWidth), _visibleRightSideActions.length - 1);
-            root.activeItem = rightActionsRepeater.itemAt(index);
-            root.activeAction = _visibleRightSideActions[index];
-        } else {
-            root.activeItem = null;
-            root.activeAction = null;
+            var index = Math.floor((xOffset - activationOffset) / actionFullWidth);
+            if (index < _visibleRightSideActions.length) {
+                root.activeItem = rightActionsRepeater.itemAt(index);
+                root.activeAction = _visibleRightSideActions[index];
+                return;
+            }
         }
+        root.activeItem = null;
+        root.activeAction = null;
     }
 
     function resetSwipe() {
         main.x = 0;
         root.activeItem = null;
         root.activeAction = null;
+        root.leftActionHighlighted = false;
     }
 
     Component.onCompleted: _syncVisibleActions()
@@ -191,7 +199,7 @@ Item {
             bottomMargin: divider.visible ? divider.height : 0
             right: main.left
         }
-        width: root.leftActionWidth + root.actionThreshold
+        width: Math.max(root.leftActionWidth + root.actionThreshold, main.x)
         visible: root.leftActionEnabled
         color: root.leftActionHighlighted
             ? LomiriColors.red
@@ -278,7 +286,7 @@ Item {
                         source: modelData.iconSource ? modelData.iconSource : ""
                         name: modelData.iconName ? modelData.iconName : ""
                         color: root.activeAction === modelData || !root.triggerActionOnMouseRelease
-                            ? LomiriColors.orange
+                            ? AppTheme.accent
                             : theme.palette.normal.backgroundSecondaryText
                     }
 
@@ -290,7 +298,7 @@ Item {
                             bottom: actItem.bottom
                             bottomMargin: units.gu(1.4)
                         }
-                        color: LomiriColors.orange
+                        color: AppTheme.accent
                         visible: root.activeAction === modelData && root.showActionHighlight
                         onVisibleChanged: {
                             if (visible) {
@@ -415,8 +423,8 @@ Item {
         drag {
             target: (mouseArea.isLocked || triggerAction.running) ? null : main
             axis: Drag.XAxis
-            minimumX: rightActionsView.visible ? -rightActionsView.width : 0
-            maximumX: leftActionView.visible ? leftActionView.width : 0
+            minimumX: rightActionsView.visible ? -root.width : 0
+            maximumX: leftActionView.visible ? root.width : 0
             threshold: root.actionThreshold
         }
 
@@ -445,6 +453,7 @@ Item {
                 root.returnToBounds();
                 root.activeAction = null;
                 root.activeItem = null;
+                root.leftActionHighlighted = false;
             }
         }
 
@@ -452,6 +461,7 @@ Item {
             root.returnToBounds();
             root.activeAction = null;
             root.activeItem = null;
+            root.leftActionHighlighted = false;
         }
 
         onClicked: {

@@ -27,6 +27,7 @@ import QtQuick.Controls 2.2
 import QtQuick.LocalStorage 2.7 as Sql
 import Lomiri.Components 1.3
 import "../components"
+import "../../../components"
 
 Page {
     id: themeSettingsPage
@@ -70,14 +71,35 @@ Page {
         }
     }
 
-    Rectangle {
+    function setColorSchemePreference(schemeId) {
+        try {
+            AppTheme.setScheme(schemeId);
+            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
+            db.transaction(function (tx) {
+                tx.executeSql('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)');
+                tx.executeSql('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)', ['color_scheme', schemeId]);
+            });
+        } catch (e) {
+            console.warn("Error saving color scheme to database:", e);
+        }
+    }
+
+    Flickable {
         anchors.top: pageHeader.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#111" : "transparent"
+        contentHeight: mainColumn.height + units.gu(4)
+        clip: true
+
+        Rectangle {
+            anchors.fill: parent
+            color: AppTheme.isDark ? AppTheme.pageBg : "transparent"
+            z: -1
+        }
 
         Column {
+            id: mainColumn
             width: parent.width - units.gu(4)
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
@@ -88,8 +110,8 @@ Page {
             Rectangle {
                 width: parent.width
                 height: themeSection.height + units.gu(2)
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#1a1a1a" : "#f8f8f8"
-                border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#444" : "#ddd"
+                color: AppTheme.surfaceBg
+                border.color: AppTheme.borderColor
                 border.width: 1
                 radius: units.gu(1)
 
@@ -106,14 +128,14 @@ Page {
                         text: i18n.dtr("ubtms", "App Theme Preference")
                         font.pixelSize: units.gu(2.5)
                         font.bold: true
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "#333"
+                        color: AppTheme.textPrimary
                         anchors.horizontalCenter: parent.horizontalCenter
                     }
 
                     Text {
                         text: i18n.dtr("ubtms", "Choose your preferred theme for the application")
                         font.pixelSize: units.gu(1.5)
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#b0b0b0" : "#666"
+                        color: AppTheme.textSecondary
                         anchors.horizontalCenter: parent.horizontalCenter
                         wrapMode: Text.WordWrap
                         width: parent.width
@@ -133,7 +155,7 @@ Page {
                                 width: units.gu(8)
                                 height: units.gu(6)
                                 color: "#ffffff"
-                                border.color: getCurrentTheme() === "Ubuntu.Components.Themes.Ambiance" ? LomiriColors.orange : "#ccc"
+                                border.color: getCurrentTheme() === "Ubuntu.Components.Themes.Ambiance" ? AppTheme.accent : "#ccc"
                                 border.width: getCurrentTheme() === "Ubuntu.Components.Themes.Ambiance" ? 3 : 1
                                 radius: units.gu(0.5)
 
@@ -174,7 +196,7 @@ Page {
                             Text {
                                 text: i18n.dtr("ubtms", "Light Theme")
                                 font.pixelSize: units.gu(1.5)
-                                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "#333"
+                                color: AppTheme.textPrimary
                                 anchors.horizontalCenter: parent.horizontalCenter
                             }
 
@@ -198,7 +220,7 @@ Page {
                                 width: units.gu(8)
                                 height: units.gu(6)
                                 color: "#2c2c2c"
-                                border.color: getCurrentTheme() === "Ubuntu.Components.Themes.SuruDark" ? LomiriColors.orange : "#666"
+                                border.color: getCurrentTheme() === "Ubuntu.Components.Themes.SuruDark" ? AppTheme.accent : "#666"
                                 border.width: getCurrentTheme() === "Ubuntu.Components.Themes.SuruDark" ? 3 : 1
                                 radius: units.gu(0.5)
 
@@ -239,7 +261,7 @@ Page {
                             Text {
                                 text: i18n.dtr("ubtms", "Dark Theme")
                                 font.pixelSize: units.gu(1.5)
-                                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "#333"
+                                color: AppTheme.textPrimary
                                 anchors.horizontalCenter: parent.horizontalCenter
                             }
 
@@ -252,6 +274,105 @@ Page {
                                         setThemePreference("Ubuntu.Components.Themes.SuruDark");
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Color Scheme Section
+            Rectangle {
+                width: parent.width
+                height: schemeSection.height + units.gu(2)
+                color: AppTheme.surfaceBg
+                border.color: AppTheme.borderColor
+                border.width: 1
+                radius: units.gu(1)
+
+                Column {
+                    id: schemeSection
+                    width: parent.width - units.gu(2)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.top
+                    anchors.topMargin: units.gu(1)
+                    spacing: units.gu(1.2)
+
+                    Text {
+                        text: i18n.dtr("ubtms", "Color Scheme")
+                        font.pixelSize: units.gu(2.2)
+                        font.bold: true
+                        color: AppTheme.textPrimary
+                        anchors.horizontalCenter: parent.horizontalCenter
+                    }
+
+                    Text {
+                        text: i18n.dtr("ubtms", "Choose an accent and dashboard color palette")
+                        font.pixelSize: units.gu(1.4)
+                        color: AppTheme.textSecondary
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        wrapMode: Text.WordWrap
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                    }
+
+                    Repeater {
+                        model: AppTheme.schemeOrder
+
+                        delegate: Rectangle {
+                            readonly property string schemeId: modelData
+                            readonly property var schemeData: AppTheme.schemes[schemeId]
+                            readonly property bool selected: AppTheme.activeScheme === schemeId
+
+                            width: parent.width
+                            height: units.gu(6.5)
+                            radius: units.gu(0.7)
+                            color: selected ? AppTheme.accentSubtle : AppTheme.cardBg
+                            border.color: selected ? AppTheme.accent : AppTheme.borderColor
+                            border.width: selected ? 2 : 1
+
+                            Row {
+                                anchors.fill: parent
+                                anchors.leftMargin: units.gu(1.5)
+                                anchors.rightMargin: units.gu(1.5)
+                                spacing: units.gu(1.2)
+
+                                // Palette preview dots (accent + 4 quadrant tones)
+                                Row {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: units.gu(0.4)
+
+                                    Rectangle { width: units.gu(1.6); height: units.gu(1.6); radius: width / 2; color: schemeData.quadrantQ1 }
+                                    Rectangle { width: units.gu(1.6); height: units.gu(1.6); radius: width / 2; color: schemeData.quadrantQ2 }
+                                    Rectangle { width: units.gu(1.6); height: units.gu(1.6); radius: width / 2; color: schemeData.quadrantQ3 }
+                                    Rectangle { width: units.gu(1.6); height: units.gu(1.6); radius: width / 2; color: schemeData.quadrantQ4; border.width: 1; border.color: AppTheme.borderSubtle }
+                                }
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width - units.gu(12)
+                                    text: schemeId === "ubuntu"
+                                          ? i18n.dtr("ubtms", schemeData.label) + " (" + i18n.dtr("ubtms", "Default") + ")"
+                                          : i18n.dtr("ubtms", schemeData.label)
+                                    font.pixelSize: units.gu(1.7)
+                                    font.bold: selected
+                                    color: selected ? AppTheme.accent : AppTheme.textPrimary
+                                    elide: Text.ElideRight
+                                }
+
+                                Icon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: units.gu(2.2)
+                                    height: units.gu(2.2)
+                                    name: "tick"
+                                    color: AppTheme.accent
+                                    visible: selected
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: themeSettingsPage.setColorSchemePreference(schemeId)
                             }
                         }
                     }

@@ -81,7 +81,7 @@ Item {
                 height: dialerMenu.itemSize
                 anchors.right: parent ? parent.right : undefined
 
-                readonly property bool isDarkTheme: theme.name === "Ubuntu.Components.Themes.SuruDark"
+                readonly property bool isDarkTheme: AppTheme.isDark
                 readonly property string itemIcon: (modelData && modelData.iconName) ? modelData.iconName : "add"
                 readonly property string itemLabel: (modelData && modelData.label) ? modelData.label : ""
 
@@ -162,7 +162,7 @@ Item {
                             height: units.gu(3.8)
                             radius: width / 2
                             anchors.verticalCenter: parent.verticalCenter
-                            color: LomiriColors.orange
+                            color: AppTheme.accent
 
                             Icon {
                                 id: actionIcon
@@ -215,7 +215,7 @@ Item {
             id: fabCircle
             anchors.fill: parent
             radius: width / 2
-            color: fabMouseArea.containsMouse ? Qt.darker(LomiriColors.orange, 1.1) : LomiriColors.orange
+            color: fabMouseArea.containsMouse ? Qt.darker(AppTheme.accent, 1.1) : AppTheme.accent
 
             Behavior on color {
                 ColorAnimation { duration: 150 }

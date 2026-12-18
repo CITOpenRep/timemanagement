@@ -38,13 +38,13 @@ Item {
     property bool _ownsOpenPicker: false
     z: !collapsed ? 9999 : 1
 
-    readonly property bool isDarkTheme: (typeof Theme !== "undefined" && Theme.name === "Ubuntu.Components.Themes.SuruDark") || (typeof theme !== "undefined" && theme.name === "Ubuntu.Components.Themes.SuruDark")
+    readonly property bool isDarkTheme: AppTheme.isDark
 
     // Styling properties (callers can assign custom colors or rely on theme defaults)
     property var bgColor: undefined
     property var dropdownBgColor: undefined
     property var disabledBgColor: undefined
-    property color selectedColor: AppConst.Colors.Primary || "#3498db"
+    property color selectedColor: AppTheme.accent
     property var borderColor: undefined
     property var textColor: undefined
     property var mutedTextColor: undefined

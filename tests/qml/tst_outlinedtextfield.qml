@@ -2,6 +2,7 @@ import QtQuick 2.7
 import QtTest 1.0
 import Lomiri.Components 1.3
 import "../../qml/components/base"
+import "../../qml/components"
 
 Item {
     id: testRoot
@@ -133,20 +134,20 @@ Item {
             // Unfocused initial state
             compare(field.activeFocus, false);
             compare(borderRect.border.width, 1);
-            verify(borderRect.border.color !== LomiriColors.blue,
-                   "Unfocused border color should not be blue");
+            verify(!Qt.colorEqual(borderRect.border.color, AppTheme.accent),
+                   "Unfocused border color should not match accent");
 
             // Acquire focus
             field.forceActiveFocus();
             tryCompare(field, "activeFocus", true, 500);
             compare(borderRect.border.width, 2);
-            compare(borderRect.border.color, LomiriColors.blue);
+            verify(Qt.colorEqual(borderRect.border.color, AppTheme.accent));
 
             // Lose focus
             testRoot.forceActiveFocus();
             tryCompare(field, "activeFocus", false, 500);
             compare(borderRect.border.width, 1);
-            verify(borderRect.border.color !== LomiriColors.blue);
+            verify(!Qt.colorEqual(borderRect.border.color, AppTheme.accent));
         }
 
         function test_labelColorUpdatesOnFocus() {
@@ -157,17 +158,17 @@ Item {
             verify(field !== null);
 
             // Unfocused label color
-            verify(labelText.color !== LomiriColors.blue);
+            verify(!Qt.colorEqual(labelText.color, AppTheme.accent));
 
-            // Focused label color switches to blue
+            // Focused label color switches to accent
             field.forceActiveFocus();
             tryCompare(field, "activeFocus", true, 500);
-            compare(labelText.color, LomiriColors.blue);
+            verify(Qt.colorEqual(labelText.color, AppTheme.accent));
 
             // Unfocusing restores muted label color
             testRoot.forceActiveFocus();
             tryCompare(field, "activeFocus", false, 500);
-            verify(labelText.color !== LomiriColors.blue);
+            verify(!Qt.colorEqual(labelText.color, AppTheme.accent));
         }
 
         // ── Placeholder Visibility Dynamics ──

@@ -4,6 +4,7 @@ import Lomiri.Components 1.3
 import "../../models/draft_manager.js" as DraftManager
 import "../../models/notifications.js" as Notifications
 import "../../models/logger.js" as Logger
+import "../components"
 
 Item {
     id: startupManager
@@ -681,6 +682,34 @@ Item {
             }
         } catch (e) {
             Theme.name = "Ubuntu.Components.Themes.Ambiance";
+        }
+
+        try {
+            var savedScheme = getSavedColorScheme();
+            if (savedScheme !== "" && AppTheme.schemes.hasOwnProperty(savedScheme)) {
+                AppTheme.setScheme(savedScheme);
+            } else {
+                AppTheme.setScheme("ubuntu");
+            }
+        } catch (e) {
+            AppTheme.setScheme("ubuntu");
+        }
+    }
+
+    function getSavedColorScheme() {
+        try {
+            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
+            var schemeName = "";
+            db.transaction(function (tx) {
+                tx.executeSql("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)");
+                var result = tx.executeSql("SELECT value FROM app_settings WHERE key = ?", ["color_scheme"]);
+                if (result.rows.length > 0) {
+                    schemeName = result.rows.item(0).value;
+                }
+            });
+            return schemeName;
+        } catch (e) {
+            return "";
         }
     }
 

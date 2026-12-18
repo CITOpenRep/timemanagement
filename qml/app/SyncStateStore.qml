@@ -185,6 +185,45 @@ QtObject {
         setItemState(accountId, modelName, localId, "synced", "", "");
     }
 
+    function _callQueueAction(fnName, accountId, modelName, localId) {
+        if (!_bridge || !_bridge.ready) {
+            return;
+        }
+        var accNum = Number(accountId);
+        var recNum = Number(localId);
+        var modelStr = String(modelName || "");
+        _bridge.call("backend.resolve_qml_db_path", ["ubtms"], function (dbPath) {
+            var resolved = dbPath || "app_settings.db";
+            _bridge.call(fnName, [resolved, accNum, modelStr, recNum], function (ok) {
+                if (ok === false) {
+                    hydrate(accNum);
+                }
+            });
+        });
+    }
+
+    function discardItem(accountId, modelName, localId) {
+        if (accountId === undefined || accountId === null || Number(accountId) <= 0) {
+            return;
+        }
+        if (!modelName || localId === undefined || localId === null || Number(localId) <= 0) {
+            return;
+        }
+        markSynced(accountId, modelName, localId);
+        _callQueueAction("backend.discard_sync_queue_item", accountId, modelName, localId);
+    }
+
+    function retryItem(accountId, modelName, localId) {
+        if (accountId === undefined || accountId === null || Number(accountId) <= 0) {
+            return;
+        }
+        if (!modelName || localId === undefined || localId === null || Number(localId) <= 0) {
+            return;
+        }
+        markPending(accountId, modelName, localId);
+        _callQueueAction("backend.retry_sync_queue_item", accountId, modelName, localId);
+    }
+
     function handleEvent(evt) {
         if (!evt || !evt.event) {
             return;
@@ -203,6 +242,8 @@ QtObject {
             hydrate(-1);
         } else if (evt.event === "queue_synced") {
             _states = _pruneExpiredSynced(_states, Date.now());
+        } else if (evt.event === "queue_flush_finished") {
+            hydrate(-1);
         }
     }
 
@@ -239,7 +280,7 @@ QtObject {
             return "";
         }
         var entry = _states[_makeKey(accountId, modelName, localId)];
-        if (entry && (entry.state === "failed" || entry.state === "conflict")) {
+        if (entry && (entry.state === "failed" || entry.state === "conflict" || entry.state === "pending")) {
             return entry.error || "";
         }
         return "";

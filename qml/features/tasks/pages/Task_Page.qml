@@ -46,9 +46,9 @@ Page {
     header: PageHeader {
         id: taskheader
         StyleHints {
-            foregroundColor: "white"
-            backgroundColor: LomiriColors.orange
-            dividerColor: LomiriColors.slate
+            foregroundColor: AppTheme.headerFg
+            backgroundColor: AppTheme.headerBg
+            dividerColor: AppTheme.headerDivider
         }
 
         leadingActionBar.actions: [
@@ -408,10 +408,14 @@ Page {
                 if (check.hasChildren) {
                     notifPopup.open("Blocked", "This task has child tasks. Please delete them first.", "warning");
                 } else {
+                    var taskBeforeDelete = Task.getTaskDetails(recordId);
                     var result = Task.markTaskAsDeleted(recordId);
                     if (!result.success) {
                         notifPopup.open("Error", result.message, "error");
                     } else {
+                        if (taskBeforeDelete && taskBeforeDelete.account_id > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
+                            mainView.triggerDebouncedSync(taskBeforeDelete.account_id, "project.task", recordId);
+                        }
                         notifPopup.open("Deleted", result.message, "success");
                         pageStack.removePages(task);
                         apLayout.addPageToCurrentColumn(task, Qt.resolvedUrl("Task_Page.qml"));

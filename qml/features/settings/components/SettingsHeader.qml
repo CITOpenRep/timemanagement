@@ -42,9 +42,9 @@ PageHeader {
     property list<Action> trailingActions
 
     StyleHints {
-        foregroundColor: "white"
-        backgroundColor: LomiriColors.orange
-        dividerColor: LomiriColors.slate
+        foregroundColor: AppTheme.headerFg
+        backgroundColor: AppTheme.headerBg
+        dividerColor: AppTheme.headerDivider
     }
 
     trailingActionBar.delegate: Component {

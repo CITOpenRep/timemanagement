@@ -1,6 +1,7 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
+import "../../../components"
 
 Dialog {
     id: chartInfoPopup
@@ -32,7 +33,7 @@ Dialog {
                 wrapMode: Text.WordWrap
                 text: "📌 " + i18n.dtr("ubtms", "Priority Matrix (Chart 1 & 2)")
                 font.weight: Font.DemiBold
-                color: LomiriColors.blue
+                color: AppTheme.accent
             }
             Label {
                 width: parent.width
@@ -48,7 +49,7 @@ Dialog {
                 wrapMode: Text.WordWrap
                 text: "📊 " + i18n.dtr("ubtms", "Projectwise Time Spent (Chart 3)")
                 font.weight: Font.DemiBold
-                color: LomiriColors.blue
+                color: AppTheme.accent
             }
             Label {
                 width: parent.width
@@ -64,7 +65,7 @@ Dialog {
                 wrapMode: Text.WordWrap
                 text: "📋 " + i18n.dtr("ubtms", "Task Drilldown (Chart 4)")
                 font.weight: Font.DemiBold
-                color: LomiriColors.blue
+                color: AppTheme.accent
             }
             Label {
                 width: parent.width
@@ -80,7 +81,7 @@ Dialog {
                 wrapMode: Text.WordWrap
                 text: "🎨 " + i18n.dtr("ubtms", "What Do The Colors Mean?")
                 font.weight: Font.DemiBold
-                color: LomiriColors.blue
+                color: AppTheme.accent
             }
             Label {
                 width: parent.width
@@ -116,7 +117,7 @@ Dialog {
     
     Button {
         text: i18n.dtr("ubtms", "Got it!")
-        color: LomiriColors.blue
+        color: AppTheme.accent
         onClicked: PopupUtils.close(chartInfoPopup)
     }
 }

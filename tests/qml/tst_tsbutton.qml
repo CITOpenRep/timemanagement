@@ -1,8 +1,8 @@
 import QtQuick 2.7
 import QtTest 1.0
 import Lomiri.Components 1.3
-import "../../models/constants.js" as AppConst
 import "../../qml/components/base"
+import "../../qml/components"
 
 Item {
     id: testRoot
@@ -111,10 +111,10 @@ Item {
             testButton.spacing = units.gu(1);
             testButton.radius = units.gu(0.8);
             testButton.borderColor = "transparent";
-            testButton.fgColor = AppConst.Colors.ButtonText;
-            testButton.hoverColor = AppConst.Colors.ButtonHover;
+            testButton.fgColor = AppTheme.accentFg;
+            testButton.hoverColor = AppTheme.accentHover;
             testButton.bgColor = Qt.binding(function() {
-                return (testButton.enabled) ? AppConst.Colors.Button : AppConst.Colors.ButtonDisabled;
+                return (testButton.enabled) ? AppTheme.accent : AppTheme.accentDisabled;
             });
             testButton.iconColor = Qt.binding(function() {
                 return testButton.fgColor;
@@ -137,9 +137,9 @@ Item {
             compare(testButton.iconBold, false);
             compare(testButton.spacing, units.gu(1));
             compare(testButton.radius, units.gu(0.8));
-            compare(testButton.bgColor, AppConst.Colors.Button.toLowerCase());
+            verify(Qt.colorEqual(testButton.bgColor, AppTheme.accent));
             compare(testButton.fgColor, "#ffffff");
-            compare(testButton.hoverColor, AppConst.Colors.ButtonHover.toLowerCase());
+            verify(Qt.colorEqual(testButton.hoverColor, AppTheme.accentHover));
             compare(testButton.borderColor, "#00000000");
         }
 
@@ -196,15 +196,15 @@ Item {
 
         function test_disabledStateBgColor() {
             compare(testButton.enabled, true);
-            compare(testButton.bgColor, AppConst.Colors.Button.toLowerCase());
+            verify(Qt.colorEqual(testButton.bgColor, AppTheme.accent));
 
             testButton.enabled = false;
             compare(testButton.enabled, false);
-            compare(testButton.bgColor, "#808080");
+            verify(Qt.colorEqual(testButton.bgColor, AppTheme.accentDisabled));
 
             testButton.enabled = true;
             compare(testButton.enabled, true);
-            compare(testButton.bgColor, AppConst.Colors.Button.toLowerCase());
+            verify(Qt.colorEqual(testButton.bgColor, AppTheme.accent));
         }
 
         // ── Text & Typography ──

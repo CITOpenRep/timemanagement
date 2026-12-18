@@ -6,6 +6,7 @@
 import QtQuick 2.7
 import QtQuick.Layouts 1.3
 import Lomiri.Components 1.3
+import "../../../components"
 
 Item {
     id: root
@@ -22,9 +23,7 @@ Item {
 
     signal toggled(string groupKey)
 
-    readonly property bool isDark: typeof theme !== "undefined"
-        ? (theme.name === "Ubuntu.Components.Themes.SuruDark")
-        : false
+    readonly property bool isDark: AppTheme.isDark
 
     readonly property string groupIconName: {
         if (groupBy === "week" || groupBy === "month" || groupBy === "year") return "calendar";
@@ -37,8 +36,8 @@ Item {
     ListItem {
         anchors.fill: parent
         height: root.height
-        color: root.isDark ? "#1C1C1F" : "#F5F5F7"
-        highlightColor: Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, 0.10)
+        color: AppTheme.groupHeaderBg
+        highlightColor: AppTheme.accentSubtle
         divider.visible: true
 
         RowLayout {
@@ -51,7 +50,7 @@ Item {
                 name: root.groupIconName
                 width: units.gu(1.9)
                 height: units.gu(1.9)
-                color: LomiriColors.orange
+                color: AppTheme.accent
             }
 
             Label {
@@ -80,7 +79,7 @@ Item {
                 text: root.totalHours + " H"
                 textSize: Label.Small
                 font.bold: true
-                color: LomiriColors.orange
+                color: AppTheme.accent
             }
 
             Icon {

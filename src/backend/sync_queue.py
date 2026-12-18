@@ -59,6 +59,7 @@ _worker_lock = threading.Lock()
 _worker_event = threading.Event()
 _worker_thread = None
 _worker_db_path = None
+_worker_priority_account_id = None
 _retry_timer = None
 
 
@@ -102,6 +103,8 @@ def _is_transient_error(err_str):
         "not linked to any document",
         "unknown model",
         "required field",
+        "you are not allowed",
+        "security restrictions",
     )
     if any(m in lower for m in permanent_markers):
         return False
@@ -342,8 +345,8 @@ def _backfill_parent_odoo_id(conn, account_id, parent_model, local_id, new_odoo_
             (new_odoo_id, account_id, local_id),
         )
         cur.execute(
-            "UPDATE mail_activity_app SET task_id = ?, link_id = ?, resId = ? WHERE account_id = ? AND resModel = 'project.task' AND (link_id = ? OR task_id = ?) AND odoo_record_id IS NULL",
-            (new_odoo_id, new_odoo_id, new_odoo_id, account_id, local_id, local_id),
+            "UPDATE mail_activity_app SET task_id = ?, link_id = ? WHERE account_id = ? AND resModel = 'project.task' AND (link_id = ? OR task_id = ?) AND odoo_record_id IS NULL",
+            (new_odoo_id, new_odoo_id, account_id, local_id, local_id),
         )
         cur.execute(
             "UPDATE account_analytic_line_app SET task_id = ? WHERE account_id = ? AND task_id = ? AND odoo_record_id IS NULL",
@@ -375,8 +378,8 @@ def _backfill_parent_odoo_id(conn, account_id, parent_model, local_id, new_odoo_
             (new_odoo_id, account_id, local_id),
         )
         cur.execute(
-            "UPDATE mail_activity_app SET project_id = ?, link_id = ?, resId = ? WHERE account_id = ? AND resModel = 'project.project' AND (link_id = ? OR project_id = ?) AND odoo_record_id IS NULL",
-            (new_odoo_id, new_odoo_id, new_odoo_id, account_id, local_id, local_id),
+            "UPDATE mail_activity_app SET project_id = ?, link_id = ? WHERE account_id = ? AND resModel = 'project.project' AND (link_id = ? OR project_id = ?) AND odoo_record_id IS NULL",
+            (new_odoo_id, new_odoo_id, account_id, local_id, local_id),
         )
         cur.execute(
             "UPDATE account_analytic_line_app SET project_id = ? WHERE account_id = ? AND project_id = ? AND odoo_record_id IS NULL",
@@ -648,7 +651,9 @@ def _mark_queue_conflict(db_path, account_id, model_name, local_id, message):
 def _mark_queue_retry_or_failed(db_path, account_id, model_name, local_id, current_retry_count, err_str):
     next_retry_count = int(current_retry_count or 0) + 1
     is_transient = _is_transient_error(err_str)
-    max_attempts = MAX_TRANSIENT_RETRIES if is_transient else MAX_PERMANENT_RETRIES
+    err_lower = (err_str or "").lower()
+    is_immediate_perm = any(m in err_lower for m in ("you are not allowed", "security restrictions", "accesserror", "access denied"))
+    max_attempts = 1 if is_immediate_perm else (MAX_TRANSIENT_RETRIES if is_transient else MAX_PERMANENT_RETRIES)
 
     if next_retry_count >= max_attempts:
         safe_sql_execute(
@@ -856,6 +861,7 @@ def flush_sync_queue(
     client=None,
     config_path="field_config.json",
     ignore_backoff=False,
+    priority_account_id=None,
 ):
     """
     Drain all ready pending sync_queue jobs in dependency order.
@@ -872,6 +878,7 @@ def flush_sync_queue(
 
         accounts = {acc["id"]: acc for acc in get_all_accounts(db_path) if acc.get("id") and acc.get("id") > 0}
         now_str = _utc_now_str()
+        failed_account_errors = {}
 
         # Up to 3 passes resolve parent->child creations (e.g. Project -> Task -> Subtask -> Timesheet)
         for _pass in range(3):
@@ -923,7 +930,14 @@ def flush_sync_queue(
                     "retry_count": r[10],
                 })
 
-            items.sort(key=lambda x: (x["account_id"], MODEL_PRIORITY.get(x["model_name"], 99), x["id"]))
+            items.sort(
+                key=lambda x: (
+                    0 if (priority_account_id and x["account_id"] == priority_account_id) else 1,
+                    x["account_id"],
+                    MODEL_PRIORITY.get(x["model_name"], 99),
+                    x["id"],
+                )
+            )
 
             made_progress = False
             for item in items:
@@ -940,10 +954,19 @@ def flush_sync_queue(
 
                 use_client = client if (client is not None and (account_id is None or acct_id == account_id)) else None
                 if use_client is None:
+                    if acct_id in failed_account_errors:
+                        delay_sec, _ = _mark_queue_retry_or_failed(
+                            db_path, acct_id, item["model_name"], item["local_id"], item["retry_count"], failed_account_errors[acct_id]
+                        )
+                        if delay_sec is not None:
+                            if stats["min_retry_delay"] is None or delay_sec < stats["min_retry_delay"]:
+                                stats["min_retry_delay"] = delay_sec
+                        continue
                     try:
                         use_client = _get_or_create_client(acct)
                     except Exception as conn_err:
                         invalidate_cached_client(acct_id)
+                        failed_account_errors[acct_id] = str(conn_err)
                         delay_sec, _ = _mark_queue_retry_or_failed(
                             db_path, acct_id, item["model_name"], item["local_id"], item["retry_count"], str(conn_err)
                         )
@@ -972,6 +995,29 @@ def flush_sync_queue(
             if not made_progress:
                 break
 
+    if stats["min_retry_delay"] is None and not ignore_backoff:
+        with db_lock:
+            conn = open_db_connection(db_path)
+            try:
+                cur = conn.cursor()
+                next_sql = "SELECT MIN(next_retry_at) FROM sync_queue WHERE status = 'pending' AND next_retry_at IS NOT NULL"
+                next_params = []
+                if account_id is not None:
+                    next_sql += " AND account_id = ?"
+                    next_params.append(account_id)
+                cur.execute(next_sql, next_params)
+                next_row = cur.fetchone()
+            finally:
+                conn.close()
+        if next_row and next_row[0]:
+            try:
+                retry_dt = _parse_utc(next_row[0])
+                now_dt = _parse_utc(now_str)
+                if retry_dt is not None and now_dt is not None:
+                    stats["min_retry_delay"] = max(1, int((retry_dt - now_dt).total_seconds()))
+            except Exception:
+                pass
+
     if stats["pushed"] > 0:
         send("queue_synced", {"account_id": account_id or -1, "pushed": stats["pushed"]})
 
@@ -991,15 +1037,25 @@ def _schedule_retry_wake(delay_sec):
 
 
 def _queue_worker_loop():
+    global _worker_priority_account_id
     while True:
         _worker_event.wait()
         _worker_event.clear()
         with _worker_lock:
             db_path = _worker_db_path
+            priority_acct = _worker_priority_account_id
+            _worker_priority_account_id = None
         if not db_path:
             continue
         try:
-            stats = flush_sync_queue(db_path)
+            stats = flush_sync_queue(db_path, priority_account_id=priority_acct)
+            send("queue_flush_finished", {
+                "account_id": priority_acct or -1,
+                "pushed": stats.get("pushed", 0),
+                "failed": stats.get("failed", 0),
+                "conflict": stats.get("conflict", 0),
+                "deferred": stats.get("deferred", 0),
+            })
             if stats.get("min_retry_delay"):
                 _schedule_retry_wake(stats["min_retry_delay"])
         except Exception as e:
@@ -1011,7 +1067,7 @@ def wake_sync_queue(settings_db=None, account_id=-1):
     Non-blocking trigger called from QML when local mutations are saved.
     Starts the persistent outbox worker thread if needed and wakes it immediately.
     """
-    global _worker_thread, _worker_db_path
+    global _worker_thread, _worker_db_path, _worker_priority_account_id
 
     if not settings_db:
         from .storage import resolve_qml_db_path
@@ -1019,9 +1075,130 @@ def wake_sync_queue(settings_db=None, account_id=-1):
 
     with _worker_lock:
         _worker_db_path = settings_db
+        if account_id is not None and int(account_id) > 0:
+            _worker_priority_account_id = int(account_id)
         if _worker_thread is None or not _worker_thread.is_alive():
             _worker_thread = threading.Thread(target=_queue_worker_loop, daemon=True)
             _worker_thread.start()
 
     _worker_event.set()
     return True
+
+
+def _normalize_queue_item_key(db_path, account_id, model_name, local_id):
+    if not db_path or not model_name or account_id is None or local_id is None:
+        return None
+    table_name = MODEL_TABLES.get(model_name)
+    if not table_name:
+        return None
+    try:
+        acc_id = int(account_id)
+        rec_id = int(local_id)
+    except (TypeError, ValueError):
+        return None
+    if acc_id <= 0 or rec_id <= 0:
+        return None
+    return table_name, acc_id, rec_id
+
+
+def discard_sync_queue_item(db_path, account_id, model_name, local_id):
+    """
+    Discard a pending/failed/conflict outbox job, reverting any saved pre-edit
+    baseline columns onto the local row and clearing its dirty status.
+    """
+    key = _normalize_queue_item_key(db_path, account_id, model_name, local_id)
+    if not key:
+        return False
+    table_name, acc_id, rec_id = key
+
+    ensure_sync_schema(db_path)
+    remaining_errors = 0
+
+    with db_lock:
+        conn = open_db_connection(db_path)
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT dirty_fields FROM sync_queue WHERE account_id = ? AND model_name = ? AND local_id = ? LIMIT 1",
+                (acc_id, model_name, rec_id),
+            )
+            q_row = cur.fetchone()
+
+            base_values = {}
+            if q_row and q_row[0]:
+                try:
+                    parsed = json.loads(q_row[0])
+                    if isinstance(parsed, dict) and isinstance(parsed.get("base"), dict):
+                        base_values = parsed["base"]
+                except Exception:
+                    base_values = {}
+
+            cur.execute(
+                "DELETE FROM sync_queue WHERE account_id = ? AND model_name = ? AND local_id = ?",
+                (acc_id, model_name, rec_id),
+            )
+
+            cur.execute(f"PRAGMA table_info({table_name})")
+            table_cols = {r[1] for r in cur.fetchall()}
+            protected_cols = {"id", "account_id", "odoo_record_id", "status", "mutation_seq", "has_draft"}
+
+            set_parts = []
+            params = []
+            for col, val in base_values.items():
+                if col in table_cols and col not in protected_cols:
+                    set_parts.append(f"{col} = ?")
+                    params.append(val)
+            if "status" in table_cols:
+                set_parts.append("status = ''")
+
+            if set_parts:
+                cur.execute(
+                    f"UPDATE {table_name} SET {', '.join(set_parts)} WHERE id = ? AND account_id = ?",
+                    params + [rec_id, acc_id],
+                )
+
+            cur.execute(
+                "SELECT COUNT(*) FROM sync_queue WHERE account_id = ? AND model_name = ? AND status IN ('failed', 'conflict')",
+                (acc_id, model_name),
+            )
+            cnt_row = cur.fetchone()
+            remaining_errors = int(cnt_row[0] or 0) if cnt_row else 0
+            conn.commit()
+        finally:
+            conn.close()
+
+    if remaining_errors == 0:
+        clear_sync_notifications(db_path, acc_id, model_name)
+
+    _emit_queue_item_state(acc_id, model_name, rec_id, "synced")
+    send("queue_discarded", {"account_id": acc_id, "model_name": model_name, "local_id": rec_id})
+    return True
+
+
+def retry_sync_queue_item(db_path, account_id, model_name, local_id):
+    """Reset retry backoff for one failed/pending queue item and wake the worker."""
+    key = _normalize_queue_item_key(db_path, account_id, model_name, local_id)
+    if not key:
+        return False
+    _, acc_id, rec_id = key
+
+    ensure_sync_schema(db_path)
+    updated = 0
+    with db_lock:
+        conn = open_db_connection(db_path)
+        try:
+            cur = conn.cursor()
+            cur.execute(
+                "UPDATE sync_queue SET status = 'pending', retry_count = 0, next_retry_at = NULL, last_error = NULL, updated_at = datetime('now') WHERE account_id = ? AND model_name = ? AND local_id = ?",
+                (acc_id, model_name, rec_id),
+            )
+            updated = cur.rowcount
+            conn.commit()
+        finally:
+            conn.close()
+
+    if updated == 0:
+        hydrate_queue_from_dirty_tables(db_path, account_id=acc_id)
+
+    _emit_queue_item_state(acc_id, model_name, rec_id, "pending")
+    return wake_sync_queue(db_path, acc_id)

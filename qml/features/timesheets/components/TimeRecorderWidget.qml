@@ -112,7 +112,7 @@ Item {
             anchors.right: parent.right
             horizontalAlignment: Text.AlignHCenter
             font.bold: true
-            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#444"
+            color: AppTheme.textSecondary
             height: units.gu(2)
         }
 

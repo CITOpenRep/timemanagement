@@ -84,7 +84,7 @@ ListItem {
                     text: (name && name.trim() !== "") ? Utils.truncateText(name, 35) : i18n.dtr("ubtms", "Untitled Update")
                     font.pixelSize: units.gu(AppConst.FontSizes.ListHeading)
                     elide: Text.ElideRight
-                    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#222"
+                    color: AppTheme.textPrimary
                   
                 }
 
@@ -122,7 +122,7 @@ ListItem {
                     Layout.fillWidth: true
                     text: i18n.dtr("ubtms", "By: ") + (user ? Accounts.getUserNameByOdooId(user, account_id) : i18n.dtr("ubtms", "Unknown User")) + " | " + (date ? date : i18n.dtr("ubtms", "No Date"))
                     font.pixelSize: units.gu(AppConst.FontSizes.ListSubHeading)
-                    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#666"
+                    color: AppTheme.textSecondary
                     elide: Text.ElideRight
                 }
 
@@ -131,10 +131,9 @@ ListItem {
                     text: i18n.dtr("ubtms", "Details")
                     Layout.preferredWidth: units.gu(12)
                     height: units.gu(4)
-                    // borderColor: "#f97316"
-                      bgColor: "#fef1e7"
-                fgColor: "#f97316"
-                hoverColor: '#f3e0d1'
+                    bgColor: AppTheme.accentSubtle
+                    fgColor: AppTheme.accent
+                    hoverColor: AppTheme.accentSoft
                     onClicked: updateItem.showDescription("<h1>" + name + "</h1>" + description)
                 }
             }
@@ -147,7 +146,7 @@ ListItem {
             Text {
                 text: Utils.truncateText(Project.getProjectName(project_id, account_id), 40) || i18n.dtr("ubtms", "Unknown Project")
                 font.pixelSize: units.gu(AppConst.FontSizes.ListSubHeading)
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#666"
+                color: AppTheme.textSecondary
                 elide: Text.ElideRight
             }
 
@@ -157,8 +156,8 @@ ListItem {
     width: draftLabel.width + units.gu(1.2)
     height: units.gu(2)
     radius: height / 2
-    color: "#FFF3E0"
-    border.color: "#FF9800"
+    color: AppTheme.accentSubtle
+    border.color: AppTheme.accent
     border.width: units.gu(0.15)
     Layout.alignment: Qt.AlignRight
 
@@ -168,7 +167,7 @@ ListItem {
         text: i18n.dtr("ubtms", "DRAFT")
         font.pixelSize: units.gu(1.1)
         font.bold: true
-        color: "#F57C00"
+        color: AppTheme.accent
         anchors.centerIn: parent
     }
 }

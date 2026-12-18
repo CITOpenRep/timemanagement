@@ -4,6 +4,7 @@ import Lomiri.Components 1.3
 import QtQuick.Layouts 1.12
 import "../components" as DashboardComponents
 import "../js/chartUtils.js" as ChartUtils
+import "../../../components"
 
 Item {
     id: root
@@ -25,7 +26,7 @@ Item {
     signal taskOpened(string projectId, string taskId)
     signal backNavigated()
 
-    readonly property bool isDark: Theme.name === "Ubuntu.Components.Themes.SuruDark"
+    readonly property bool isDark: AppTheme.isDark
     readonly property var visibleProjects: ChartUtils.prepareProjects(projectsModel, portfolioSortMode, portfolioSearchText)
     readonly property real portfolioTotalHours: ChartUtils.sumProjectHours(projectsModel)
     readonly property real portfolioMaxHours: ChartUtils.maxProjectHours(projectsModel)
@@ -41,10 +42,10 @@ Item {
         if (selectedProject && selectedProject.colour) {
             var c = Qt.darker(selectedProject.colour, 1.0);
             if (c.r > 0.85 && c.g > 0.85 && c.b > 0.85)
-                return "#E95420";
+                return AppTheme.accent;
             return selectedProject.colour;
         }
-        return "#E95420";
+        return AppTheme.accent;
     }
 
     function sumLogHours(logs) {
@@ -236,7 +237,7 @@ Item {
                 anchors.bottom: parent.bottom
                 width: parent.width
                 height: units.dp(2)
-                color: root.currentView === "projects" ? "#E95420" : root.activeAccent
+                color: root.currentView === "projects" ? AppTheme.accent : root.activeAccent
             }
 
             RowLayout {
@@ -298,7 +299,7 @@ Item {
                     Layout.preferredWidth: totalLabel.implicitWidth + units.gu(2)
                     Layout.preferredHeight: units.gu(3.5)
                     radius: height / 2
-                    color: "#E95420"
+                    color: AppTheme.accent
 
                     Label {
                         id: totalLabel
@@ -392,7 +393,7 @@ Item {
                                 height: parent.height
                                 radius: units.gu(1)
                                 color: root.portfolioSortMode === modelData.value
-                                       ? "#E95420" : "transparent"
+                                       ? AppTheme.accent : "transparent"
 
                                 Label {
                                     anchors.centerIn: parent

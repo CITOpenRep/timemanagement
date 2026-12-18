@@ -12,9 +12,9 @@ Page {
     header: PageHeader {
         id: pageHeader
         StyleHints {
-            foregroundColor: "white"
-            backgroundColor: LomiriColors.orange
-            dividerColor: LomiriColors.slate
+            foregroundColor: AppTheme.headerFg
+            backgroundColor: AppTheme.headerBg
+            dividerColor: AppTheme.headerDivider
         }
         title: syncLogPage.title
         trailingActionBar.delegate: Component {
@@ -80,7 +80,7 @@ Page {
                 anchors.rightMargin: units.gu(0.5)
 
                 color: getColorByLevel(modelData.level)
-                border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#444" : "#ccc"
+                border.color: AppTheme.borderColor
                 border.width: 1
                 radius: units.gu(0.5)
 
@@ -116,7 +116,7 @@ Page {
                             width: parent.width - units.gu(9)
                             text: modelData.timestamp || ""
                             font.pixelSize: units.gu(1.2)
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#888" : "#666"
+                            color: AppTheme.textSecondary
                             anchors.verticalCenter: parent.verticalCenter
                             wrapMode: Text.Wrap
                         }
@@ -129,7 +129,7 @@ Page {
                         text: modelData.message || ""
                         font.pixelSize: units.gu(1.5)
                         wrapMode: Text.Wrap
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "#000"
+                        color: AppTheme.textPrimary
                     }
                     
                     // Source info (filename and line number)
@@ -138,7 +138,7 @@ Page {
                         text: (modelData.filename || "") + (modelData.lineno ? ":" + modelData.lineno : "")
                         font.pixelSize: units.gu(1.1)
                         font.italic: true
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#666" : "#999"
+                        color: AppTheme.textMuted
                         visible: modelData.filename || modelData.lineno
                         wrapMode: Text.Wrap
                     }
@@ -152,7 +152,7 @@ Page {
             visible: syncLogs.length === 0
             text: i18n.dtr("ubtms", "No errors or warnings found for this account.\nSync logs will appear here when issues occur.")
             font.pixelSize: units.gu(2)
-            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#888" : "#666"
+            color: AppTheme.textSecondary
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             width: parent.width - units.gu(4)

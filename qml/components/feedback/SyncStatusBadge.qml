@@ -24,6 +24,8 @@
 
 import QtQuick 2.12
 import Lomiri.Components 1.3
+import Lomiri.Components.Popups 1.3
+import ".."
 
 Rectangle {
     id: badge
@@ -37,6 +39,8 @@ Rectangle {
     property string rawStatus: ""
     property bool hasDraft: false
 
+    signal errorClicked(string errorMessage)
+
     readonly property int _storeRevision: syncStateStore ? syncStateStore.revision : 0
     readonly property string badgeState: {
         if (syncStateStore) {
@@ -48,7 +52,7 @@ Rectangle {
         return "none";
     }
     readonly property string errorText: syncStateStore ? syncStateStore.getErrorText(accountId, modelName, localId, _storeRevision) : ""
-    readonly property bool isDark: typeof theme !== "undefined" && theme && theme.name === "Ubuntu.Components.Themes.SuruDark"
+    readonly property bool isDark: AppTheme.isDark
     readonly property bool isUploading: badgeState === "in_flight"
     readonly property bool isError: badgeState === "failed" || badgeState === "conflict"
 
@@ -107,6 +111,65 @@ Rectangle {
                 ? (badge.isDark ? "#FF8A80" : "#C62828")
                 : (badge.isUploading ? (badge.isDark ? "#4FC3F7" : "#0277BD") : "#E65100")
             anchors.verticalCenter: parent.verticalCenter
+        }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        enabled: badge.visible && (badge.isError || (badge.badgeState === "pending" && badge.errorText !== ""))
+        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onClicked: {
+            mouse.accepted = true;
+            badge.errorClicked(badge.errorText);
+            PopupUtils.open(errorDetailDialogComponent, badge);
+        }
+    }
+
+    Component {
+        id: errorDetailDialogComponent
+        Dialog {
+            id: errorDetailDialog
+            title: {
+                if (badge.badgeState === "conflict") return i18n.dtr("ubtms", "Sync Conflict");
+                if (badge.badgeState === "pending") return i18n.dtr("ubtms", "Sync Pending");
+                return i18n.dtr("ubtms", "Sync Failed");
+            }
+            text: badge.errorText !== "" ? badge.errorText : i18n.dtr("ubtms", "This change could not be synced to Odoo.")
+
+            Button {
+                objectName: "syncRetryButton"
+                visible: (badge.badgeState === "failed" || badge.badgeState === "pending") && badge.syncStateStore !== null
+                text: i18n.dtr("ubtms", "Retry")
+                onClicked: {
+                    if (badge.syncStateStore) {
+                        badge.syncStateStore.retryItem(badge.accountId, badge.modelName, badge.localId);
+                    }
+                    PopupUtils.close(errorDetailDialog);
+                }
+            }
+
+            Button {
+                objectName: "syncDiscardButton"
+                visible: badge.syncStateStore !== null
+                text: i18n.dtr("ubtms", "Discard Changes")
+                color: AppTheme.danger
+                StyleHints {
+                    foregroundColor: AppTheme.textOnDark
+                    backgroundColor: AppTheme.danger
+                }
+                onClicked: {
+                    if (badge.syncStateStore) {
+                        badge.syncStateStore.discardItem(badge.accountId, badge.modelName, badge.localId);
+                    }
+                    PopupUtils.close(errorDetailDialog);
+                }
+            }
+
+            Button {
+                objectName: "syncCloseButton"
+                text: i18n.dtr("ubtms", "Close")
+                onClicked: PopupUtils.close(errorDetailDialog)
+            }
         }
     }
 }

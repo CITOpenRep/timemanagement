@@ -19,10 +19,11 @@
 */
 import QtQuick 2.7
 import Lomiri.Components 1.3
+import ".."
 
 // Toolbar separator line for HtmlEditorToolbar
 Rectangle {
     width: units.gu(0.1)
     height: parent.height
-    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#666666" : "#CCCCCC"
+    color: AppTheme.borderColor
 }

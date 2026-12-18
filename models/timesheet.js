@@ -1031,6 +1031,23 @@ function saveTimesheet(data) {
             );
             var oldRow = oldRs.rows.length > 0 ? oldRs.rows.item(0) : null;
 
+            var dirtyFields = null;
+            if (oldRow && oldRow.odoo_record_id) {
+                dirtyFields = DBCommon.computeDirtyFields(oldRow, {
+                    record_date: targetRecordDate,
+                    project_id: data.project || null,
+                    task_id: data.task || null,
+                    name: targetDescription,
+                    sub_project_id: data.subprojectId || null,
+                    sub_task_id: data.subTask || null,
+                    quadrant_id: data.quadrant || null,
+                    unit_amount: targetUnitAmount,
+                    user_id: targetUserId
+                });
+            }
+            var hasSyncableChanges = !oldRow || !oldRow.odoo_record_id || (dirtyFields && dirtyFields.length > 0) || oldRow.status === "draft" || oldRow.status === "active";
+            var persistedStatus = hasSyncableChanges ? targetStatus : (oldRow.status || "");
+
             tx.executeSql(`UPDATE account_analytic_line_app SET
                           account_id = ?,
                           record_date = ?,
@@ -1058,38 +1075,22 @@ function saveTimesheet(data) {
                     data.quadrant || null,
                     targetUnitAmount,
                     timestamp,
-                    targetStatus,
+                    persistedStatus,
                     data.timer_type || "manual",
                     targetUserId,
                     data.id
                 ]);
 
-            if (targetAccountId && targetAccountId > 0 && (targetStatus === "updated" || targetStatus === "created")) {
-                var dirtyFields = null;
-                if (oldRow && oldRow.odoo_record_id) {
-                    dirtyFields = DBCommon.computeDirtyFields(oldRow, {
-                        record_date: targetRecordDate,
-                        project_id: data.project || null,
-                        task_id: data.task || null,
-                        name: targetDescription,
-                        sub_project_id: data.subprojectId || null,
-                        sub_task_id: data.subTask || null,
-                        quadrant_id: data.quadrant || null,
-                        unit_amount: targetUnitAmount,
-                        user_id: targetUserId
-                    });
-                }
-                if (!oldRow || !oldRow.odoo_record_id || (dirtyFields && dirtyFields.length > 0) || oldRow.status === "draft" || oldRow.status === "active") {
-                    DBCommon.enqueueSyncOperation(tx, {
-                        accountId: targetAccountId,
-                        modelName: "account.analytic.line",
-                        tableName: "account_analytic_line_app",
-                        localId: data.id,
-                        operation: "upsert",
-                        dirtyFields: dirtyFields,
-                        baseValues: oldRow ? DBCommon.rowToObject(oldRow) : null
-                    });
-                }
+            if (targetAccountId && targetAccountId > 0 && (persistedStatus === "updated" || persistedStatus === "created") && hasSyncableChanges) {
+                DBCommon.enqueueSyncOperation(tx, {
+                    accountId: targetAccountId,
+                    modelName: "account.analytic.line",
+                    tableName: "account_analytic_line_app",
+                    localId: data.id,
+                    operation: "upsert",
+                    dirtyFields: dirtyFields,
+                    baseValues: oldRow ? DBCommon.rowToObject(oldRow) : null
+                });
             }
 
             result.success = true;

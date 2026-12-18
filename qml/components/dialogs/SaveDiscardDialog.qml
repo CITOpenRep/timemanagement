@@ -63,7 +63,7 @@ Item {
 
                 Button {
                     text: i18n.dtr("ubtms", "Save")
-                    color: LomiriColors.green
+                    color: AppTheme.success
                     onClicked: {
                         console.log("SaveDiscardDialog: User clicked Save");
                         PopupUtils.close(confirmDialog);
@@ -71,14 +71,14 @@ Item {
                     }
 
                     StyleHints {
-                        foregroundColor: "white"
-                        backgroundColor: LomiriColors.green
+                        foregroundColor: AppTheme.textOnDark
+                        backgroundColor: AppTheme.success
                     }
                 }
 
                 Button {
                     text: i18n.dtr("ubtms", "Discard")
-                    color: LomiriColors.red
+                    color: AppTheme.danger
                     onClicked: {
                         console.log("SaveDiscardDialog: User clicked Discard");
                         PopupUtils.close(confirmDialog);
@@ -86,8 +86,8 @@ Item {
                     }
 
                     StyleHints {
-                        foregroundColor: "white"
-                        backgroundColor: LomiriColors.red
+                        foregroundColor: AppTheme.textOnDark
+                        backgroundColor: AppTheme.danger
                     }
                 }
 

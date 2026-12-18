@@ -30,7 +30,7 @@ Item {
         Rectangle {
             width: Math.max(0, (value - minimumValue) / (maximumValue - minimumValue)) * parent.width
             height: parent.height
-            color: LomiriColors.orange  // progress fill color
+            color: AppTheme.accent  // progress fill color
             radius: height / 2
         }
     }

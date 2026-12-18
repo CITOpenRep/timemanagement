@@ -19,7 +19,7 @@ Item {
     property bool isStartDateValid: true
     property bool isEndDateValid: true
 
-    readonly property bool isDarkTheme: (typeof Theme !== "undefined" && Theme.name === "Ubuntu.Components.Themes.SuruDark") || (typeof theme !== "undefined" && theme.name === "Ubuntu.Components.Themes.SuruDark")
+    readonly property bool isDarkTheme: AppTheme.isDark
 
     /**
      * Returns the selected start date as a formatted string (yyyy-MM-dd).

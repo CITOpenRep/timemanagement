@@ -654,9 +654,23 @@ def sync_model(
                 )
 
         log.info(f"[SYNC] Completed sync for '{model_name}' -> '{table_name}'")
-        
-        # SUCCESS: Clear any previous sync error notifications for this model
-        clear_sync_notifications(db_path, account_id, model_name)
+
+        # Preserve push-failure/conflict notifications while unresolved queue items remain.
+        has_unresolved = False
+        try:
+            q_rows = safe_sql_execute(
+                db_path,
+                "SELECT 1 FROM sync_queue WHERE account_id = ? AND model_name = ? AND status IN ('failed', 'conflict', 'pending', 'in_flight') LIMIT 1",
+                (account_id, model_name),
+                fetch=True,
+                commit=False,
+            )
+            has_unresolved = bool(q_rows)
+        except Exception:
+            has_unresolved = False
+
+        if not has_unresolved:
+            clear_sync_notifications(db_path, account_id, model_name)
 
         # Save last sync time in app_settings on successful sync
         setting_key = f"last_sync_{model_name}_{account_id}"

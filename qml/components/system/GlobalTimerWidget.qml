@@ -382,7 +382,7 @@ Rectangle {
                 id: statusText
                 visible: globalTimer.isTimerRunning
                 text: "• " + (globalTimer.isTimerPaused ? "Paused" : "Recording")
-                color: globalTimer.isTimerPaused ? "#E95420" : "#AEA79F"
+                color: globalTimer.isTimerPaused ? AppTheme.accent : "#AEA79F"
                 font.pixelSize: units.gu(1.4)
                 font.weight: Font.Normal
                 anchors.verticalCenter: parent.verticalCenter
@@ -425,7 +425,7 @@ Rectangle {
                 if (globalTimer.syncSuccessful) return "DONE";
                 return Math.round(globalTimer.syncProgress * 100) + "%";
             }
-            color: globalTimer.syncFailed ? "#DF382C" : (globalTimer.syncSuccessful ? "#38B44A" : "#E95420")
+            color: globalTimer.syncFailed ? AppTheme.danger : (globalTimer.syncSuccessful ? AppTheme.success : AppTheme.accent)
             font.pixelSize: (globalTimer.syncFailed || globalTimer.syncSuccessful) ? units.gu(1.3) : units.gu(1.7)
             font.weight: Font.Bold
         }
@@ -513,7 +513,7 @@ Rectangle {
             anchors.bottom: parent.bottom
             width: globalTimer.isSyncing ? (parent.width * Math.max(0.02, Math.min(1.0, globalTimer.syncProgress))) : 0
             radius: parent.radius
-            color: globalTimer.syncSuccessful ? "#38B44A" : (globalTimer.syncFailed ? "#DF382C" : "#E95420")
+            color: globalTimer.syncSuccessful ? AppTheme.success : (globalTimer.syncFailed ? AppTheme.danger : AppTheme.accent)
 
             Behavior on width {
                 NumberAnimation {

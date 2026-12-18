@@ -28,6 +28,7 @@ import QtQuick.Layouts 1.11
 import Qt.labs.settings 1.0
 import "../../../models/Main.js" as Model
 import "../../../models/constants.js" as AppConst
+import "../../components"
 
 Page {
     id: aboutPage
@@ -52,10 +53,9 @@ Page {
     header: PageHeader {
         title: i18n.dtr("ubtms", "About")
         StyleHints {
-            foregroundColor: "white"
-
-            backgroundColor: LomiriColors.orange
-            dividerColor: LomiriColors.slate
+            foregroundColor: AppTheme.headerFg
+            backgroundColor: AppTheme.headerBg
+            dividerColor: AppTheme.headerDivider
         }
          leadingActionBar.actions: [
             Action {
@@ -108,7 +108,7 @@ Page {
                 width: parent.width - units.gu(4)
                 font.pixelSize: units.gu(1.8)
 
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black"
+                color: AppTheme.textPrimary
                 
                 onLinkActivated: Qt.openUrlExternally(link)
             }

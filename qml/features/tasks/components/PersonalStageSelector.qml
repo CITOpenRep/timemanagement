@@ -28,6 +28,7 @@ import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
 import "../../../../models/task.js" as Task
 import "../../../../models/accounts.js" as Account
+import "../../../components"
 
 /**
  * PersonalStageSelector - A popup dialog for selecting and changing personal task stages
@@ -124,13 +125,13 @@ Dialog {
                 return "Current Personal Stage: <b>" + currentStageName + "</b>";
             }
             font.pixelSize: units.gu(2)
-            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black"
+            color: AppTheme.textPrimary
         }
 
         Label {
             text: "Select Personal Stage:"
             font.pixelSize: units.gu(1.8)
-            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#bbb" : "#555"
+            color: AppTheme.textSecondary
         }
 
         Label {
@@ -139,17 +140,17 @@ Dialog {
             font.italic: true
             wrapMode: Text.WordWrap
             width: parent.width
-            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#999" : "#666"
+            color: AppTheme.textMuted
         }
 
         // Personal Stage List
         Rectangle {
             width: parent.width
             height: Math.min(units.gu(40), personalStageListView.contentHeight + units.gu(2))
-            border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#444" : "#dcdcdc"
+            border.color: AppTheme.borderColor
             border.width: units.gu(0.1)
             radius: units.gu(0.5)
-            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#222" : "#fafafa"
+            color: AppTheme.cardAltBg
 
             ListView {
                 id: personalStageListView
@@ -164,9 +165,9 @@ Dialog {
                     width: personalStageListView.width
                     height: units.gu(6)
                     radius: units.gu(0.5)
-                    border.color: model.isCurrent ? LomiriColors.blue : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#444" : "#ddd")
+                    border.color: model.isCurrent ? AppTheme.info : AppTheme.borderColor
                     border.width: model.isCurrent ? units.gu(0.3) : units.gu(0.1)
-                    color: personalStageMouseArea.pressed ? (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#333" : "#e8e8e8") : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#2a2a2a" : "#fff")
+                    color: personalStageMouseArea.pressed ? AppTheme.cardPressedBg : AppTheme.cardBg
 
                     Row {
                         anchors.fill: parent
@@ -177,7 +178,7 @@ Dialog {
                         Rectangle {
                             width: units.gu(0.5)
                             height: parent.height
-                            color: model.isCurrent ? LomiriColors.blue : "transparent"
+                            color: model.isCurrent ? AppTheme.info : "transparent"
                             radius: units.gu(0.25)
                         }
 
@@ -190,7 +191,7 @@ Dialog {
                                 font.pixelSize: units.gu(2)
                                 font.bold: model.isCurrent
                                 font.italic: model.odoo_record_id === -1
-                                color: model.isCurrent ? LomiriColors.blue : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black")
+                                color: model.isCurrent ? AppTheme.info : AppTheme.textPrimary
                                 wrapMode: Text.WordWrap
                                 width: parent.width
                             }
@@ -199,7 +200,7 @@ Dialog {
                                 text: model.fold === 1 ? "(Folded/Closed Stage)" : ""
                                 font.pixelSize: units.gu(1.3)
                                 font.italic: true
-                                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#888" : "#777"
+                                color: AppTheme.textMuted
                                 visible: model.fold === 1
                             }
                         }
@@ -226,7 +227,7 @@ Dialog {
                     visible: personalStageListModel.count <= 1  // Only "Clear" option
                     text: "No personal stages available.\nPersonal stages must be created in Odoo first."
                     font.pixelSize: units.gu(1.8)
-                    color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#888" : "#666"
+                    color: AppTheme.textMuted
                     horizontalAlignment: Text.AlignHCenter
                 }
             }
@@ -239,14 +240,14 @@ Dialog {
                 anchors.bottom: parent.bottom
                 anchors.margins: units.gu(0.5)
                 width: units.gu(0.5)
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#444" : "#ddd"
+                color: AppTheme.borderColor
                 radius: units.gu(0.25)
 
                 Rectangle {
                     width: parent.width
                     height: (personalStageListView.height / personalStageListView.contentHeight) * parent.height
                     y: (personalStageListView.contentY / personalStageListView.contentHeight) * parent.height
-                    color: LomiriColors.blue
+                    color: AppTheme.accent
                     radius: parent.radius
                 }
             }

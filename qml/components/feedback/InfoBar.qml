@@ -69,7 +69,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: units.gu(1.2)
-            color: (typeof theme !== "undefined" && theme.name === "Ubuntu.Components.Themes.SuruDark")
+            color: AppTheme.isDark
                 ? Qt.rgba(0.16, 0.16, 0.19, 0.96)
                 : Qt.rgba(0.14, 0.14, 0.17, 0.94)
             border.color: Qt.rgba(1.0, 1.0, 1.0, 0.22)
@@ -109,9 +109,9 @@ Item {
                 Rectangle {
                     anchors.fill: parent
                     radius: units.gu(0.6)
-                    color: Qt.rgba(LomiriColors.orange.r, LomiriColors.orange.g, LomiriColors.orange.b, 0.24)
+                    color: Qt.rgba(AppTheme.accent.r, AppTheme.accent.g, AppTheme.accent.b, 0.24)
                     border.width: units.dp(1)
-                    border.color: LomiriColors.orange
+                    border.color: AppTheme.accent
                 }
 
                 Label {
@@ -120,7 +120,7 @@ Item {
                     text: root.actionText
                     textSize: Label.Small
                     font.bold: true
-                    color: LomiriColors.orange
+                    color: AppTheme.accent
                 }
 
                 MouseArea {

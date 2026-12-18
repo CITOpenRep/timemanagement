@@ -10,6 +10,7 @@ import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
 import Lomiri.Components.Pickers 1.3
 import "../../../../models/timesheet.js" as TimesheetModel
+import "../../../components"
 
 Item {
     id: root
@@ -27,9 +28,7 @@ Item {
     property string groupBy: "none"
     property string searchQuery: ""
 
-    readonly property bool isDark: typeof theme !== "undefined"
-        ? (theme.name === "Ubuntu.Components.Themes.SuruDark")
-        : false
+    readonly property bool isDark: AppTheme.isDark
 
     readonly property int activeFilterCount: (onlyMyTimesheets ? 1 : 0)
         + (datePreset !== "all" ? 1 : 0)
@@ -157,7 +156,7 @@ Item {
                             text: i18n.dtr("ubtms", "Reset all")
                             font.pixelSize: units.gu(1.3)
                             font.bold: true
-                            color: "#FF6B35"
+                            color: AppTheme.accent
                         }
 
                         MouseArea {
@@ -191,9 +190,9 @@ Item {
                             width: chipText.implicitWidth + units.gu(2.2)
                             height: units.gu(3.6)
                             radius: height / 2
-                            color: selected ? "#FF6B35" : (root.isDark ? "#353538" : "#FFFFFF")
+                            color: selected ? AppTheme.accent : (root.isDark ? "#353538" : "#FFFFFF")
                             border.width: units.dp(1)
-                            border.color: selected ? "#FF6B35" : (root.isDark ? "#4C4C50" : "#D1D1D6")
+                            border.color: selected ? AppTheme.accent : (root.isDark ? "#4C4C50" : "#D1D1D6")
 
                             Label {
                                 id: chipText
@@ -254,9 +253,9 @@ Item {
                             width: grpLabel.implicitWidth + units.gu(2.2)
                             height: units.gu(3.6)
                             radius: height / 2
-                            color: selected ? LomiriColors.blue : (root.isDark ? "#353538" : "#FFFFFF")
+                            color: selected ? AppTheme.accent : (root.isDark ? "#353538" : "#FFFFFF")
                             border.width: units.dp(1)
-                            border.color: selected ? LomiriColors.blue : (root.isDark ? "#4C4C50" : "#D1D1D6")
+                            border.color: selected ? AppTheme.accent : (root.isDark ? "#4C4C50" : "#D1D1D6")
 
                             Label {
                                 id: grpLabel
@@ -366,7 +365,7 @@ Item {
 
             Button {
                 text: i18n.dtr("ubtms", "Apply Range")
-                color: LomiriColors.orange
+                color: AppTheme.accent
                 onClicked: {
                     var s = customDialog.tempStart;
                     var e = customDialog.tempEnd;

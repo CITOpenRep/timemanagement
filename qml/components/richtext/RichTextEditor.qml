@@ -21,6 +21,7 @@ import Lomiri.Components 1.3
 import QtWebEngine 1.5
 import QtQuick.LocalStorage 2.7 as Sql
 import "../system"
+import ".."
 import "js/html-sanitizer.js" as HtmlSanitizer
 
 Item {
@@ -40,7 +41,7 @@ Item {
     property string placeholder: "Write something amazing..."
     
     /** Dark mode state - auto-detected from theme */
-    property bool darkMode: theme.name === "Ubuntu.Components.Themes.SuruDark"
+    property bool darkMode: AppTheme.isDark
     
 
 

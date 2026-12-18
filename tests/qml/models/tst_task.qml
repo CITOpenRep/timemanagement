@@ -21,18 +21,18 @@ Item {
         function init() {
             var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
             db.transaction(function (tx) {
-                tx.executeSql("DELETE FROM project_task_app WHERE account_id = 999 OR id >= 90000");
-                tx.executeSql("DELETE FROM project_project_app WHERE account_id = 999 OR id >= 90000");
-                tx.executeSql("DELETE FROM project_task_type_app WHERE account_id = 999 OR odoo_record_id >= 90000");
+                tx.executeSql("DELETE FROM project_task_app WHERE account_id IN (998, 999) OR id >= 90000");
+                tx.executeSql("DELETE FROM project_project_app WHERE account_id IN (998, 999) OR id >= 90000");
+                tx.executeSql("DELETE FROM project_task_type_app WHERE account_id IN (998, 999) OR odoo_record_id >= 90000");
             });
         }
 
         function cleanup() {
             var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
             db.transaction(function (tx) {
-                tx.executeSql("DELETE FROM project_task_app WHERE account_id = 999 OR id >= 90000");
-                tx.executeSql("DELETE FROM project_project_app WHERE account_id = 999 OR id >= 90000");
-                tx.executeSql("DELETE FROM project_task_type_app WHERE account_id = 999 OR odoo_record_id >= 90000");
+                tx.executeSql("DELETE FROM project_task_app WHERE account_id IN (998, 999) OR id >= 90000");
+                tx.executeSql("DELETE FROM project_project_app WHERE account_id IN (998, 999) OR id >= 90000");
+                tx.executeSql("DELETE FROM project_task_type_app WHERE account_id IN (998, 999) OR odoo_record_id >= 90000");
             });
         }
 
@@ -248,6 +248,38 @@ Item {
 
             var nonExistent = TaskModel.getLocalIdFromOdooId(99999, 999);
             compare(nonExistent, -1);
+        }
+
+        function test_foldedStageFilterIsScopedByAccount() {
+            var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
+            var todayStr = Qt.formatDateTime(new Date(), "yyyy-MM-dd") + " 12:00:00";
+
+            db.transaction(function (tx) {
+                // Account 999: stage 90010 is open ("Development", fold=0)
+                // Account 998: stage 90010 is closed ("Canceled", fold=1)
+                tx.executeSql(
+                    "INSERT INTO project_task_type_app (account_id, odoo_record_id, name, fold) VALUES (?, ?, ?, ?)",
+                    [999, 90010, "Development", 0]
+                );
+                tx.executeSql(
+                    "INSERT INTO project_task_type_app (account_id, odoo_record_id, name, fold) VALUES (?, ?, ?, ?)",
+                    [998, 90010, "Canceled", 1]
+                );
+                tx.executeSql(
+                    "INSERT INTO project_task_app (id, odoo_record_id, name, account_id, state, personal_stage, user_id, end_date, last_modified) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    [90006, 90006, "Open Dev Task", 999, 90010, 90020, "177", todayStr, todayStr]
+                );
+            });
+
+            var res = TaskModel.getTasksByPersonalStagePaginated(90020, [177], 999, false, null, 30, 0);
+            compare(res.tasks.length, 1);
+            compare(res.tasks[0].name, "Open Dev Task");
+
+            verify(TaskModel.passesDateFilter({
+                state: 90010,
+                account_id: 999,
+                end_date: todayStr
+            }, "today", new Date()));
         }
     }
 }

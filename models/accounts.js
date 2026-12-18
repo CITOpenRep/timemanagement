@@ -1757,3 +1757,32 @@ function getAccountSyncSettings(accountId) {
 
     return result;
 }
+
+/**
+ * Returns cached Odoo ACL booleans (create/write) for a synced account from app_settings.
+ * Defaults to empty object when unknown so offline accounts are not falsely blocked.
+ *
+ * @param {number} accountId
+ * @returns {object}
+ */
+function getAccountModelPermissions(accountId) {
+    var perms = {};
+    if (accountId === undefined || accountId === null || accountId <= 0) {
+        return perms;
+    }
+    try {
+        var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
+        db.transaction(function (tx) {
+            var rs = tx.executeSql(
+                "SELECT value FROM app_settings WHERE key = ? LIMIT 1",
+                ["model_access_" + accountId]
+            );
+            if (rs.rows.length > 0 && rs.rows.item(0).value) {
+                perms = JSON.parse(rs.rows.item(0).value) || {};
+            }
+        });
+    } catch (e) {
+        DBCommon.logException("getAccountModelPermissions", e);
+    }
+    return perms;
+}

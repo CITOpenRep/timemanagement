@@ -165,13 +165,9 @@ Item {
                             id: accountDelegate
                             height: units.gu(6)
                             color: model.isCurrent
-                                   ? Qt.rgba(LomiriColors.orange.r,
-                                             LomiriColors.orange.g,
-                                             LomiriColors.orange.b, 0.08)
+                                   ? AppTheme.accentSubtle
                                    : "transparent"
-                            highlightColor: Qt.rgba(LomiriColors.orange.r,
-                                                    LomiriColors.orange.g,
-                                                    LomiriColors.orange.b, 0.15)
+                            highlightColor: AppTheme.accentSoft
                             divider.visible: true
 
                             ListItemLayout {
@@ -180,7 +176,7 @@ Item {
                                 title.text: model.name
                                 title.font.bold: model.isCurrent
                                 title.color: model.isCurrent
-                                             ? LomiriColors.orange
+                                             ? AppTheme.accent
                                              : theme.palette.normal.backgroundText
 
                                 subtitle.text: model.subtitle || ""
@@ -196,7 +192,7 @@ Item {
                                     height: units.gu(3.5)
                                     radius: units.dp(2)
                                     color: model.isCurrent
-                                           ? LomiriColors.orange
+                                           ? AppTheme.accent
                                            : "transparent"
                                 }
 
@@ -206,7 +202,7 @@ Item {
                                     width: units.gu(2.5)
                                     height: units.gu(2.5)
                                     name: "tick"
-                                    color: LomiriColors.orange
+                                    color: AppTheme.accent
                                     visible: model.isCurrent
                                 }
                             }
@@ -260,7 +256,7 @@ Item {
                                 / accountListView.contentHeight)
                                * parent.height
                             radius: parent.radius
-                            color: LomiriColors.orange
+                            color: AppTheme.accent
                         }
                     }
                 }

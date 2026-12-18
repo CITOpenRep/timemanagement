@@ -25,13 +25,14 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
 import QtQuick.Layouts 1.11
+import QtGraphicalEffects 1.0
 import Qt.labs.settings 1.0
 import "../../../models/constants.js" as AppConst
 import QtQuick.LocalStorage 2.7 as Sql
+import ".."
 import "../../../models/accounts.js" as Accounts
 import "../../../models/global.js" as Global
 import "../../features/dashboard/js/chartUtils.js" as ChartUtils
-import ".."
 
 Item {
     id: ehoverMatrix
@@ -143,7 +144,7 @@ Item {
         id: headlabel
         text: i18n.dtr("ubtms","Time spent based on priorities")
         font.pixelSize: units.gu(2)
-        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#444"
+        color: AppTheme.textSecondary
         anchors.topMargin: 5
         horizontalAlignment: Text.AlignHCenter
         anchors.horizontalCenter: parent.horizontalCenter
@@ -174,7 +175,7 @@ Item {
                 text: i18n.dtr("ubtms", "URGENT")
                 font.bold: true
                 font.pixelSize: units.gu(2)
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#333"
+                color: AppTheme.textPrimary
                 horizontalAlignment: Text.AlignHCenter
                 Layout.alignment: Qt.AlignHCenter
                 Layout.fillWidth: true
@@ -184,7 +185,7 @@ Item {
                 text: i18n.dtr("ubtms", "NOT URGENT")
                 font.bold: true
                 font.pixelSize: units.gu(2)
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#333"
+                color: AppTheme.textPrimary
                 horizontalAlignment: Text.AlignHCenter
                 Layout.alignment: Qt.AlignHCenter
                 Layout.fillWidth: true
@@ -208,7 +209,7 @@ Item {
                         text: i18n.dtr("ubtms", "IMPORTANT")
                         font.bold: true
                         font.pixelSize: units.gu(2)
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#333"
+                        color: AppTheme.textPrimary
                         anchors.verticalCenter: parent.verticalCenter
                         //anchors.horizontalCenter: parent.horizontalCenter
                         anchors.left: parent.left
@@ -225,7 +226,7 @@ Item {
                         text: i18n.dtr("ubtms", "NOT IMPORTANT")
                         font.bold: true
                         font.pixelSize: units.gu(2)
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "White" : "#333"
+                        color: AppTheme.textPrimary
                         anchors.verticalCenter: parent.verticalCenter
                         //anchors.horizontalCenter: parent.horizontalCenter
                         anchors.left: parent.left
@@ -248,7 +249,7 @@ Item {
                 // Q1 - Urgent & Important
                 Rectangle {
                     id: q1Rect
-                    color: AppConst.Colors.Quadrants.Q1
+                    color: AppTheme.quadrantQ1
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     radius: units.gu(1)
@@ -276,19 +277,31 @@ Item {
                         anchors.centerIn: parent
                         width: parent.width - units.gu(2)
                         spacing: units.gu(1)
-                        Image {
-                            source: "../../images/q1.png"
+                        Item {
                             width: units.gu(4)
                             height: units.gu(4)
-                            fillMode: Image.PreserveAspectFit
                             anchors.horizontalCenter: parent.horizontalCenter
+
+                            Image {
+                                id: q1IconImg
+                                anchors.fill: parent
+                                source: "../../images/q1.png"
+                                fillMode: Image.PreserveAspectFit
+                                visible: false
+                            }
+
+                            ColorOverlay {
+                                anchors.fill: q1IconImg
+                                source: q1IconImg
+                                color: AppTheme.quadrantQ1Fg
+                            }
                         }
 
                         Text {
                             text: i18n.dtr("ubtms", "Do First")
                             font.bold: true
                             font.pixelSize: units.gu(1.5)
-                            color: "white"
+                            color: AppTheme.quadrantQ1Fg
                             horizontalAlignment: Text.AlignHCenter
                             anchors.horizontalCenter: parent.horizontalCenter
                         }
@@ -300,7 +313,7 @@ Item {
                             minimumPixelSize: units.gu(2)
                             fontSizeMode: Text.HorizontalFit
                             font.bold: true
-                            color: "white"
+                            color: AppTheme.quadrantQ1Fg
                             horizontalAlignment: Text.AlignHCenter
                         }
                     }
@@ -309,7 +322,7 @@ Item {
                 // Q2 - Not Urgent & Important
                 Rectangle {
                     id: q2Rect
-                    color: AppConst.Colors.Quadrants.Q2
+                    color: AppTheme.quadrantQ2
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     radius: units.gu(1)
@@ -337,18 +350,30 @@ Item {
                         anchors.centerIn: parent
                         width: parent.width - units.gu(2)
                         spacing: units.gu(1)
-                        Image {
-                            source: "../../images/q2.png"
+                        Item {
                             width: units.gu(4)
                             height: units.gu(4)
-                            fillMode: Image.PreserveAspectFit
                             anchors.horizontalCenter: parent.horizontalCenter
+
+                            Image {
+                                id: q2IconImg
+                                anchors.fill: parent
+                                source: "../../images/q2.png"
+                                fillMode: Image.PreserveAspectFit
+                                visible: false
+                            }
+
+                            ColorOverlay {
+                                anchors.fill: q2IconImg
+                                source: q2IconImg
+                                color: AppTheme.quadrantQ2Fg
+                            }
                         }
                         Text {
                             text: i18n.dtr("ubtms", "Do Next")
                             font.bold: true
                             font.pixelSize: units.gu(1.5)
-                            color: "white"
+                            color: AppTheme.quadrantQ2Fg
                             horizontalAlignment: Text.AlignHCenter
                             anchors.horizontalCenter: parent.horizontalCenter
                         }
@@ -360,7 +385,7 @@ Item {
                             minimumPixelSize: units.gu(2)
                             fontSizeMode: Text.HorizontalFit
                             font.bold: true
-                            color: "white"
+                            color: AppTheme.quadrantQ2Fg
                             horizontalAlignment: Text.AlignHCenter
                         }
                     }
@@ -369,7 +394,7 @@ Item {
                 // Q3 - Urgent & Not Important
                 Rectangle {
                     id: q3Rect
-                    color: AppConst.Colors.Quadrants.Q3
+                    color: AppTheme.quadrantQ3
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     radius: units.gu(1)
@@ -397,19 +422,31 @@ Item {
                         anchors.centerIn: parent
                         width: parent.width - units.gu(2)
                         spacing: units.gu(1)
-                        Image {
-                            source: "../../images/q3.png"
+                        Item {
                             width: units.gu(4)
                             height: units.gu(4)
-                            fillMode: Image.PreserveAspectFit
                             anchors.horizontalCenter: parent.horizontalCenter
+
+                            Image {
+                                id: q3IconImg
+                                anchors.fill: parent
+                                source: "../../images/q3.png"
+                                fillMode: Image.PreserveAspectFit
+                                visible: false
+                            }
+
+                            ColorOverlay {
+                                anchors.fill: q3IconImg
+                                source: q3IconImg
+                                color: AppTheme.quadrantQ3Fg
+                            }
                         }
 
                         Text {
                             text: i18n.dtr("ubtms", "Do Later")
                             font.bold: true
                             font.pixelSize: units.gu(1.5)
-                            color: "white"
+                            color: AppTheme.quadrantQ3Fg
                             horizontalAlignment: Text.AlignHCenter
                             anchors.horizontalCenter: parent.horizontalCenter
                         }
@@ -421,7 +458,7 @@ Item {
                             minimumPixelSize: units.gu(2)
                             fontSizeMode: Text.HorizontalFit
                             font.bold: true
-                            color: "white"
+                            color: AppTheme.quadrantQ3Fg
                             horizontalAlignment: Text.AlignHCenter
                         }
                     }
@@ -430,7 +467,7 @@ Item {
                 // Q4 - Not Urgent & Not Important
                 Rectangle {
                     id: q4Rect
-                    color: AppConst.Colors.Quadrants.Q4
+                    color: AppTheme.quadrantQ4
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     radius: units.gu(1)
@@ -458,18 +495,30 @@ Item {
                         anchors.centerIn: parent
                         width: parent.width - units.gu(2)
                         spacing: units.gu(1)
-                        Image {
-                            source: "../../images/q4.png"
+                        Item {
                             width: units.gu(4)
                             height: units.gu(4)
-                            fillMode: Image.PreserveAspectFit
                             anchors.horizontalCenter: parent.horizontalCenter
+
+                            Image {
+                                id: q4IconImg
+                                anchors.fill: parent
+                                source: "../../images/q4.png"
+                                fillMode: Image.PreserveAspectFit
+                                visible: false
+                            }
+
+                            ColorOverlay {
+                                anchors.fill: q4IconImg
+                                source: q4IconImg
+                                color: AppTheme.quadrantQ4Fg
+                            }
                         }
                         Text {
                             text: i18n.dtr("ubtms", "Don't do")
                             font.bold: true
                             font.pixelSize: units.gu(1.5)
-                            color: "white"
+                            color: AppTheme.quadrantQ4Fg
                             horizontalAlignment: Text.AlignHCenter
                             anchors.horizontalCenter: parent.horizontalCenter
                         }
@@ -481,7 +530,7 @@ Item {
                             minimumPixelSize: units.gu(2)
                             fontSizeMode: Text.HorizontalFit
                             font.bold: true
-                            color: "white"
+                            color: AppTheme.quadrantQ4Fg
                             horizontalAlignment: Text.AlignHCenter
                         }
                     }

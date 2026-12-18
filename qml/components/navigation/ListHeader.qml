@@ -9,7 +9,7 @@ Rectangle {
     color: "transparent"
 
     // Helper property to check if dark mode is active
-    property bool isDark: typeof theme !== 'undefined' ? (theme.name === "Ubuntu.Components.Themes.SuruDark") : false
+    property bool isDark: AppTheme.isDark
 
     // Dynamic filter model - array of {label, filterKey} objects
     property var filterModel: []
@@ -227,7 +227,7 @@ Rectangle {
                                 id: buttonText
                                 text: parent.parent.text
                                 anchors.centerIn: parent
-                                color: parent.parent.isHighlighted ? "#FF6B35" : (topFilterBar.isDark ? "#D1D1D6" : "#666666")
+                                color: parent.parent.isHighlighted ? AppTheme.accent : (topFilterBar.isDark ? "#D1D1D6" : "#666666")
                                 font.weight: parent.parent.isHighlighted ? Font.DemiBold : Font.Normal
                                 font.pixelSize: units.gu(1.6)
                             }
@@ -237,7 +237,7 @@ Rectangle {
                                 visible: parent.parent.isHighlighted
                                 height: units.gu(0.4)
                                 width: buttonText.width + units.gu(1)
-                                color: "#FF6B35"
+                                color: AppTheme.accent
                                 radius: units.gu(0.2)
                                 anchors.bottom: parent.bottom
                                 anchors.bottomMargin: units.gu(0.6)

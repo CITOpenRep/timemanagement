@@ -57,10 +57,9 @@ Page {
         id: pageHeader
         title: createAccountPage.title
         StyleHints {
-            foregroundColor: "white"
-
-            backgroundColor: LomiriColors.orange
-            dividerColor: LomiriColors.slate
+            foregroundColor: AppTheme.headerFg
+            backgroundColor: AppTheme.headerBg
+            dividerColor: AppTheme.headerDivider
         }
         trailingActionBar.actions: [
             Action {
@@ -314,7 +313,7 @@ Page {
 
     Rectangle {
         anchors.fill: parent
-        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#111111" : "#f2f2f7"
+        color: AppTheme.listBg
         z: -1
     }
 
@@ -343,7 +342,7 @@ Page {
             Rectangle {
                 width: parent.width
                 height: accountInfoCol.height + units.gu(3)
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#1a1a1a" : "white"
+                color: AppTheme.surfaceBg
                 radius: units.gu(1)
 
                 Column {
@@ -358,7 +357,7 @@ Page {
                         text: i18n.dtr("ubtms", "Account Details")
                         font.pixelSize: units.gu(1.8)
                         font.bold: true
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "black"
+                        color: AppTheme.textPrimary
                     }
 
                     OutlinedTextField {
@@ -377,7 +376,7 @@ Page {
             Rectangle {
                 width: parent.width
                 height: serverCol.height + units.gu(3)
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#1a1a1a" : "white"
+                color: AppTheme.surfaceBg
                 radius: units.gu(1)
 
                 Column {
@@ -392,7 +391,7 @@ Page {
                         text: i18n.dtr("ubtms", "Server Connection")
                         font.pixelSize: units.gu(1.8)
                         font.bold: true
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "black"
+                        color: AppTheme.textPrimary
                     }
 
                     OutlinedTextField {
@@ -474,7 +473,7 @@ Page {
                 width: parent.width
                 height: credCol.height + units.gu(3)
                 visible: activeBackendAccount
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#1a1a1a" : "white"
+                color: AppTheme.surfaceBg
                 radius: units.gu(1)
 
                 Column {
@@ -489,7 +488,7 @@ Page {
                         text: i18n.dtr("ubtms", "Credentials")
                         font.pixelSize: units.gu(1.8)
                         font.bold: true
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "black"
+                        color: AppTheme.textPrimary
                     }
 
                     OutlinedTextField {
@@ -529,7 +528,7 @@ Page {
                             anchors.right: parent.right
                             anchors.rightMargin: units.gu(1.5)
                             anchors.verticalCenter: parent.verticalCenter
-                            color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#aaa" : "#666"
+                            color: AppTheme.textSecondary
                             MouseArea {
                                 anchors.fill: parent
                                 onClicked: isPasswordVisible = !isPasswordVisible
@@ -546,7 +545,7 @@ Page {
                 width: parent.width
                 height: syncSettingsCol.height + units.gu(3)
                 visible: activeBackendAccount && accountId !== 0
-                color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#1a1a1a" : "white"
+                color: AppTheme.surfaceBg
                 radius: units.gu(1)
 
                 Column {
@@ -561,7 +560,7 @@ Page {
                         text: i18n.dtr("ubtms", "Sync Settings")
                         font.pixelSize: units.gu(1.8)
                         font.bold: true
-                        color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#e0e0e0" : "black"
+                        color: AppTheme.textPrimary
                     }
 
                     AccountSyncSettingsFields {

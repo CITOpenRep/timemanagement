@@ -25,7 +25,6 @@ import QtQuick 2.7
 import QtQuick.Controls 2.2
 import QtGraphicalEffects 1.0
 import Lomiri.Components 1.3
-import "../../../models/constants.js" as AppConst
 import ".."
 
 Item {
@@ -41,8 +40,8 @@ Item {
     property int iconSize: units.gu(3)
     property bool iconBold: true
 
-    property color bgColor: AppConst.Colors.Button
-    property color fgColor: AppConst.Colors.ButtonText
+    property color bgColor: AppTheme.accent
+    property color fgColor: AppTheme.accentFg
     property color hoverColor: Qt.darker(bgColor, 1.2)
     property int radius: width / 2
 

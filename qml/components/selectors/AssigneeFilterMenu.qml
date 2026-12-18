@@ -823,7 +823,7 @@ Item {
                         enabled: selectedAssigneeIds.length > 0
                         width: units.gu(15)
                         height: units.gu(4)
-                        bgColor: enabled ? LomiriColors.blue : LomiriColors.ash
+                        bgColor: enabled ? AppTheme.accent : LomiriColors.ash
                         fgColor: "white"
 
                         Component.onCompleted: {}
@@ -842,8 +842,8 @@ Item {
                         enabled: showAllUsersOption ? true : selectedAssigneeIds.length > 0
                         width: units.gu(15)
                         height: units.gu(4)
-                        bgColor: enabled ? LomiriColors.orange : LomiriColors.ash
-                        fgColor: "white"
+                        bgColor: enabled ? AppTheme.accent : AppTheme.accentDisabled
+                        fgColor: AppTheme.accentFg
 
                         Component.onCompleted: {}
 

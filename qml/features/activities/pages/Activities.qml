@@ -104,9 +104,9 @@ Page {
             hasDraft: draftHandler.hasUnsavedChanges
         }
         StyleHints {
-            foregroundColor: "white"
-            backgroundColor: LomiriColors.orange
-            dividerColor: LomiriColors.slate
+            foregroundColor: AppTheme.headerFg
+            backgroundColor: AppTheme.headerBg
+            dividerColor: AppTheme.headerDivider
         }
         trailingActionBar.numberOfSlots: 4
         trailingActionBar.delegate: Component {
@@ -494,7 +494,7 @@ Page {
                         Button {
                             visible: syncFailedForRecord
                             text: i18n.dtr("ubtms", "Retry Sync")
-                            color: LomiriColors.orange
+                            color: AppTheme.accent
                             onClicked: {
                                 handleMissingOdooActivity(recordid);
                             }
@@ -584,13 +584,10 @@ Page {
                 height: units.gu(6)
                 
              
-              //  borderColor: "#f97316"
-
-                   bgColor: "#fef1e7"
-                fgColor: "#f97316"
-                hoverColor: '#f3e0d1'
-               
-                iconColor: "#f97316"
+                bgColor: AppTheme.accentSubtle
+                fgColor: AppTheme.accent
+                hoverColor: AppTheme.accentSoft
+                iconColor: AppTheme.accent
                 iconName: {
                     if (!currentActivity) return "";
                     if (currentActivity.linkedType === "task") return "stock_application";
@@ -818,7 +815,7 @@ Page {
                         color: "transparent"
                         radius: units.gu(0.5)
                         border.width: parent.activeFocus ? units.gu(0.2) : units.gu(0.1)
-                        border.color: parent.activeFocus ? LomiriColors.orange : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#d3d1d1" : "#999")
+                        border.color: parent.activeFocus ? AppTheme.accent : AppTheme.borderColor
                         // z: -1
                     }
                 }

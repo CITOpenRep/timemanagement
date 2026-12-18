@@ -25,7 +25,6 @@
 import QtQuick 2.7
 import QtQuick.Controls 2.2
 import Lomiri.Components 1.3
-import "../../../models/constants.js" as AppConst
 import ".."
 
 Item {
@@ -36,7 +35,7 @@ Item {
     property alias activeFocusOnPress: searchField.activeFocusOnPress
     readonly property bool isInputActive: searchField.activeFocus
 
-    readonly property bool isDark: typeof theme !== 'undefined' && theme.name === "Ubuntu.Components.Themes.SuruDark"
+    readonly property bool isDark: AppTheme.isDark
 
     property real capsuleRadius: units.gu(1.2)
     property real topPadding: units.gu(1.2)
@@ -70,10 +69,10 @@ Item {
         anchors.topMargin: root.topPadding
         anchors.bottomMargin: root.bottomPadding
         radius: root.capsuleRadius
-        color: root.isDark ? "#1e1e1e" : "#f1f5f9"
+        color: AppTheme.inputBg
         border.color: searchField.activeFocus
-            ? AppConst.Colors.Orange
-            : (root.isDark ? "#2d2d2d" : "#e2e8f0")
+            ? AppTheme.accent
+            : AppTheme.borderSubtle
         border.width: searchField.activeFocus ? units.gu(0.18) : units.gu(0.1)
 
         Behavior on border.color {
@@ -98,8 +97,8 @@ Item {
             height: units.gu(2)
             name: "search"
             color: searchField.activeFocus
-                ? AppConst.Colors.Orange
-                : (root.isDark ? "#71717a" : "#94a3b8")
+                ? AppTheme.accent
+                : AppTheme.textMuted
 
             Behavior on color {
                 ColorAnimation { duration: 150 }
@@ -114,7 +113,7 @@ Item {
             anchors.rightMargin: clearSearchButton.visible ? units.gu(0.5) : units.gu(1.4)
             anchors.verticalCenter: parent.verticalCenter
             verticalAlignment: TextInput.AlignVCenter
-            color: root.isDark ? "#f3f4f6" : "#0f172a"
+            color: AppTheme.textPrimary
             font.pixelSize: units.gu(1.8)
             selectByMouse: true
             clip: true
@@ -135,7 +134,7 @@ Item {
             anchors.fill: searchField
             verticalAlignment: Text.AlignVCenter
             text: root.placeholderText
-            color: root.isDark ? "#71717a" : "#94a3b8"
+            color: AppTheme.textMuted
             font.pixelSize: searchField.font.pixelSize
             visible: !searchField.text && !searchField.activeFocus
             elide: Text.ElideRight
@@ -157,15 +156,15 @@ Item {
                 height: units.gu(2.4)
                 radius: width / 2
                 color: clearMouseArea.pressed
-                    ? (root.isDark ? "#444444" : "#cbd5e1")
-                    : (root.isDark ? "#2a2a2a" : "#e2e8f0")
+                    ? AppTheme.cardPressedBg
+                    : AppTheme.pillBg
 
                 Icon {
                     name: "close"
                     width: units.gu(1.3)
                     height: units.gu(1.3)
                     anchors.centerIn: parent
-                    color: root.isDark ? "#a1a1aa" : "#64748b"
+                    color: AppTheme.textSecondary
                 }
             }
 

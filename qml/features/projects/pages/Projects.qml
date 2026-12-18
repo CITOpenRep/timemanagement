@@ -54,9 +54,9 @@ Page {
             hasDraft: draftHandler.hasUnsavedChanges
         }
         StyleHints {
-            foregroundColor: "white"
-            backgroundColor: LomiriColors.orange
-            dividerColor: LomiriColors.slate
+            foregroundColor: AppTheme.headerFg
+            backgroundColor: AppTheme.headerBg
+            dividerColor: AppTheme.headerDivider
         }
 
         // Custom back button with unsaved changes check
@@ -101,7 +101,7 @@ Page {
             },
             Action {
                 iconName: "edit"
-                visible: isReadOnly && recordid !== 0
+                visible: isReadOnly && recordid !== 0 && projectCanWrite
                 text: i18n.dtr("ubtms", "Edit")
                 onTriggered: {
                     switchToEditMode();
@@ -136,6 +136,20 @@ Page {
     property bool formFullyInitialized: false
     
     property bool isRestoringFromDraft: false
+
+    readonly property bool projectCanWrite: {
+        var acctId = (project && project.account_id !== undefined && project.account_id !== null)
+            ? Number(project.account_id)
+            : Number(accountid);
+        if (isNaN(acctId) || acctId <= 0) {
+            return true;
+        }
+        var perms = Accounts.getAccountModelPermissions(acctId);
+        if (perms && perms["project.project"] && perms["project.project"].write === false) {
+            return false;
+        }
+        return true;
+    }
 
     onProject_colorChanged: {
         if (!isRestoringFromDraft) {
@@ -196,6 +210,15 @@ Page {
         }
         onCancelled: {
             //console.log("User cancelled navigation - staying on page");
+        }
+    }
+
+    Connections {
+        target: typeof mainView !== "undefined" ? mainView : null
+        onAccountDataRefreshRequested: {
+            if (projectCreate.visible && recordid > 0 && isReadOnly && !draftHandler.hasUnsavedChanges) {
+                loadProjectData(recordid);
+            }
         }
     }
 
@@ -398,7 +421,7 @@ Page {
             'favorites': currentFavorites,
             'color': project_color,
             'stage': (project && project.stage !== undefined) ? project.stage : 0,
-            'status': "updated",
+            'status': (ids.account_id === 0) ? "saved" : "updated",
             'user_id': ids.assignee_id
         };
 
@@ -419,8 +442,8 @@ Page {
                     mainView.projectDataChanged();
                 }
 
-                if (project_data.account_id > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
-                    mainView.triggerDebouncedSync(project_data.account_id);
+                if (response.has_changes !== false && project_data.account_id > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
+                    mainView.triggerDebouncedSync(project_data.account_id, "project.project", recordid);
                 }
 
                 draftHandler.clearDraft();
@@ -542,6 +565,30 @@ Page {
             topPadding: units.gu(10)
             bottomPadding: units.gu(5)
 
+            Rectangle {
+                visible: !projectCreate.projectCanWrite && recordid !== 0
+                width: parent.width - units.gu(2)
+                height: visible ? aclBannerLabel.implicitHeight + units.gu(2) : 0
+                anchors.horizontalCenter: parent.horizontalCenter
+                radius: units.gu(0.6)
+                color: AppTheme.isDark ? "#2C2210" : "#FFF8E1"
+                border.color: "#FFA000"
+                border.width: units.gu(0.15)
+
+                TSLabel {
+                    id: aclBannerLabel
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        verticalCenter: parent.verticalCenter
+                        margins: units.gu(1)
+                    }
+                    wrapMode: Text.WordWrap
+                    color: AppTheme.textPrimary
+                    text: i18n.dtr("ubtms", "Read-only: your Odoo account needs Project/Administrator access to modify projects.")
+                }
+            }
+
             // Work Item Selector Section
             WorkItemSelector {
                 id: workItem
@@ -587,7 +634,7 @@ Page {
                         color: "transparent"
                         radius: units.gu(0.5)
                         border.width: parent.activeFocus ? units.gu(0.2) : units.gu(0.1)
-                        border.color: parent.activeFocus ? LomiriColors.orange : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#d3d1d1" : "#999")
+                        border.color: parent.activeFocus ? AppTheme.accent : AppTheme.borderColor
                     }
                 }
             }
@@ -638,7 +685,7 @@ Page {
                     horizontalAlignment: Text.AlignHLeft
                     verticalAlignment: Text.AlignVCenter
                     fontBold: true
-                    color: "#f97316"
+                    color: AppTheme.accent
                 }
 
                 TSLabel {
@@ -648,13 +695,13 @@ Page {
                     fontBold: true
                     color: {
                         if (!project || !project.stage) {
-                            return theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#888" : "#666";
+                            return AppTheme.textMuted;
                         }
                         var stageName = Project.getProjectStageName(project.stage, project.account_id).toLowerCase();
                         if (stageName === "completed" || stageName === "finished" || stageName === "closed" || stageName === "verified" || stageName === "done") {
                             return "green";
                         }
-                        return "#f97316";
+                        return AppTheme.accent;
                     }
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
@@ -662,7 +709,7 @@ Page {
                 }
 
                 TSButton {
-                    visible: recordid !== 0
+                    visible: recordid !== 0 && projectCanWrite
                     bgColor: "#f3f4f6"
                     fgColor: "#1f2937"
                     hoverColor: '#d1d5db'
@@ -705,16 +752,16 @@ Page {
                     horizontalAlignment: Text.AlignHLeft
                     verticalAlignment: Text.AlignVCenter
                     fontBold: true
-                    color: "#f97316"
+                    color: AppTheme.accent
                 }
 
                 TSButton {
                     visible: isReadOnly
-                    bgColor: "#fef1e7"
-                    fgColor: "#f97316"
-                    hoverColor: '#f3e0d1'
+                    bgColor: AppTheme.accentSubtle
+                    fgColor: AppTheme.accent
+                    hoverColor: AppTheme.accentSoft
                     iconName: "add"
-                    iconColor: "#f97316"
+                    iconColor: AppTheme.accent
                     fontBold: true
                     width: (parent.width - (2 * parent.spacing)) / 3
                     text: i18n.dtr("ubtms","Create")
@@ -766,16 +813,16 @@ Page {
                     horizontalAlignment: Text.AlignHLeft
                     verticalAlignment: Text.AlignVCenter
                     fontBold: true
-                    color: "#f97316"
+                    color: AppTheme.accent
                 }
 
                 TSButton {
                     visible: isReadOnly
-                    bgColor: "#fef1e7"
-                    fgColor: "#f97316"
-                    hoverColor: '#f3e0d1'
+                    bgColor: AppTheme.accentSubtle
+                    fgColor: AppTheme.accent
+                    hoverColor: AppTheme.accentSoft
                     iconName: "add"
-                    iconColor: "#f97316"
+                    iconColor: AppTheme.accent
                     fontBold: true
                     width: (parent.width - (2 * parent.spacing)) / 3
                     text: i18n.dtr("ubtms","Create")
@@ -829,16 +876,16 @@ Page {
                     horizontalAlignment: Text.AlignHLeft
                     verticalAlignment: Text.AlignVCenter
                     fontBold: true
-                    color: "#f97316"
+                    color: AppTheme.accent
                 }
 
                 TSButton {
                     visible: isReadOnly
-                    bgColor: "#fef1e7"
-                    fgColor: "#f97316"
-                    hoverColor: '#f3e0d1'
+                    bgColor: AppTheme.accentSubtle
+                    fgColor: AppTheme.accent
+                    hoverColor: AppTheme.accentSoft
                     iconName: "add"
-                    iconColor: "#f97316"
+                    iconColor: AppTheme.accent
                     fontBold: true
                     width: (parent.width - (2 * parent.spacing)) / 3
                     text: i18n.dtr("ubtms","Create")
@@ -918,14 +965,14 @@ Page {
                         var minutes = parseInt(parts[1]);
                         return hours >= 0 && hours <= 9999 && minutes <= 59;
                     }
-                    color: isValid ? (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "white" : "black") : "red"
+                    color: isValid ? AppTheme.textPrimary : AppTheme.danger
 
                     Rectangle {
                         anchors.fill: parent
                         color: "transparent"
                         radius: units.gu(0.5)
                         border.width: parent.activeFocus ? units.gu(0.2) : units.gu(0.1)
-                        border.color: parent.activeFocus ? LomiriColors.orange : (theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#d3d1d1" : "#999")
+                        border.color: parent.activeFocus ? AppTheme.accent : AppTheme.borderColor
                     }
                 }
             }
@@ -951,7 +998,7 @@ Page {
                     color: "red"
                     radius: units.gu(0.5)
                     border.width: units.gu(0.2)
-                    border.color: theme.name === "Ubuntu.Components.Themes.SuruDark" ? "#d3d1d1" : "#999"
+                    border.color: AppTheme.borderColor
                     enabled: !isReadOnly
                     
                     MouseArea {
@@ -1050,7 +1097,7 @@ Page {
             }
 
             if (project.account_id > 0 && typeof mainView !== "undefined" && mainView && typeof mainView.triggerDebouncedSync === "function") {
-                mainView.triggerDebouncedSync(project.account_id);
+                mainView.triggerDebouncedSync(project.account_id, "project.project", project.id);
             }
 
             notifPopup.open("Success", "Project stage changed to: " + stageName, "success");
