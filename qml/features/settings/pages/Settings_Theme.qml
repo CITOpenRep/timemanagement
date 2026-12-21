@@ -23,7 +23,6 @@
 */
 
 import QtQuick 2.7
-import QtQuick.Controls 2.2
 import QtQuick.LocalStorage 2.7 as Sql
 import Lomiri.Components 1.3
 import "../components"
@@ -33,346 +32,591 @@ Page {
     id: themeSettingsPage
     title: i18n.dtr("ubtms", "Theme Settings")
 
+    readonly property var activeSchemeData: AppTheme.schemes[AppTheme.activeScheme] || AppTheme.schemes["ubuntu"]
+    readonly property var themeModes: [
+        {
+            "themeName": "Ubuntu.Components.Themes.Ambiance",
+            "label": i18n.dtr("ubtms", "Light Theme"),
+            "previewDark": false
+        },
+        {
+            "themeName": "Ubuntu.Components.Themes.SuruDark",
+            "label": i18n.dtr("ubtms", "Dark Theme"),
+            "previewDark": true
+        }
+    ]
+
     header: SettingsHeader {
         id: pageHeader
         title: themeSettingsPage.title
     }
 
-    // Theme management functions
     function getCurrentTheme() {
         return theme.name;
     }
 
+    function _schemeHeaderBg(scheme, darkMode) {
+        if (!scheme)
+            return AppTheme.headerBg;
+        return darkMode ? (scheme.headerDarkBg || scheme.headerLightBg) : scheme.headerLightBg;
+    }
+
+    function _schemeHeaderFg(scheme, darkMode) {
+        if (!scheme)
+            return AppTheme.headerFg;
+        return darkMode ? (scheme.headerDarkFg || scheme.headerLightFg) : scheme.headerLightFg;
+    }
+
+    function _schemeAccent(scheme, darkMode) {
+        if (!scheme)
+            return AppTheme.accent;
+        return darkMode ? (scheme.accentDark || scheme.accent) : scheme.accent;
+    }
+
+    function _saveSetting(key, value) {
+        try {
+            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
+            db.transaction(function (tx) {
+                tx.executeSql('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)');
+                tx.executeSql('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)', [key, value]);
+            });
+        } catch (e) {
+            console.warn("Error saving setting to database:", key, e);
+        }
+    }
+
+    function saveThemeToDatabase(themeName) {
+        _saveSetting('theme_preference', themeName);
+    }
+
     function setThemePreference(themeName) {
         try {
-            // Apply theme immediately
-            Theme.name = themeName;
-
-            // Save to database directly
+            if (Theme.name !== themeName) {
+                Theme.name = themeName;
+            }
             saveThemeToDatabase(themeName);
         } catch (e) {
             console.error("Error setting theme preference:", e);
         }
     }
 
-    function saveThemeToDatabase(themeName) {
-        try {
-            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-
-            db.transaction(function (tx) {
-                // Create settings table if it doesn't exist
-                tx.executeSql('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)');
-
-                // Save theme preference (INSERT OR REPLACE)
-                tx.executeSql('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)', ['theme_preference', themeName]);
-            });
-        } catch (e) {
-            console.warn("Error saving theme to database:", e);
-        }
-    }
-
     function setColorSchemePreference(schemeId) {
         try {
-            AppTheme.setScheme(schemeId);
-            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-            db.transaction(function (tx) {
-                tx.executeSql('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)');
-                tx.executeSql('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)', ['color_scheme', schemeId]);
-            });
+            if (AppTheme.activeScheme !== schemeId) {
+                AppTheme.setScheme(schemeId);
+            }
+            _saveSetting('color_scheme', schemeId);
         } catch (e) {
             console.warn("Error saving color scheme to database:", e);
         }
     }
 
-    Flickable {
-        anchors.top: pageHeader.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        contentHeight: mainColumn.height + units.gu(4)
-        clip: true
+    Component {
+        id: sectionHeaderComponent
+
+        Column {
+            id: sectionHeaderCol
+            width: parent ? parent.width : 0
+            spacing: units.gu(0.35)
+
+            Text {
+                width: parent.width
+                text: sectionHeaderCol.parent ? sectionHeaderCol.parent.titleText : ""
+                font.pixelSize: units.gu(1.9)
+                font.bold: true
+                color: AppTheme.textPrimary
+                wrapMode: Text.WordWrap
+            }
+
+            Text {
+                width: parent.width
+                text: sectionHeaderCol.parent ? sectionHeaderCol.parent.subtitleText : ""
+                font.pixelSize: units.gu(1.4)
+                color: AppTheme.textSecondary
+                wrapMode: Text.WordWrap
+            }
+        }
+    }
+
+    Component {
+        id: radioIndicatorComponent
 
         Rectangle {
-            anchors.fill: parent
-            color: AppTheme.isDark ? AppTheme.pageBg : "transparent"
-            z: -1
+            id: radioOuter
+            readonly property bool isChecked: radioOuter.parent ? radioOuter.parent.checked : false
+            width: units.gu(2.2)
+            height: units.gu(2.2)
+            radius: width / 2
+            color: "transparent"
+            border.color: isChecked ? AppTheme.accent : AppTheme.borderColor
+            border.width: units.dp(2)
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: units.gu(1.1)
+                height: units.gu(1.1)
+                radius: width / 2
+                color: AppTheme.accent
+                visible: radioOuter.isChecked
+            }
         }
+    }
+
+    SettingsPageLayout {
+        id: pageLayout
+        headerItem: pageHeader
 
         Column {
             id: mainColumn
-            width: parent.width - units.gu(4)
+            width: Math.min(parent.width - units.gu(4), units.gu(68))
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
-            anchors.topMargin: units.gu(2)
-            spacing: units.gu(2)
+            topPadding: units.gu(2.5)
+            bottomPadding: units.gu(4)
+            spacing: units.gu(3)
 
-            // Theme Preference Section
-            Rectangle {
+            // App Theme Preference (Light / Dark)
+            Column {
                 width: parent.width
-                height: themeSection.height + units.gu(2)
-                color: AppTheme.surfaceBg
-                border.color: AppTheme.borderColor
-                border.width: 1
-                radius: units.gu(1)
+                spacing: units.gu(1.4)
 
-                Column {
-                    id: themeSection
-                    width: parent.width - units.gu(2)
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.top: parent.top
-                    anchors.topMargin: units.gu(1)
-                    spacing: units.gu(1)
+                Loader {
+                    width: parent.width
+                    sourceComponent: sectionHeaderComponent
+                    readonly property string titleText: i18n.dtr("ubtms", "App Theme Preference")
+                    readonly property string subtitleText: i18n.dtr("ubtms", "Choose your preferred theme for the application")
+                }
 
-                    // Header
-                    Text {
-                        text: i18n.dtr("ubtms", "App Theme Preference")
-                        font.pixelSize: units.gu(2.5)
-                        font.bold: true
-                        color: AppTheme.textPrimary
-                        anchors.horizontalCenter: parent.horizontalCenter
-                    }
+                Row {
+                    id: themeRow
+                    width: parent.width
+                    spacing: units.gu(1.5)
 
-                    Text {
-                        text: i18n.dtr("ubtms", "Choose your preferred theme for the application")
-                        font.pixelSize: units.gu(1.5)
-                        color: AppTheme.textSecondary
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        wrapMode: Text.WordWrap
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                    }
+                    Repeater {
+                        model: themeSettingsPage.themeModes
 
-                    // Theme Options
-                    Row {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        spacing: units.gu(4)
+                        delegate: Rectangle {
+                            id: themeCard
+                            readonly property var modeData: modelData
+                            readonly property bool previewDark: modeData.previewDark
+                            readonly property bool selected: AppTheme.isDark === previewDark
 
-                        // Light Theme Option
-                        Column {
-                            spacing: units.gu(1)
+                            readonly property color previewPageBg: previewDark ? "#111111" : "#F5F5F7"
+                            readonly property color previewCardBg: previewDark ? "#202020" : "#FFFFFF"
+                            readonly property color previewCardBorder: previewDark ? "#2E2E2E" : "#E0E0E0"
+                            readonly property color previewTextStrong: previewDark ? "#EAEAEA" : "#222222"
+                            readonly property color previewTextMuted: previewDark ? "#7F7F7F" : "#9E9E9E"
+                            readonly property color previewAccent: themeSettingsPage._schemeAccent(themeSettingsPage.activeSchemeData, previewDark)
+                            readonly property color previewHeaderBg: themeSettingsPage._schemeHeaderBg(themeSettingsPage.activeSchemeData, previewDark)
+                            readonly property color previewHeaderFg: themeSettingsPage._schemeHeaderFg(themeSettingsPage.activeSchemeData, previewDark)
 
-                            Rectangle {
-                                width: units.gu(8)
-                                height: units.gu(6)
-                                color: "#ffffff"
-                                border.color: getCurrentTheme() === "Ubuntu.Components.Themes.Ambiance" ? AppTheme.accent : "#ccc"
-                                border.width: getCurrentTheme() === "Ubuntu.Components.Themes.Ambiance" ? 3 : 1
-                                radius: units.gu(0.5)
+                            width: (themeRow.width - themeRow.spacing) / 2
+                            height: themeCardCol.height + units.gu(2.2)
+                            radius: units.gu(1)
+                            color: selected ? AppTheme.accentSubtle : (themeMouseArea.containsMouse ? AppTheme.cardAltBg : AppTheme.surfaceBg)
+                            border.color: selected ? AppTheme.accent : (themeMouseArea.containsMouse ? AppTheme.textMuted : AppTheme.borderColor)
+                            border.width: selected ? units.dp(2) : units.dp(1)
 
-                                // Light theme preview
-                                Column {
-                                    anchors.fill: parent
-                                    anchors.margins: units.gu(0.5)
-                                    spacing: units.gu(0.2)
+                            scale: themeMouseArea.pressed ? 0.985 : 1.0
+                            Behavior on scale { NumberAnimation { duration: 100; easing.type: Easing.OutQuad } }
+                            Behavior on color { ColorAnimation { duration: 140 } }
+                            Behavior on border.color { ColorAnimation { duration: 140 } }
 
+                            Accessible.role: Accessible.RadioButton
+                            Accessible.name: modeData.label
+                            Accessible.checked: selected
+
+                            Column {
+                                id: themeCardCol
+                                width: parent.width - units.gu(2.2)
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.top: parent.top
+                                anchors.topMargin: units.gu(1.1)
+                                spacing: units.gu(1.1)
+
+                                // Miniature UI preview reflecting Light/Dark surfaces with current color scheme
+                                Rectangle {
+                                    width: parent.width
+                                    height: units.gu(11.6)
+                                    radius: units.gu(0.65)
+                                    color: themeCard.previewPageBg
+                                    border.color: themeCard.previewDark ? "#2D2D2D" : "#DFDFE2"
+                                    border.width: units.dp(1)
+                                    clip: true
+
+                                    // Mini PageHeader
                                     Rectangle {
+                                        id: miniHeader
                                         width: parent.width
-                                        height: units.gu(1)
-                                        color: "#f0f0f0"
-                                        radius: units.gu(0.2)
+                                        height: units.gu(2.4)
+                                        color: themeCard.previewHeaderBg
+
+                                        Row {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            anchors.left: parent.left
+                                            anchors.leftMargin: units.gu(0.9)
+                                            spacing: units.gu(0.6)
+
+                                            Column {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                spacing: units.dp(2)
+                                                Repeater {
+                                                    model: 3
+                                                    delegate: Rectangle {
+                                                        width: units.gu(1.0)
+                                                        height: units.dp(1)
+                                                        color: themeCard.previewHeaderFg
+                                                        opacity: 0.9
+                                                    }
+                                                }
+                                            }
+
+                                            Rectangle {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                width: units.gu(5.2)
+                                                height: units.gu(0.55)
+                                                radius: height / 2
+                                                color: themeCard.previewHeaderFg
+                                                opacity: 0.95
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            anchors.right: parent.right
+                                            anchors.rightMargin: units.gu(0.9)
+                                            width: units.gu(0.8)
+                                            height: units.gu(0.8)
+                                            radius: width / 2
+                                            color: themeCard.previewHeaderFg
+                                            opacity: 0.85
+                                        }
                                     }
-                                    Rectangle {
-                                        width: parent.width * 0.7
-                                        height: units.gu(0.5)
-                                        color: "#666"
-                                        radius: units.gu(0.1)
-                                    }
-                                    Rectangle {
-                                        width: parent.width * 0.9
-                                        height: units.gu(0.5)
-                                        color: "#999"
-                                        radius: units.gu(0.1)
+
+                                    // Mini task rows and switch preview
+                                    Column {
+                                        anchors.top: miniHeader.bottom
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.margins: units.gu(0.85)
+                                        spacing: units.gu(0.65)
+
+                                        // Card 1: Task-style card with left accent bar and duration pill
+                                        Rectangle {
+                                            width: parent.width
+                                            height: units.gu(3.6)
+                                            radius: units.gu(0.45)
+                                            color: themeCard.previewCardBg
+                                            border.color: themeCard.previewCardBorder
+                                            border.width: units.dp(1)
+                                            clip: true
+
+                                            Rectangle {
+                                                anchors.left: parent.left
+                                                anchors.leftMargin: units.gu(0.55)
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                width: units.dp(3)
+                                                height: parent.height - units.gu(1.1)
+                                                radius: width / 2
+                                                color: themeCard.previewAccent
+                                            }
+
+                                            Column {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                anchors.left: parent.left
+                                                anchors.leftMargin: units.gu(1.4)
+                                                anchors.right: miniPill.left
+                                                anchors.rightMargin: units.gu(0.8)
+                                                spacing: units.gu(0.5)
+
+                                                Rectangle {
+                                                    width: Math.min(parent.width, units.gu(6.5))
+                                                    height: units.gu(0.55)
+                                                    radius: height / 2
+                                                    color: themeCard.previewTextStrong
+                                                }
+
+                                                Rectangle {
+                                                    width: Math.min(parent.width * 0.75, units.gu(4.5))
+                                                    height: units.gu(0.42)
+                                                    radius: height / 2
+                                                    color: themeCard.previewTextMuted
+                                                }
+                                            }
+
+                                            Rectangle {
+                                                id: miniPill
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                anchors.right: parent.right
+                                                anchors.rightMargin: units.gu(0.8)
+                                                width: units.gu(2.4)
+                                                height: units.gu(1.2)
+                                                radius: height / 2
+                                                color: themeCard.previewAccent
+                                            }
+                                        }
+
+                                        // Card 2: Secondary row with active switch
+                                        Rectangle {
+                                            width: parent.width
+                                            height: units.gu(3.1)
+                                            radius: units.gu(0.45)
+                                            color: themeCard.previewCardBg
+                                            border.color: themeCard.previewCardBorder
+                                            border.width: units.dp(1)
+
+                                            Rectangle {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                anchors.left: parent.left
+                                                anchors.leftMargin: units.gu(0.9)
+                                                width: Math.min(parent.width - miniToggle.width - units.gu(2.6), units.gu(5.6))
+                                                height: units.gu(0.5)
+                                                radius: height / 2
+                                                color: themeCard.previewTextMuted
+                                            }
+
+                                            Rectangle {
+                                                id: miniToggle
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                anchors.right: parent.right
+                                                anchors.rightMargin: units.gu(0.8)
+                                                width: units.gu(2.3)
+                                                height: units.gu(1.2)
+                                                radius: height / 2
+                                                color: themeCard.previewAccent
+
+                                                Rectangle {
+                                                    width: parent.height - units.dp(3)
+                                                    height: width
+                                                    radius: width / 2
+                                                    color: "#FFFFFF"
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    anchors.right: parent.right
+                                                    anchors.rightMargin: units.dp(1.5)
+                                                }
+                                            }
+                                        }
                                     }
                                 }
 
-                                MouseArea {
-                                    anchors.fill: parent
-                                    onClicked: {
-                                        setThemePreference("Ubuntu.Components.Themes.Ambiance");
+                                // Card Footer: Label + Radio Indicator
+                                Item {
+                                    width: parent.width
+                                    height: Math.max(units.gu(3.2), themeModeLabel.implicitHeight)
+
+                                    Text {
+                                        id: themeModeLabel
+                                        anchors.left: parent.left
+                                        anchors.right: themeRadio.left
+                                        anchors.rightMargin: units.gu(0.8)
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: themeCard.modeData.label
+                                        font.pixelSize: units.gu(1.6)
+                                        font.bold: themeCard.selected
+                                        color: themeCard.selected ? AppTheme.accent : AppTheme.textPrimary
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Loader {
+                                        id: themeRadio
+                                        readonly property bool checked: themeCard.selected
+                                        anchors.right: parent.right
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: units.gu(2.2)
+                                        height: units.gu(2.2)
+                                        sourceComponent: radioIndicatorComponent
                                     }
                                 }
                             }
 
-                            Text {
-                                text: i18n.dtr("ubtms", "Light Theme")
-                                font.pixelSize: units.gu(1.5)
-                                color: AppTheme.textPrimary
-                                anchors.horizontalCenter: parent.horizontalCenter
-                            }
-
-                            CheckBox {
-                                id: lightThemeCheckbox
-                                checked: getCurrentTheme() === "Ubuntu.Components.Themes.Ambiance"
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                onClicked: {
-                                    if (checked) {
-                                        setThemePreference("Ubuntu.Components.Themes.Ambiance");
-                                    }
-                                }
-                            }
-                        }
-
-                        // Dark Theme Option
-                        Column {
-                            spacing: units.gu(1)
-
-                            Rectangle {
-                                width: units.gu(8)
-                                height: units.gu(6)
-                                color: "#2c2c2c"
-                                border.color: getCurrentTheme() === "Ubuntu.Components.Themes.SuruDark" ? AppTheme.accent : "#666"
-                                border.width: getCurrentTheme() === "Ubuntu.Components.Themes.SuruDark" ? 3 : 1
-                                radius: units.gu(0.5)
-
-                                // Dark theme preview
-                                Column {
-                                    anchors.fill: parent
-                                    anchors.margins: units.gu(0.5)
-                                    spacing: units.gu(0.2)
-
-                                    Rectangle {
-                                        width: parent.width
-                                        height: units.gu(1)
-                                        color: "#444"
-                                        radius: units.gu(0.2)
-                                    }
-                                    Rectangle {
-                                        width: parent.width * 0.7
-                                        height: units.gu(0.5)
-                                        color: "#e0e0e0"
-                                        radius: units.gu(0.1)
-                                    }
-                                    Rectangle {
-                                        width: parent.width * 0.9
-                                        height: units.gu(0.5)
-                                        color: "#b0b0b0"
-                                        radius: units.gu(0.1)
-                                    }
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    onClicked: {
-                                        setThemePreference("Ubuntu.Components.Themes.SuruDark");
-                                    }
-                                }
-                            }
-
-                            Text {
-                                text: i18n.dtr("ubtms", "Dark Theme")
-                                font.pixelSize: units.gu(1.5)
-                                color: AppTheme.textPrimary
-                                anchors.horizontalCenter: parent.horizontalCenter
-                            }
-
-                            CheckBox {
-                                id: darkThemeCheckbox
-                                checked: getCurrentTheme() === "Ubuntu.Components.Themes.SuruDark"
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                onClicked: {
-                                    if (checked) {
-                                        setThemePreference("Ubuntu.Components.Themes.SuruDark");
-                                    }
-                                }
+                            MouseArea {
+                                id: themeMouseArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: themeSettingsPage.setThemePreference(themeCard.modeData.themeName)
                             }
                         }
                     }
                 }
             }
 
-            // Color Scheme Section
+            // Section Divider
             Rectangle {
                 width: parent.width
-                height: schemeSection.height + units.gu(2)
-                color: AppTheme.surfaceBg
-                border.color: AppTheme.borderColor
-                border.width: 1
-                radius: units.gu(1)
+                height: units.dp(1)
+                color: AppTheme.dividerColor
+            }
+
+            // Color Scheme (Accent, Header, Dashboard Quadrants, Charts)
+            Column {
+                width: parent.width
+                spacing: units.gu(1.4)
+
+                Loader {
+                    width: parent.width
+                    sourceComponent: sectionHeaderComponent
+                    readonly property string titleText: i18n.dtr("ubtms", "Color Scheme")
+                    readonly property string subtitleText: i18n.dtr("ubtms", "Choose an accent and dashboard color palette")
+                }
 
                 Column {
-                    id: schemeSection
-                    width: parent.width - units.gu(2)
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.top: parent.top
-                    anchors.topMargin: units.gu(1)
-                    spacing: units.gu(1.2)
-
-                    Text {
-                        text: i18n.dtr("ubtms", "Color Scheme")
-                        font.pixelSize: units.gu(2.2)
-                        font.bold: true
-                        color: AppTheme.textPrimary
-                        anchors.horizontalCenter: parent.horizontalCenter
-                    }
-
-                    Text {
-                        text: i18n.dtr("ubtms", "Choose an accent and dashboard color palette")
-                        font.pixelSize: units.gu(1.4)
-                        color: AppTheme.textSecondary
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        wrapMode: Text.WordWrap
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                    }
+                    width: parent.width
+                    spacing: units.gu(1.1)
 
                     Repeater {
                         model: AppTheme.schemeOrder
 
                         delegate: Rectangle {
+                            id: schemeCard
                             readonly property string schemeId: modelData
                             readonly property var schemeData: AppTheme.schemes[schemeId]
                             readonly property bool selected: AppTheme.activeScheme === schemeId
+                            readonly property color previewHeaderBg: themeSettingsPage._schemeHeaderBg(schemeData, AppTheme.isDark)
+                            readonly property color previewHeaderFg: themeSettingsPage._schemeHeaderFg(schemeData, AppTheme.isDark)
+                            readonly property string schemeTitle: schemeId === "ubuntu"
+                                ? i18n.dtr("ubtms", schemeData.label) + " (" + i18n.dtr("ubtms", "Default") + ")"
+                                : i18n.dtr("ubtms", schemeData.label)
 
                             width: parent.width
-                            height: units.gu(6.5)
-                            radius: units.gu(0.7)
-                            color: selected ? AppTheme.accentSubtle : AppTheme.cardBg
-                            border.color: selected ? AppTheme.accent : AppTheme.borderColor
-                            border.width: selected ? 2 : 1
+                            height: units.gu(8.4)
+                            radius: units.gu(0.9)
+                            color: selected ? AppTheme.accentSubtle : (schemeMouseArea.containsMouse ? AppTheme.cardAltBg : AppTheme.surfaceBg)
+                            border.color: selected ? AppTheme.accent : (schemeMouseArea.containsMouse ? AppTheme.textMuted : AppTheme.borderColor)
+                            border.width: selected ? units.dp(2) : units.dp(1)
+
+                            scale: schemeMouseArea.pressed ? 0.99 : 1.0
+                            Behavior on scale { NumberAnimation { duration: 100; easing.type: Easing.OutQuad } }
+                            Behavior on color { ColorAnimation { duration: 140 } }
+                            Behavior on border.color { ColorAnimation { duration: 140 } }
+
+                            Accessible.role: Accessible.RadioButton
+                            Accessible.name: schemeTitle
+                            Accessible.checked: selected
 
                             Row {
                                 anchors.fill: parent
-                                anchors.leftMargin: units.gu(1.5)
-                                anchors.rightMargin: units.gu(1.5)
-                                spacing: units.gu(1.2)
+                                anchors.leftMargin: units.gu(1.4)
+                                anchors.rightMargin: units.gu(1.6)
+                                spacing: units.gu(1.5)
 
-                                // Palette preview dots (accent + 4 quadrant tones)
-                                Row {
+                                // Miniature app specimen: header bar + 2x2 Eisenhower quadrant tiles
+                                Rectangle {
+                                    id: specimenBox
                                     anchors.verticalCenter: parent.verticalCenter
-                                    spacing: units.gu(0.4)
+                                    width: units.gu(7.4)
+                                    height: units.gu(5.6)
+                                    radius: units.gu(0.55)
+                                    color: AppTheme.isDark ? "#151515" : "#F5F5F7"
+                                    border.color: AppTheme.borderSubtle
+                                    border.width: units.dp(1)
+                                    clip: true
 
-                                    Rectangle { width: units.gu(1.6); height: units.gu(1.6); radius: width / 2; color: schemeData.quadrantQ1 }
-                                    Rectangle { width: units.gu(1.6); height: units.gu(1.6); radius: width / 2; color: schemeData.quadrantQ2 }
-                                    Rectangle { width: units.gu(1.6); height: units.gu(1.6); radius: width / 2; color: schemeData.quadrantQ3 }
-                                    Rectangle { width: units.gu(1.6); height: units.gu(1.6); radius: width / 2; color: schemeData.quadrantQ4; border.width: 1; border.color: AppTheme.borderSubtle }
+                                    Rectangle {
+                                        id: specimenHeader
+                                        width: parent.width
+                                        height: units.gu(1.45)
+                                        color: schemeCard.previewHeaderBg
+
+                                        Rectangle {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            anchors.left: parent.left
+                                            anchors.leftMargin: units.gu(0.55)
+                                            width: units.gu(2.4)
+                                            height: units.gu(0.35)
+                                            radius: height / 2
+                                            color: schemeCard.previewHeaderFg
+                                            opacity: 0.9
+                                        }
+                                    }
+
+                                    Grid {
+                                        anchors.top: specimenHeader.bottom
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.bottom: parent.bottom
+                                        anchors.margins: units.gu(0.45)
+                                        columns: 2
+                                        rowSpacing: units.dp(2)
+                                        columnSpacing: units.dp(2)
+
+                                        readonly property real cellWidth: (width - columnSpacing) / 2
+                                        readonly property real cellHeight: (height - rowSpacing) / 2
+
+                                        Rectangle {
+                                            width: parent.cellWidth
+                                            height: parent.cellHeight
+                                            radius: units.dp(2)
+                                            color: schemeCard.schemeData.quadrantQ1
+                                        }
+                                        Rectangle {
+                                            width: parent.cellWidth
+                                            height: parent.cellHeight
+                                            radius: units.dp(2)
+                                            color: schemeCard.schemeData.quadrantQ2
+                                        }
+                                        Rectangle {
+                                            width: parent.cellWidth
+                                            height: parent.cellHeight
+                                            radius: units.dp(2)
+                                            color: schemeCard.schemeData.quadrantQ3
+                                        }
+                                        Rectangle {
+                                            width: parent.cellWidth
+                                            height: parent.cellHeight
+                                            radius: units.dp(2)
+                                            color: schemeCard.schemeData.quadrantQ4
+                                        }
+                                    }
                                 }
 
-                                Text {
+                                // Scheme title + chart palette strip
+                                Column {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: parent.width - units.gu(12)
-                                    text: schemeId === "ubuntu"
-                                          ? i18n.dtr("ubtms", schemeData.label) + " (" + i18n.dtr("ubtms", "Default") + ")"
-                                          : i18n.dtr("ubtms", schemeData.label)
-                                    font.pixelSize: units.gu(1.7)
-                                    font.bold: selected
-                                    color: selected ? AppTheme.accent : AppTheme.textPrimary
-                                    elide: Text.ElideRight
+                                    width: parent.width - specimenBox.width - schemeRadio.width - (parent.spacing * 2)
+                                    spacing: units.gu(0.7)
+
+                                    Text {
+                                        width: parent.width
+                                        text: schemeCard.schemeTitle
+                                        font.pixelSize: units.gu(1.7)
+                                        font.bold: schemeCard.selected
+                                        color: schemeCard.selected ? AppTheme.accent : AppTheme.textPrimary
+                                        elide: Text.ElideRight
+                                    }
+
+                                    // Segmented bar showing primary accent + chart palette tones
+                                    Row {
+                                        spacing: units.dp(3)
+
+                                        Repeater {
+                                            model: (schemeCard.schemeData.chartPalette || []).slice(0, 5)
+                                            delegate: Rectangle {
+                                                width: index === 0 ? units.gu(2.8) : units.gu(1.4)
+                                                height: units.gu(0.65)
+                                                radius: height / 2
+                                                color: modelData
+                                            }
+                                        }
+                                    }
                                 }
 
-                                Icon {
+                                // Radio indicator matching App Theme Preference
+                                Loader {
+                                    id: schemeRadio
+                                    readonly property bool checked: schemeCard.selected
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: units.gu(2.2)
                                     height: units.gu(2.2)
-                                    name: "tick"
-                                    color: AppTheme.accent
-                                    visible: selected
+                                    sourceComponent: radioIndicatorComponent
                                 }
                             }
 
                             MouseArea {
+                                id: schemeMouseArea
                                 anchors.fill: parent
+                                hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: themeSettingsPage.setColorSchemePreference(schemeId)
+                                onClicked: themeSettingsPage.setColorSchemePreference(schemeCard.schemeId)
                             }
                         }
                     }
