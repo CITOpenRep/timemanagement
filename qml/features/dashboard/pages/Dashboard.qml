@@ -31,6 +31,7 @@ import "../../../../models/timesheet.js" as TimesheetModel
 import "../../../../models/accounts.js" as Account
 import "../../../../models/global.js" as Global
 import "../../../components"
+import "../../timesheets/components"
 import "../../../../models/logger.js" as Logger
 
 Page {
@@ -52,6 +53,7 @@ Page {
     property int lastFilterAccountId: -999999
     property bool _projectTabActivated: false
     property bool _taskTabActivated: false
+    property string previewAccountName: i18n.dtr("ubtms", "Local Account")
 
     function initUserFilterForCurrentAccount(targetAccountId) {
         var accId = (targetAccountId !== undefined && targetAccountId !== null)
@@ -256,11 +258,22 @@ Page {
         ]
     }
 
-    function openNewTimesheetPage(useNextColumn) {
+    function resolveTargetAccountId() {
         var targetAccountId = (accountPicker && accountPicker.selectedAccountId >= 0) ? accountPicker.selectedAccountId : Account.getDefaultAccountId();
         if (targetAccountId < 0) {
             targetAccountId = 0;
         }
+        return targetAccountId;
+    }
+
+    function refreshPreviewAccountName() {
+        var targetAccountId = resolveTargetAccountId();
+        var name = Account.getAccountName(targetAccountId);
+        previewAccountName = (name && String(name).trim() !== "") ? name : i18n.dtr("ubtms", "Local Account");
+    }
+
+    function openNewTimesheetPage(useNextColumn) {
+        var targetAccountId = resolveTargetAccountId();
         var targetUserId = Account.getCurrentUserOdooId(targetAccountId);
         if (targetAccountId === 0 && (!targetUserId || targetUserId <= 0)) {
             targetUserId = 1;
@@ -611,7 +624,9 @@ Page {
     BottomEdge {
         id: bottomEdge
         enabled: !isMultiColumn
+        width: parent.width
         height: parent.height
+        z: status > BottomEdge.Hidden ? 10000 : 0
 
         hint {
             iconName: "add"
@@ -619,12 +634,13 @@ Page {
             visible: !isMultiColumn
         }
 
-        preloadContent: false
+        preloadContent: true
 
         contentComponent: Component {
-            Item {
+            NewTimesheetPreview {
                 width: bottomEdge.width
                 height: bottomEdge.height
+                accountName: mainPage.previewAccountName
             }
         }
 
@@ -635,6 +651,7 @@ Page {
     }
 
     function _syncForAccountEvent(accountId, accountName, forceRefresh, onlyIfAccountChanged) {
+        refreshPreviewAccountName();
         if (!mainPage.visible) {
             lastFilterAccountId = -999999;
             lastRefreshAccountId = -999999;
@@ -855,6 +872,7 @@ Page {
     }
 
     Component.onCompleted: {
+        refreshPreviewAccountName();
         Logger.debug("Dashboard", "Dashboard status is: " + mainPage.status)
     }
 
