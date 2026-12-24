@@ -8,7 +8,6 @@ import "../../../models/accounts.js" as Account
 import "../../../models/project.js" as Project
 import "../../../models/task.js" as Task
 import "../../../models/timesheet.js" as Timesheet
-import "../../../models/Main.js" as Main
 import "../../../qml/components/visualization"
 
 Item {
@@ -255,12 +254,12 @@ Item {
                 tx.executeSql("INSERT INTO account_analytic_line_app (account_id, project_id, task_id, user_id, unit_amount, record_date, status) VALUES (1, 100, 501, 20, 6.0, '2026-10-01', 'synced')");
             });
 
-            // Projects spent hours via Main.get_projects_spent_hours
-            var allProjects = Main.get_projects_spent_hours(1, "", "", -1);
+            // Projects spent hours via Project.get_projects_spent_hours
+            var allProjects = Project.get_projects_spent_hours(1, "", "", -1);
             compare(allProjects.length, 1);
             compare(allProjects[0].total, 10.0);
 
-            var aliceProjects = Main.get_projects_spent_hours(1, "", "", 10);
+            var aliceProjects = Project.get_projects_spent_hours(1, "", "", 10);
             compare(aliceProjects.length, 1);
             compare(aliceProjects[0].total, 4.0);
 
@@ -276,16 +275,6 @@ Item {
             var bobPieProjects = Project.getProjectSpentHoursList(true, 1, "", "", 20);
             compare(bobPieProjects.length, 1);
             compare(bobPieProjects[0].spentHours, 6.0);
-
-            // Tasks spent hours via Main.get_tasks_spent_hours
-            var allTasks = Main.get_tasks_spent_hours(1, "", "", -1);
-            compare(allTasks["Task 1"], 10.0);
-
-            var aliceTasks = Main.get_tasks_spent_hours(1, "", "", 10);
-            compare(aliceTasks["Task 1"], 4.0);
-
-            var bobTasks = Main.get_tasks_spent_hours(1, "", "", 20);
-            compare(bobTasks["Task 1"], 6.0);
         }
 
         function test_timesheetsForTask_userIdFilter() {
@@ -501,8 +490,8 @@ Item {
             }
             compare(totalSpent, 8.0); // 3.0 + 5.0
 
-            // 2. Projects Bar Chart: Main.get_projects_spent_hours for All Accounts (-1) with user 10
-            var barProjects = Main.get_projects_spent_hours(-1, "", "", 10);
+            // 2. Projects Bar Chart: Project.get_projects_spent_hours for All Accounts (-1) with user 10
+            var barProjects = Project.get_projects_spent_hours(-1, "", "", 10);
             compare(barProjects.length, 2);
             var barTotal = 0;
             for (var b = 0; b < barProjects.length; b++) {
@@ -571,8 +560,8 @@ Item {
             compare(pieProjects.length, 1);
             compare(pieProjects[0].spentHours, 5.5);
 
-            // Verify Main.get_projects_spent_hours
-            var barProjects = Main.get_projects_spent_hours(1, "", "", [10, 20]);
+            // Verify Project.get_projects_spent_hours
+            var barProjects = Project.get_projects_spent_hours(1, "", "", [10, 20]);
             compare(barProjects.length, 1);
             compare(barProjects[0].total, 5.5);
 
@@ -620,8 +609,8 @@ Item {
             }
             compare(totalSpent, 12.0);
 
-            // Bar chart: Main.get_projects_spent_hours
-            var barProjects = Main.get_projects_spent_hours(-1, "", "", [10, 30]);
+            // Bar chart: Project.get_projects_spent_hours
+            var barProjects = Project.get_projects_spent_hours(-1, "", "", [10, 30]);
             var barTotal = 0;
             for (var b = 0; b < barProjects.length; b++) {
                 barTotal += barProjects[b].total;

@@ -25,7 +25,7 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
 import QtCharts 2.0
-import "../../../../models/Main.js" as Model
+import "../../../../models/project.js" as ProjectModel
 import "../../../../models/global.js" as Global
 import "../js/chartUtils.js" as ChartUtils
 import "../../../components"
@@ -61,7 +61,7 @@ Item {
 
         var t_proj = [];
         var maxVal = 0;
-        var data = Model.get_projects_spent_hours(root.selectedAccountId, filterStartDate, filterEndDate, root.selectedUserId);
+        var data = ProjectModel.get_projects_spent_hours(root.selectedAccountId, filterStartDate, filterEndDate, root.selectedUserId);
 
         root.totalProjects = data.length;
         var limit = Math.min(root.displayLimit, data.length);

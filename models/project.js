@@ -1311,3 +1311,82 @@ function getProjectTaskCountMap(accountId) {
     }
     return countMap;
 }
+
+/**
+ * Return spent hours grouped by project for dashboard bar charts.
+ */
+function get_projects_spent_hours(account, startDate, endDate, userId) {
+    var project_details = [];
+
+    try {
+        var db = Sql.LocalStorage.openDatabaseSync(
+            DBCommon.NAME,
+            DBCommon.VERSION,
+            DBCommon.DISPLAY_NAME,
+            DBCommon.SIZE
+        );
+
+        db.transaction(function (tx) {
+            var params = [];
+            var conditions = [
+                "(a.status IS NULL OR a.status != 'deleted')",
+                "a.unit_amount > 0",
+                "(a.project_id IS NOT NULL OR a.sub_project_id IS NOT NULL)"
+            ];
+            var query =
+                "SELECT p.name AS entity_name, parent.name AS parent_name, SUM(a.unit_amount) AS total, s.name AS stage_name " +
+                "FROM account_analytic_line_app a " +
+                "JOIN project_project_app p ON (" +
+                "  (p.odoo_record_id = COALESCE(NULLIF(a.sub_project_id, 0), a.project_id) OR " +
+                "   (a.account_id = 0 AND p.id = COALESCE(NULLIF(a.sub_project_id, 0), a.project_id))) " +
+                "  AND p.account_id = a.account_id " +
+                ") " +
+                "LEFT JOIN project_project_app parent ON (" +
+                "  (parent.odoo_record_id = p.parent_id OR (a.account_id = 0 AND parent.id = p.parent_id)) " +
+                "  AND parent.account_id = p.account_id " +
+                ") " +
+                "LEFT JOIN project_project_stage_app s ON (" +
+                "  (s.odoo_record_id = p.stage OR (a.account_id = 0 AND s.id = p.stage)) " +
+                "  AND s.account_id = p.account_id " +
+                ") ";
+
+            if (account !== -1 && account !== undefined && account !== null) {
+                conditions.push("a.account_id = ?");
+                params.push(account);
+            }
+            if (startDate) {
+                conditions.push("DATE(a.record_date) >= DATE(?)");
+                params.push(startDate);
+            }
+            if (endDate) {
+                conditions.push("DATE(a.record_date) <= DATE(?)");
+                params.push(endDate);
+            }
+            if (userId !== undefined && userId !== null && userId !== -1 && userId !== "-1") {
+                var userFilter = Account.buildUserFilterSQL(userId, account, "a");
+                if (userFilter.clause) {
+                    conditions.push(userFilter.clause);
+                    params = params.concat(userFilter.params);
+                }
+            }
+
+            query += "WHERE " + conditions.join(" AND ") + " ";
+            query += "GROUP BY p.account_id, p.id, p.name, parent.name, s.name ORDER BY total DESC";
+
+            var result = tx.executeSql(query, params);
+            for (var i = 0; i < result.rows.length; i++) {
+                var row = result.rows.item(i);
+                var name = row.parent_name ? (row.parent_name + " / " + row.entity_name) : (row.entity_name || "Unknown Project");
+                project_details.push({
+                    name: name,
+                    total: row.total,
+                    stage_name: row.stage_name
+                });
+            }
+        });
+    } catch (e) {
+        DBCommon.logException("get_projects_spent_hours", e);
+    }
+
+    return project_details;
+}
