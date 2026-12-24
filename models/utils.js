@@ -1,8 +1,8 @@
+.import "database.js" as DBCommon
 .import "logger.js" as Logger
-.import QtQuick.LocalStorage 2.7 as Sql
 
 function getLastSyncStatus(accountId) {
-    var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
+    var db = DBCommon.openDatabase();
     var result = "";
 
     db.transaction(function (tx) {
@@ -48,10 +48,6 @@ function getYesterday() {
     return d.toISOString();
 }
 
-function show_dict_data(data) {
-  //  console.log(JSON.stringify(data, null, 2));
-}
-
 /**
  * Get the assigner name for a task by looking up the create_uid.
  *
@@ -64,7 +60,7 @@ function getTaskAssignerName(accountId, taskId) {
         return null;
     }
     
-    var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
+    var db = DBCommon.openDatabase();
     var assignerName = null;
 
     db.transaction(function (tx) {

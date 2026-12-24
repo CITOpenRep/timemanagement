@@ -24,7 +24,6 @@
 
 import QtQuick 2.7
 import QtQuick.Layouts 1.1
-import QtQuick.LocalStorage 2.7 as Sql
 import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
 import "../../../../models/database.js" as DBCommon
@@ -226,7 +225,7 @@ Page {
                         var deletedId = accountToDelete;
                         var deletedAccountData = null;
                         try {
-                            var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
+                            var db = DBCommon.openDatabase();
                             db.readTransaction(function (tx) {
                                 var res = tx.executeSql("SELECT id, link, database, username, api_key FROM users WHERE id = ?", [deletedId]);
                                 if (res.rows.length > 0) {
@@ -351,26 +350,8 @@ Page {
         var nextStatuses = {};
         var nextSyncMap = {};
 
-        try {
-            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-            var gEnabled = "true";
-            var gInterval = "15";
-            db.readTransaction(function (tx) {
-                var r1 = tx.executeSql('SELECT value FROM app_settings WHERE key = ?', ["autosync_enabled"]);
-                if (r1.rows.length > 0 && r1.rows.item(0).value !== null) {
-                    gEnabled = String(r1.rows.item(0).value);
-                }
-                var r2 = tx.executeSql('SELECT value FROM app_settings WHERE key = ?', ["sync_interval_minutes"]);
-                if (r2.rows.length > 0 && r2.rows.item(0).value !== null) {
-                    gInterval = String(r2.rows.item(0).value);
-                }
-            });
-            globalAutoSyncEnabled = (gEnabled !== "false");
-            globalSyncIntervalMinutes = gInterval;
-        } catch (e) {
-            globalAutoSyncEnabled = true;
-            globalSyncIntervalMinutes = "15";
-        }
+        globalAutoSyncEnabled = String(DBCommon.getSetting("autosync_enabled", "true")) !== "false";
+        globalSyncIntervalMinutes = String(DBCommon.getSetting("sync_interval_minutes", "15"));
 
         var accountsList = Accounts.getAccountsList();
         for (var account = 0; account < accountsList.length; account++) {

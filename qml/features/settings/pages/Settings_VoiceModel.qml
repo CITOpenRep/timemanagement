@@ -24,7 +24,7 @@
 
 import QtQuick 2.7
 import QtQuick.Controls 2.2
-import QtQuick.LocalStorage 2.7 as Sql
+import "../../../../models/database.js" as DBCommon
 import Lomiri.Components 1.3
 import Lomiri.Components.Themes.Ambiance 1.3
 import Lomiri.Components.Popups 1.3
@@ -85,64 +85,22 @@ Page {
     }
 
     function getVoiceInputEnabledSetting() {
-        try {
-            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-            var result = true;
-            db.transaction(function (tx) {
-                tx.executeSql('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)');
-                var rs = tx.executeSql('SELECT value FROM app_settings WHERE key = "voice_input_enabled"');
-                if (rs.rows.length > 0) {
-                    result = rs.rows.item(0).value === "true";
-                }
-            });
-            return result;
-        } catch (e) {
-            console.warn("Error reading voice_input_enabled setting:", e);
-            return true;
-        }
+        return String(DBCommon.getSetting("voice_input_enabled", "true")) === "true";
     }
 
     function saveVoiceInputEnabledSetting(value) {
-        try {
-            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-            db.transaction(function (tx) {
-                tx.executeSql('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)');
-                tx.executeSql('INSERT OR REPLACE INTO app_settings (key, value) VALUES ("voice_input_enabled", ?)', [value ? "true" : "false"]);
-            });
+        if (DBCommon.setSetting("voice_input_enabled", value ? "true" : "false")) {
             isVoiceInputEnabled = value;
-        } catch (e) {
-            console.warn("Error saving voice_input_enabled setting:", e);
         }
     }
 
     function getVoiceLowMemoryModeSetting() {
-        try {
-            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-            var result = true;
-            db.transaction(function (tx) {
-                tx.executeSql('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)');
-                var rs = tx.executeSql('SELECT value FROM app_settings WHERE key = "voice_low_memory_mode"');
-                if (rs.rows.length > 0) {
-                    result = rs.rows.item(0).value === "true";
-                }
-            });
-            return result;
-        } catch (e) {
-            console.warn("Error reading voice_low_memory_mode setting:", e);
-            return true;
-        }
+        return String(DBCommon.getSetting("voice_low_memory_mode", "true")) === "true";
     }
 
     function saveVoiceLowMemoryModeSetting(value) {
-        try {
-            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-            db.transaction(function (tx) {
-                tx.executeSql('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)');
-                tx.executeSql('INSERT OR REPLACE INTO app_settings (key, value) VALUES ("voice_low_memory_mode", ?)', [value ? "true" : "false"]);
-            });
+        if (DBCommon.setSetting("voice_low_memory_mode", value ? "true" : "false")) {
             isVoiceLowMemoryMode = value;
-        } catch (e) {
-            console.warn("Error saving voice_low_memory_mode setting:", e);
         }
     }
 
@@ -168,35 +126,13 @@ Page {
     }
 
     function getActiveModelSetting() {
-        try {
-            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-            var result = "voice_to_text/model"; // Default
-
-            db.transaction(function (tx) {
-                tx.executeSql('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)');
-                var rs = tx.executeSql('SELECT value FROM app_settings WHERE key = "active_voice_model"');
-                if (rs.rows.length > 0) {
-                    result = rs.rows.item(0).value;
-                }
-            });
-            return result;
-        } catch (e) {
-            console.warn("Error reading active_voice_model setting:", e);
-            return "voice_to_text/model";
-        }
+        return String(DBCommon.getSetting("active_voice_model", "voice_to_text/model"));
     }
 
     function saveActiveModelSetting(value) {
-        try {
-            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-            db.transaction(function (tx) {
-                tx.executeSql('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)');
-                tx.executeSql('INSERT OR REPLACE INTO app_settings (key, value) VALUES ("active_voice_model", ?)', [value]);
-            });
+        if (DBCommon.setSetting("active_voice_model", value)) {
             activeModelPath = value;
             console.log("Setting saved: active_voice_model =", value);
-        } catch (e) {
-            console.warn("Error saving active_voice_model setting:", e);
         }
     }
 

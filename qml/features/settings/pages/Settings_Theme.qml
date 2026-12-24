@@ -23,7 +23,7 @@
 */
 
 import QtQuick 2.7
-import QtQuick.LocalStorage 2.7 as Sql
+import "../../../../models/database.js" as DBCommon
 import Lomiri.Components 1.3
 import "../components"
 import "../../../components"
@@ -70,15 +70,7 @@ Page {
     }
 
     function _saveSetting(key, value) {
-        try {
-            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-            db.transaction(function (tx) {
-                tx.executeSql('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)');
-                tx.executeSql('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)', [key, value]);
-            });
-        } catch (e) {
-            console.warn("Error saving setting to database:", key, e);
-        }
+        DBCommon.setSetting(key, value);
     }
 
     function saveThemeToDatabase(themeName) {

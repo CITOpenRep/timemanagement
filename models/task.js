@@ -81,28 +81,14 @@ function isUserAssignedToTask(taskLocalId, userOdooId) {
  * @returns {number} Local task ID, or -1 if not found
  */
 function getLocalIdFromOdooId(odooRecordId, accountId) {
-    var localId = -1;
-
-    try {
-        var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
-
-        db.transaction(function (tx) {
-            var result = tx.executeSql(
-                'SELECT id FROM project_task_app WHERE (odoo_record_id = ? OR (account_id = 0 AND id = ?)) AND account_id = ? AND (status IS NULL OR status != "deleted") LIMIT 1',
-                [odooRecordId, odooRecordId, accountId]
-            );
-
-            if (result.rows.length > 0) {
-                localId = result.rows.item(0).id;
-            } else {
-                Logger.warn("Task", "Task not found for odoo_record_id:", odooRecordId, "account_id:", accountId)
-            }
-        });
-    } catch (e) {
-        Logger.error("Task", "getLocalIdFromOdooId failed:", e)
-    }
-
-    return localId;
+    return DBCommon.resolveLocalIdFromOdooId(
+        "project_task_app",
+        odooRecordId,
+        accountId,
+        true,
+        "Task",
+        "Task"
+    );
 }
 
 function saveOrUpdateTask(data) {

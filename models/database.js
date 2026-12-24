@@ -75,6 +75,69 @@ function log(message) {
     Logger.debug("Database", message);
 }
 
+function openDatabase() {
+    return Sql.LocalStorage.openDatabaseSync(NAME, VERSION, DISPLAY_NAME, SIZE);
+}
+
+function getSetting(key, defaultValue) {
+    var fallback = (defaultValue !== undefined) ? defaultValue : "";
+    try {
+        var db = openDatabase();
+        var result = fallback;
+        db.transaction(function (tx) {
+            tx.executeSql("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)");
+            var rs = tx.executeSql("SELECT value FROM app_settings WHERE key = ?", [key]);
+            if (rs.rows.length > 0 && rs.rows.item(0).value !== null && rs.rows.item(0).value !== undefined) {
+                result = rs.rows.item(0).value;
+            }
+        });
+        return result;
+    } catch (e) {
+        Logger.warn("Database", "getSetting failed for " + key + ":", e);
+        return fallback;
+    }
+}
+
+function setSetting(key, value) {
+    try {
+        var db = openDatabase();
+        db.transaction(function (tx) {
+            tx.executeSql("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)");
+            tx.executeSql("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", [key, String(value)]);
+        });
+        return true;
+    } catch (e) {
+        Logger.warn("Database", "setSetting failed for " + key + ":", e);
+        return false;
+    }
+}
+
+function resolveLocalIdFromOdooId(tableName, odooRecordId, accountId, excludeDeleted, logTag, notFoundLabel) {
+    var localId = -1;
+    try {
+        var db = openDatabase();
+        db.transaction(function (tx) {
+            var sql = "SELECT id FROM " + tableName +
+                      " WHERE (odoo_record_id = ? OR (account_id = 0 AND id = ?)) AND account_id = ?";
+            if (excludeDeleted) {
+                sql += " AND (status IS NULL OR status != \"deleted\")";
+            }
+            sql += " LIMIT 1";
+            var result = tx.executeSql(sql, [odooRecordId, odooRecordId, accountId]);
+            if (result.rows.length > 0) {
+                localId = result.rows.item(0).id;
+            } else if (logTag) {
+                Logger.warn(logTag, (notFoundLabel || "Record") + " not found for odoo_record_id:", odooRecordId, "account_id:", accountId);
+            }
+        });
+    } catch (e) {
+        if (logTag) {
+            Logger.error(logTag, "getLocalIdFromOdooId failed:", e);
+        }
+    }
+    return localId;
+}
+
 //Helper End
 
 /**

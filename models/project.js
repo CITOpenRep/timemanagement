@@ -11,28 +11,14 @@
  * @returns {number} Local project ID, or -1 if not found
  */
 function getLocalIdFromOdooId(odooRecordId, accountId) {
-    var localId = -1;
-
-    try {
-        var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
-
-        db.transaction(function (tx) {
-            var result = tx.executeSql(
-                'SELECT id FROM project_project_app WHERE (odoo_record_id = ? OR (account_id = 0 AND id = ?)) AND account_id = ? LIMIT 1',
-                [odooRecordId, odooRecordId, accountId]
-            );
-
-            if (result.rows.length > 0) {
-                localId = result.rows.item(0).id;
-            } else {
-                Logger.warn("Project", "Project not found for odoo_record_id:", odooRecordId, "account_id:", accountId)
-            }
-        });
-    } catch (e) {
-        Logger.error("Project", "getLocalIdFromOdooId failed:", e)
-    }
-
-    return localId;
+    return DBCommon.resolveLocalIdFromOdooId(
+        "project_project_app",
+        odooRecordId,
+        accountId,
+        false,
+        "Project",
+        "Project"
+    );
 }
 
 /**
