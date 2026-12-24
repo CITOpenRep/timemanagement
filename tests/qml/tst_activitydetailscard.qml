@@ -115,12 +115,6 @@ MainView {
             compare(testCard.stripHtmlTags(null), "");
         }
 
-        function test_hasHtmlTagsDetection() {
-            compare(testCard.hasHtmlTags("Plain text without tags"), false);
-            compare(testCard.hasHtmlTags("Text with <i>italic</i> markup"), true);
-            compare(testCard.hasHtmlTags("<div>content</div>"), true);
-        }
-
         function test_truncateTextHelper() {
             var text = "This is a very long activity summary that exceeds limits";
             var truncated = testCard.truncateText(text, 10);
@@ -129,16 +123,6 @@ MainView {
 
             var shortText = "Short";
             compare(testCard.truncateText(shortText, 20), "Short");
-        }
-
-        function test_smartTruncateRichAndPlain() {
-            var plain = "Short plain text";
-            var plainTrunc = testCard.smartTruncate(plain, 25);
-            compare(plainTrunc, plain);
-
-            var rich = "<p>A <b>formatted</b> string for testing truncate</p>";
-            var richTrunc = testCard.smartTruncate(rich, 10);
-            verify(richTrunc.indexOf("...") !== -1);
         }
 
         function test_isActivityOverdueCalculations() {

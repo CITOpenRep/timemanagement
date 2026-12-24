@@ -677,21 +677,6 @@ Item {
         return label;
     }
 
-    function _fmtSize(bytes) {
-        if (typeof bytes !== "number")
-            return bytes;
-        var thresh = 1024.0;
-        if (bytes < thresh)
-            return bytes + " B";
-        var units = ["KB", "MB", "GB", "TB"];
-        var u = -1;
-        do {
-            bytes /= thresh;
-            ++u;
-        } while (bytes >= thresh && u < units.length - 1)
-        return bytes.toFixed(1) + " " + units[u];
-    }
-
     function _iconBoxColor(mime) {
         if (!mime) return "#607D8B";
         if (mime.indexOf("image/") === 0) return "#009688"; // Teal

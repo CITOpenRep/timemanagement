@@ -145,13 +145,6 @@ MainView {
             compare(testManager.model.count, 0);
         }
 
-        function test_formatSizeHelper() {
-            compare(testManager._fmtSize(500), "500 B");
-            compare(testManager._fmtSize(1024), "1.0 KB");
-            compare(testManager._fmtSize(1048576), "1.0 MB");
-            compare(testManager._fmtSize(1073741824), "1.0 GB");
-        }
-
         function test_metaLineLabelHelper() {
             compare(testManager._metaLineLabel("image/jpeg", 100), "Image");
             compare(testManager._metaLineLabel("application/pdf", 100), "PDF Document");
