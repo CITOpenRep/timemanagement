@@ -26,18 +26,4 @@ Item {
         }
         apLayout.addPageToNextColumn(apLayout.primaryPage, Qt.resolvedUrl("../../" + relativePageUrl), options || {});
     }
-
-    function popPrimaryPages() {
-        if (!apLayout || typeof apLayout.removePages !== "function") {
-            return;
-        }
-        apLayout.removePages(apLayout.primaryPage);
-    }
-
-    function closeGlobalDrawer() {
-        if (!globalDrawer || typeof globalDrawer.close !== "function") {
-            return;
-        }
-        globalDrawer.close();
-    }
 }

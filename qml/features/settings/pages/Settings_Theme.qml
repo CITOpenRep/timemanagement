@@ -51,10 +51,6 @@ Page {
         title: themeSettingsPage.title
     }
 
-    function getCurrentTheme() {
-        return theme.name;
-    }
-
     function _schemeHeaderBg(scheme, darkMode) {
         if (!scheme)
             return AppTheme.headerBg;

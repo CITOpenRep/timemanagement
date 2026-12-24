@@ -666,15 +666,6 @@ Item {
         };
     }
 
-    function _metaLine(mime, sz, createdStr) {
-        var parts = [];
-        if (mime)
-            parts.push(mime);
-        if (createdStr)
-            parts.push(createdStr);
-        return parts.join(" • ");
-    }
-
     function _metaLineLabel(mime, sz) {
         var label = "Document";
         if (mime.indexOf("image/") === 0) label = "Image";

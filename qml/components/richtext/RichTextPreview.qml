@@ -259,14 +259,6 @@ Rectangle {
     }
 
     /**
-     * Set HTML document content (API compatible with RichTextEditor)
-     * @param doc - HTML string to set
-     */
-    function setDocument(doc) {
-        setContent(doc);
-    }
-
-    /**
      * Set text content (API compatible with RichTextEditor)
      * @param htmlText - HTML string to set
      */
@@ -464,7 +456,6 @@ Rectangle {
                         
                         Icon {
                             id: voiceIcon
-                            // source: "../../images/mic.svg"
                             name: "microphone"
                             width: units.gu(1.5)
                             height: units.gu(1.5)

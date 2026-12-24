@@ -72,23 +72,6 @@ Item {
     /** Emitted when editor has finished loading */
     signal contentLoaded()
 
-    // ============ HELPER FUNCTIONS ============
-
-    function rgbToHex(rgbStr) {
-        if (!rgbStr) return "#000000"
-        
-        // Handle format: rgb(255, 102, 0) or rgb(255,102,0)
-        var match = rgbStr.match(/rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/)
-        if (match) {
-            var r = parseInt(match[1])
-            var g = parseInt(match[2])
-            var b = parseInt(match[3])
-            var hex = "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)
-            return hex
-        }
-        return rgbStr
-    }
-
 
     // ============ PUBLIC FUNCTIONS (matching RichTextEditor API) ============
 

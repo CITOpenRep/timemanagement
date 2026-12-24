@@ -286,20 +286,6 @@ Page {
         }
     }
 
-    function clearForm() {
-        accountNameInput.text = "";
-        linkInput.text = "";
-        usernameInput.text = "";
-        passwordInput.text = "";
-        manualDbInput.text = "";
-        databaseSelector.setData([]);
-        databaseSelector.clear();
-        activeBackendAccount = false;
-        accountId = -1;
-        isManualDbMode = false;
-        accountSyncFields.loadFromSettings(null);
-    }
-
     Python {
         id: python
 

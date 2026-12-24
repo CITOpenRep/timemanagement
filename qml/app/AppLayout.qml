@@ -398,36 +398,6 @@ AdaptivePageLayout {
         }
     }
 
-    function reloadApplication() {
-        try {
-            if (typeof apLayout.removePages === "function") {
-                apLayout.removePages(apLayout.primaryPage);
-            }
-
-            apLayout.primaryPage = dashboard_page;
-            apLayout.currentPage = dashboard_page;
-            apLayout.thirdPage = dashboard_page2;
-
-            rootApp.init = true;
-
-            Qt.callLater(function () {
-                try {
-                    apLayout.setFirstScreen();
-                    Qt.callLater(function () {
-                        refreshAppData();
-                    });
-                } catch (layoutError) {
-                    Logger.error("AppLayout", "ERROR during setFirstScreen():", layoutError)
-                    refreshAppData();
-                }
-            });
-        } catch (e) {
-            Logger.error("AppLayout", "ERROR during application reload:", e)
-            refreshAppData();
-        }
-        Logger.debug("AppLayout", "Full application reload completed")
-    }
-
     function refreshAppData() {
         if (dashboard_page && typeof dashboard_page.refreshData === "function") {
             dashboard_page.refreshData();

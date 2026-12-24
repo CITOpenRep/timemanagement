@@ -249,132 +249,6 @@ Item {
         return Task.getTasksForProject(projectOdooId, accountId);
     }
 
-    // Helper function to parse comma-separated user IDs
-    function parseUserIds(userIdValue) {
-        var userIds = [];
-        if (userIdValue) {
-            if (typeof userIdValue === 'string' && userIdValue.indexOf(',') >= 0) {
-                // Handle comma-separated IDs like "9,13" or "13,11"
-                var userIdParts = userIdValue.split(',');
-                for (var i = 0; i < userIdParts.length; i++) {
-                    var parsedId = parseInt(userIdParts[i].trim());
-                    if (!isNaN(parsedId)) {
-                        userIds.push(parsedId);
-                    }
-                }
-            } else {
-                // Single ID (number or string)
-                var parsedId = parseInt(userIdValue);
-                if (!isNaN(parsedId)) {
-                    userIds.push(parsedId);
-                }
-            }
-        }
-        return userIds;
-    }
-
-    // Helper function to apply assignee filter with hierarchy preservation
-    function applyAssigneeFilterWithHierarchy(tasks, selectedAssigneeIds) {
-        var matchingTaskIds = new Set();
-        var taskById = {};
-        var tasksByParent = {};
-
-        // Create lookup maps
-        for (var i = 0; i < tasks.length; i++) {
-            var task = tasks[i];
-            var effectiveId = (task.account_id === 0 || !task.odoo_record_id) ? task.id : task.odoo_record_id;
-            var compositeId = effectiveId + "_" + task.account_id;
-            taskById[compositeId] = task;
-
-            var parentId = (task.parent_id === null || task.parent_id === 0) ? -1 : task.parent_id;
-            var parentCompositeId = parentId + "_" + task.account_id;
-
-            if (!tasksByParent[parentCompositeId]) {
-                tasksByParent[parentCompositeId] = [];
-            }
-            tasksByParent[parentCompositeId].push(task);
-        }
-
-        // First pass: Find tasks that directly match the assignee filter
-        for (var i = 0; i < tasks.length; i++) {
-            var task = tasks[i];
-            var matchesSelectedAssignee = false;
-
-            for (var j = 0; j < selectedAssigneeIds.length; j++) {
-                var selectedId = selectedAssigneeIds[j];
-
-                // Handle both simple ID (old format) and composite format
-                if (typeof selectedId === 'object' && selectedId !== null) {
-                    // New format: {user_id: X, account_id: Y}
-                    var taskUserIds = parseUserIds(task.user_id);
-                    var taskAccountId = (task.account_id !== undefined && task.account_id !== null && task.account_id !== "") ? parseInt(task.account_id) : null;
-                    var selectedUserId = (selectedId.user_id !== undefined && selectedId.user_id !== null && selectedId.user_id !== "") ? parseInt(selectedId.user_id) : null;
-                    var selectedAccountId = (selectedId.account_id !== undefined && selectedId.account_id !== null && selectedId.account_id !== "") ? parseInt(selectedId.account_id) : null;
-
-                    var userMatches = (taskUserIds.length > 0 && selectedUserId !== null && (
-                        taskUserIds.indexOf(selectedUserId) >= 0 ||
-                        (taskAccountId === 0 && (selectedUserId === 1 || selectedUserId === -1) && (taskUserIds.indexOf(1) >= 0 || taskUserIds.indexOf(-1) >= 0))
-                    ));
-                    var accountMatches = (taskAccountId !== null && selectedAccountId !== null && taskAccountId === selectedAccountId);
-
-                    if (userMatches && accountMatches) {
-                        matchesSelectedAssignee = true;
-                        break;
-                    }
-                } else {
-                    // Legacy format: just user_id (for backward compatibility)
-                    var taskUserIds = parseUserIds(task.user_id);
-                    var selectedUserId = selectedId ? parseInt(selectedId) : null;
-
-                    if (taskUserIds.length > 0 && selectedUserId !== null && taskUserIds.indexOf(selectedUserId) >= 0) {
-                        matchesSelectedAssignee = true;
-                        break;
-                    }
-                }
-            }
-
-            if (matchesSelectedAssignee) {
-                var effectiveId = (task.account_id === 0 || !task.odoo_record_id) ? task.id : task.odoo_record_id;
-                var compositeId = effectiveId + "_" + task.account_id;
-                matchingTaskIds.add(compositeId);
-                //console.log("TaskList: Direct match found for task:", task.name, "ID:", compositeId);
-            }
-        }
-
-        // Second pass: Include parent tasks for matched tasks to maintain hierarchy
-        var toProcess = Array.from(matchingTaskIds);
-        for (var i = 0; i < toProcess.length; i++) {
-            var compositeId = toProcess[i];
-            var task = taskById[compositeId];
-
-            if (task && task.parent_id && task.parent_id !== 0) {
-                var parentCompositeId = task.parent_id + "_" + task.account_id;
-                var parentTask = taskById[parentCompositeId];
-
-                if (parentTask && !matchingTaskIds.has(parentCompositeId)) {
-                    matchingTaskIds.add(parentCompositeId);
-                    toProcess.push(parentCompositeId); // Continue up the hierarchy
-                    //console.log("TaskList: Adding parent task for hierarchy:", parentTask.name, "ID:", parentCompositeId);
-                }
-            }
-        }
-
-        // Build final filtered tasks list
-        var filteredTasks = [];
-        for (var i = 0; i < tasks.length; i++) {
-            var task = tasks[i];
-            var effectiveId = (task.account_id === 0 || !task.odoo_record_id) ? task.id : task.odoo_record_id;
-            var compositeId = effectiveId + "_" + task.account_id;
-
-            if (matchingTaskIds.has(compositeId)) {
-                filteredTasks.push(task);
-            }
-        }
-
-        //console.log("TaskList: Hierarchical filter result - matched tasks:", matchingTaskIds.size, "final count:", filteredTasks.length);
-        return filteredTasks;
-    }
-
     // Timer for deferred loading - gives UI time to render loading indicator
     Timer {
         id: refreshTimer
@@ -438,15 +312,6 @@ Item {
         updateDisplayedTasks(tasks, isLoadingMore);
         
         isLoadingMore = false;
-    }
-
-    function applyAccountFilter(accountId) {
-        _resetHierarchyNavigation();
-        filterByAccount = (accountId >= 0);
-        selectedAccountId = accountId;
-        filterByProject = false;
-
-        refreshWithFilter();
     }
 
     function navigateToTask(taskId, accountId, taskName) {
@@ -727,21 +592,6 @@ Item {
     }
 
     // Timer for populating task children map
-    Timer {
-        id: populateTimer
-        interval: 50  // 50ms delay to ensure UI renders
-        repeat: false
-        onTriggered: _doPopulateTaskChildrenMap()
-    }
-
-    function populateTaskChildrenMap() {
-        isLoading = true;
-        childrenMap = {};
-        childrenMapReady = false;
-        // Use Timer to defer the actual data loading
-        populateTimer.start();
-    }
-
     function loadMoreTasks() {
         if (isLoadingMore || !hasMoreItems) return;
         isLoadingMore = true;
@@ -758,69 +608,6 @@ Item {
         } else {
             _doPaginatedLoad();
         }
-    }
-
-    function _doPopulateTaskChildrenMap() {
-        // If not loading more, we are resetting/refreshing
-        // updateDisplayedTasks will handle clearing if append=false
-        
-        // Use delegate if provided
-        if (loadDelegate) {
-            loadDelegate(pageSize, currentOffset);
-            // Delegate is responsible for calling updateDisplayedTasks and managing hasMoreItems/isLoading flags
-            return;
-        }
-
-        var tasks = [];
-        // This function is now only called for "all" filter or when no date filter is active
-        // So we can always paginate when we reach this point
-        var canPaginate = !currentSearchQuery && (!selectedAssigneeIds || selectedAssigneeIds.length === 0) && !filterByProject;
-
-        if (canPaginate) {
-             // Pagination Logic - no date filter needed since we only paginate for "all" filter
-             if (flatViewMode) {
-                 var acc = accountPicker.selectedAccountId;
-                 if (acc >= 0) tasks = Task.getAllTasksForAccountPaginated(acc, pageSize, currentOffset);
-                 else tasks = Task.getAllTasksPaginated(pageSize, currentOffset);
-             } else {
-                 var acc = accountPicker.selectedAccountId;
-                 if (typeof acc === "undefined") acc = -1;
-                 // Handle Parent ID
-                 var pid = currentParentId;
-                 tasks = Task.getTasksByParentIdPaginated(pid, acc, pageSize, currentOffset);
-             }
-             
-             if (tasks.length < pageSize) hasMoreItems = false;
-             
-             // Pass isLoadingMore as 'append' argument
-             updateDisplayedTasks(tasks, isLoadingMore);
-             
-             // If we loaded a page and got NOTHING, but we are supposed to be paginating...
-             // It implies empty folder or empty account.
-             // hasMoreItems set to false correctly.
-             
-        } else {
-             // Legacy / Full Load path
-             hasMoreItems = false;
-             
-             // Revert to original logic: Load all tasks for account (or all accounts)
-             // Note: Original code used Task.getAllTasksForAccount(accountPicker.selectedAccountId)
-             // But we suspect it might have issues with -1. We'll use the robust logic from Task.js
-             
-             var allTasks;
-             var acc = accountPicker.selectedAccountId;
-             
-             if (acc >= 0) {
-                 allTasks = Task.getAllTasksForAccount(acc);
-             } else {
-                 allTasks = Task.getAllTasks();
-             }
-             
-             updateDisplayedTasks(allTasks, false); // Always reset in legacy mode
-        }
-        
-        isLoadingMore = false;
-        // isLoading = false; // handled in updateDisplayedTasks
     }
 
     function getCurrentModel() {
