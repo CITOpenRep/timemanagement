@@ -75,28 +75,6 @@ function log(message) {
     Logger.debug("Database", message);
 }
 
-function logQueryResult(tag, resultSet) {
-    if (!resultSet || resultSet.rows.length === 0) {
-        console.log("[" + tag + "] No rows returned.");
-        return;
-    }
-
-    console.log("[" + tag + "] Rows: " + resultSet.rows.length);
-
-    for (var i = 0; i < resultSet.rows.length; i++) {
-        var row = resultSet.rows.item(i);
-        var rowDetails = [];
-
-        for (var key in row) {
-            if (row.hasOwnProperty(key)) {
-                rowDetails.push(key + ": " + JSON.stringify(row[key]));
-            }
-        }
-
-        console.log("Row " + (i + 1) + ": { " + rowDetails.join(", ") + " }");
-    }
-}
-
 //Helper End
 
 /**
