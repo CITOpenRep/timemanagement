@@ -546,19 +546,12 @@ Page {
         if (draftData.quadrant !== undefined) priorityGrid.currentIndex = draftData.quadrant;
         if (draftData.elapsedTime) time_sheet_widget.elapsedTime = draftData.elapsedTime;
         
-        // Restore WorkItemSelector selections
-        function normalizeIdForRestore(value) {
-            if (value === null || value === undefined) return -1;
-            var num = parseInt(value);
-            return isNaN(num) ? -1 : num;
-        }
-        
         if (draftData.accountId !== undefined || draftData.projectId !== undefined) {
-            var accountId = normalizeIdForRestore(draftData.accountId);
-            var projectId = normalizeIdForRestore(draftData.projectId);
-            var subprojectId = normalizeIdForRestore(draftData.subprojectId);
-            var taskId = normalizeIdForRestore(draftData.taskId);
-            var subtaskId = normalizeIdForRestore(draftData.subtaskId);
+            var accountId = Utils.normalizeId(draftData.accountId);
+            var projectId = Utils.normalizeId(draftData.projectId);
+            var subprojectId = Utils.normalizeId(draftData.subprojectId);
+            var taskId = Utils.normalizeId(draftData.taskId);
+            var subtaskId = Utils.normalizeId(draftData.subtaskId);
             
             if (accountId >= 0 || projectId > 0) {
                 workItem.deferredLoadExistingRecordSet(accountId, projectId, subprojectId, taskId, subtaskId, -1);
@@ -574,19 +567,12 @@ Page {
         if (originalData.quadrant !== undefined) priorityGrid.currentIndex = originalData.quadrant;
         if (originalData.elapsedTime !== undefined) time_sheet_widget.elapsedTime = originalData.elapsedTime;
         
-        // Restore WorkItemSelector to original selections
-        function normalizeIdForRestore(value) {
-            if (value === null || value === undefined) return -1;
-            var num = parseInt(value);
-            return isNaN(num) ? -1 : num;
-        }
-        
         if (originalData.accountId !== undefined || originalData.projectId !== undefined) {
-            var accountId = normalizeIdForRestore(originalData.accountId);
-            var projectId = normalizeIdForRestore(originalData.projectId);
-            var subprojectId = normalizeIdForRestore(originalData.subprojectId);
-            var taskId = normalizeIdForRestore(originalData.taskId);
-            var subtaskId = normalizeIdForRestore(originalData.subtaskId);
+            var accountId = Utils.normalizeId(originalData.accountId);
+            var projectId = Utils.normalizeId(originalData.projectId);
+            var subprojectId = Utils.normalizeId(originalData.subprojectId);
+            var taskId = Utils.normalizeId(originalData.taskId);
+            var subtaskId = Utils.normalizeId(originalData.subtaskId);
             
             if (accountId >= 0 || projectId > 0) {
                 workItem.deferredLoadExistingRecordSet(accountId, projectId, subprojectId, taskId, subtaskId, -1);

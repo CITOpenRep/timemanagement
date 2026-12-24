@@ -472,7 +472,7 @@ ListItem {
 
                             Text {
                                 id: projectTitleText
-                                text: ((taskName !== "" ? hasChildren ? truncateText(taskName, 20) : truncateText(taskName, 30) : "Unnamed Task"))
+                                text: ((taskName !== "" ? hasChildren ? Utils.truncateText(taskName, 20) : Utils.truncateText(taskName, 30) : "Unnamed Task"))
                                 color: hasChildren ? AppTheme.accent : AppTheme.textPrimary
                                 font.pixelSize: units.gu(2)
 
@@ -778,9 +778,6 @@ anchors.right: parent.right
                 }
             }
         }
-    }
-    function truncateText(text, maxLength) {
-        return Utils.truncateText(text, maxLength);
     }
     function toDateOnly(datetimeStr) {
         // Assumes input like "2025-06-06 15:30:00"

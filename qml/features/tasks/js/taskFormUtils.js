@@ -3,11 +3,7 @@
 .import "../../../../models/utils.js" as Utils
 
 function normalizeIdForRestore(value) {
-    if (value === null || value === undefined)
-        return -1;
-
-    var num = parseInt(value);
-    return isNaN(num) ? -1 : num;
+    return Utils.normalizeId(value);
 }
 
 function restoreWorkItemSelection(workItem, snapshot) {

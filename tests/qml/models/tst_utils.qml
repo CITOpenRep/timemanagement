@@ -231,5 +231,26 @@ Item {
             past.setDate(past.getDate() - 3);
             compare(Utils.getTimeStatusInText(past.toISOString()), "3 days overdue");
         }
+
+        function test_normalizeId() {
+            compare(Utils.normalizeId(null), -1);
+            compare(Utils.normalizeId(undefined), -1);
+            compare(Utils.normalizeId(""), -1);
+            compare(Utils.normalizeId("invalid"), -1);
+            compare(Utils.normalizeId(42), 42);
+            compare(Utils.normalizeId("42"), 42);
+            compare(Utils.normalizeId(0), 0);
+            compare(Utils.normalizeId(-1), -1);
+        }
+
+        function test_normalizeAccountId() {
+            compare(Utils.normalizeAccountId(null), -1);
+            compare(Utils.normalizeAccountId(undefined), -1);
+            compare(Utils.normalizeAccountId("abc"), -1);
+            compare(Utils.normalizeAccountId(-1), -1);
+            compare(Utils.normalizeAccountId(0), 0);
+            compare(Utils.normalizeAccountId(5), 5);
+            compare(Utils.normalizeAccountId("7"), 7);
+        }
     }
 }

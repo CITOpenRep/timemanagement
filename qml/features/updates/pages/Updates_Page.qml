@@ -30,6 +30,7 @@ import QtQuick.LocalStorage 2.7
 import "../../../../models/project.js" as Project
 import "../../../../models/accounts.js" as Account
 import "../../../../models/global.js" as Global
+import "../../../../models/utils.js" as Utils
 import "../../../components"
 import "../../../../models/timer_service.js" as TimerService
 
@@ -183,14 +184,6 @@ Page {
         }
     }
 
-    function normalizeAccountId(accountId) {
-        if (typeof accountId === "undefined" || accountId === null) {
-            return -1;
-        }
-        var maybe = Number(accountId);
-        return isNaN(maybe) ? -1 : maybe;
-    }
-
     Connections {
         target: typeof mainView !== "undefined" ? mainView : null
 
@@ -198,7 +191,7 @@ Page {
             if (!updates.visible) {
                 return;
             }
-            var acctNum = normalizeAccountId(accountId);
+            var acctNum = Utils.normalizeAccountId(accountId);
             var effectiveAccountId = (filterByProject && projectAccountId >= 0) ? projectAccountId : selectedAccountId;
             if (acctNum === -1 || effectiveAccountId === -1 || acctNum === effectiveAccountId) {
                 fetchupdates();
@@ -209,7 +202,7 @@ Page {
             if (filterByProject) {
                 return;
             }
-            var acctNum = normalizeAccountId(accountId);
+            var acctNum = Utils.normalizeAccountId(accountId);
             var accountChanged = (selectedAccountId !== acctNum);
             selectedAccountId = acctNum;
             if (updates.visible && accountChanged) {

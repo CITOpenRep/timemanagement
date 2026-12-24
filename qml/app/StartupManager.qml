@@ -1,6 +1,7 @@
 import QtQuick 2.6
 import Lomiri.Components 1.3
 import "../../models/database.js" as DBCommon
+import "../../models/accounts.js" as Accounts
 import "../../models/draft_manager.js" as DraftManager
 import "../../models/notifications.js" as Notifications
 import "../../models/logger.js" as Logger
@@ -706,5 +707,21 @@ Item {
 
     function saveThemePreference(themeName) {
         DBCommon.setSetting("theme_preference", themeName);
+    }
+
+    function triggerQuietBackgroundSync(bridge, accountId, logTag, message) {
+        var activeBridge = bridge || backendBridge;
+        if (!activeBridge)
+            return;
+
+        activeBridge.call("backend.resolve_qml_db_path", ["ubtms"], function (dbPath) {
+            var targetDb = dbPath || "app_settings.db";
+            var acctId = (accountId && accountId > 0) ? accountId : Accounts.getDefaultRemoteAccountId();
+            activeBridge.call("backend.start_sync_in_background", [targetDb, acctId, "fast"], function (res) {
+                if (logTag) {
+                    Logger.debug(logTag, (message || "Quiet background sync initiated:") + " " + res);
+                }
+            });
+        });
     }
 }

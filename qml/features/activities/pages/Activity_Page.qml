@@ -160,14 +160,14 @@ Page {
         target: typeof accountPicker !== "undefined" ? accountPicker : null
 
         onAccepted: function (id, name) {
-            if (!filterByProject && !filterByTasks && normalizeAccountId(id) !== selectedAccountId) {
+            if (!filterByProject && !filterByTasks && Utils.normalizeAccountId(id) !== selectedAccountId) {
                 handleAccountChange(id);
             }
         }
 
         onSelectedAccountIdChanged: {
             if (!filterByProject && !filterByTasks && typeof accountPicker !== "undefined" && accountPicker) {
-                var activeId = normalizeAccountId(accountPicker.selectedAccountId);
+                var activeId = Utils.normalizeAccountId(accountPicker.selectedAccountId);
                 if (activeId !== selectedAccountId) {
                     handleAccountChange(activeId);
                 }
@@ -175,22 +175,14 @@ Page {
         }
     }
 
-    function normalizeAccountId(accountId) {
-        if (typeof accountId === "undefined" || accountId === null) {
-            return -1;
-        }
-        var maybeNum = Number(accountId);
-        return isNaN(maybeNum) ? -1 : maybeNum;
-    }
-
     function shouldRefreshForAccount(accountId) {
-        var refreshId = normalizeAccountId(accountId);
+        var refreshId = Utils.normalizeAccountId(accountId);
         var activeId = (filterByProject || filterByTasks) ? projectAccountId : selectedAccountId;
         return refreshId === -1 || activeId === -1 || refreshId === activeId;
     }
 
     function applySelectedAccount(accountId) {
-        selectedAccountId = normalizeAccountId(accountId);
+        selectedAccountId = Utils.normalizeAccountId(accountId);
         loadAssignees();
         assigneeFilterMenu.expanded = false;
     }
@@ -839,7 +831,7 @@ Page {
             }
             var accountChangedWhileHidden = false;
             if (!filterByProject && !filterByTasks && typeof accountPicker !== "undefined" && accountPicker) {
-                var pickerAccountId = normalizeAccountId(accountPicker.selectedAccountId);
+                var pickerAccountId = Utils.normalizeAccountId(accountPicker.selectedAccountId);
                 if (pickerAccountId !== selectedAccountId) {
                     applySelectedAccount(pickerAccountId);
                     accountChangedWhileHidden = true;
@@ -915,7 +907,7 @@ Page {
         }
 
         onGlobalAccountChanged: function (accountId, accountName) {
-            if (!filterByProject && !filterByTasks && accountId >= -1 && normalizeAccountId(accountId) !== selectedAccountId) {
+            if (!filterByProject && !filterByTasks && accountId >= -1 && Utils.normalizeAccountId(accountId) !== selectedAccountId) {
                 handleAccountChange(accountId);
             }
         }

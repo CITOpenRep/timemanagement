@@ -29,6 +29,7 @@ import "../../../../models/timesheet.js" as Timesheet
 import "../../../../models/task.js" as Task
 import "../../../../models/accounts.js" as Account
 import "../../../../models/global.js" as Global
+import "../../../../models/utils.js" as Utils
 import "../../../components"
 import "../components"
 
@@ -259,26 +260,18 @@ Page {
         myTasksList.updateDisplayedTasks([], false);
     }
 
-    function normalizeAccountId(accountId) {
-        if (typeof accountId === "undefined" || accountId === null) {
-            return -1;
-        }
-        var maybeNum = Number(accountId);
-        return isNaN(maybeNum) ? -1 : maybeNum;
-    }
-
     function resolveActiveAccountId() {
         if (typeof accountPicker !== "undefined" && accountPicker && typeof accountPicker.selectedAccountId !== "undefined") {
-            return normalizeAccountId(accountPicker.selectedAccountId);
+            return Utils.normalizeAccountId(accountPicker.selectedAccountId);
         }
         if (typeof mainView !== "undefined" && mainView !== null && typeof mainView.currentAccountId !== "undefined" && mainView.currentAccountId >= 0) {
-            return normalizeAccountId(mainView.currentAccountId);
+            return Utils.normalizeAccountId(mainView.currentAccountId);
         }
         return Account.getDefaultAccountId();
     }
 
     function handleAccountChange(accountId) {
-        selectedAccountId = normalizeAccountId(accountId);
+        selectedAccountId = Utils.normalizeAccountId(accountId);
         currentPersonalStageId = undefined;
         updateCurrentUser();
 
@@ -476,7 +469,7 @@ Page {
         target: typeof accountPicker !== "undefined" ? accountPicker : null
 
         onAccepted: function(id, name) {
-            if (normalizeAccountId(id) !== selectedAccountId) {
+            if (Utils.normalizeAccountId(id) !== selectedAccountId) {
                 handleAccountChange(id);
             }
         }
@@ -489,7 +482,7 @@ Page {
             if (!myTasksPage.visible) {
                 return;
             }
-            var refreshId = normalizeAccountId(accountId);
+            var refreshId = Utils.normalizeAccountId(accountId);
             var effectiveId = getEffectiveAccountId();
             if (refreshId === -1 || selectedAccountId === -1 || refreshId === selectedAccountId || refreshId === effectiveId) {
                 refreshData();
@@ -497,7 +490,7 @@ Page {
         }
 
         function onGlobalAccountChanged(accountId, accountName) {
-            if (accountId >= -1 && normalizeAccountId(accountId) !== selectedAccountId) {
+            if (accountId >= -1 && Utils.normalizeAccountId(accountId) !== selectedAccountId) {
                 handleAccountChange(accountId);
             }
         }

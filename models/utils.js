@@ -407,4 +407,18 @@ function cleanText(str) {
         .trim();
 }
 
+function normalizeId(value) {
+    if (value === null || value === undefined)
+        return -1;
+    var num = parseInt(value);
+    return isNaN(num) ? -1 : num;
+}
+
+function normalizeAccountId(accountId) {
+    if (accountId === undefined || accountId === null)
+        return -1;
+    var maybeNum = Number(accountId);
+    return isNaN(maybeNum) ? -1 : maybeNum;
+}
+
 

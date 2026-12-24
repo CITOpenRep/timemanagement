@@ -948,26 +948,8 @@ Page {
         isSyncingMissingRecord = true;
         syncFailedForRecord = false;
 
-        if (typeof mainView !== "undefined" && mainView.backend_bridge) {
-            mainView.backend_bridge.call("backend.resolve_qml_db_path", ["ubtms"], function (dbPath) {
-                var targetDb = dbPath || "app_settings.db";
-                var acctId = (accountid && accountid > 0) ? accountid : Accounts.getDefaultRemoteAccountId();
-                mainView.backend_bridge.call("backend.start_sync_in_background", [targetDb, acctId, "fast"], function (res) {
-                    console.log("Activities: On-demand sync initiated for missing activity:", res);
-                });
-            });
-        }
-    }
-
-    function triggerQuietBackgroundSync() {
-        if (typeof mainView !== "undefined" && mainView.backend_bridge) {
-            mainView.backend_bridge.call("backend.resolve_qml_db_path", ["ubtms"], function (dbPath) {
-                var targetDb = dbPath || "app_settings.db";
-                var acctId = (accountid && accountid > 0) ? accountid : Accounts.getDefaultRemoteAccountId();
-                mainView.backend_bridge.call("backend.start_sync_in_background", [targetDb, acctId, "fast"], function (res) {
-                    console.log("Activities: Quiet background sync initiated for pre-populated record:", res);
-                });
-            });
+        if (typeof mainView !== "undefined" && mainView && mainView.startupManager) {
+            mainView.startupManager.triggerQuietBackgroundSync(mainView.backend_bridge, accountid, "Activities", "On-demand sync initiated for missing activity:");
         }
     }
 
@@ -1003,7 +985,9 @@ Page {
                     isOdooRecordId = false; // Now we have the local id
                     isSyncingMissingRecord = false;
                     syncFailedForRecord = false;
-                    triggerQuietBackgroundSync();
+                    if (typeof mainView !== "undefined" && mainView && mainView.startupManager) {
+                        mainView.startupManager.triggerQuietBackgroundSync(mainView.backend_bridge, accountid, "Activities", "Quiet background sync initiated for pre-populated record:");
+                    }
                 } else {
                     handleMissingOdooActivity(recordid);
                     return;
