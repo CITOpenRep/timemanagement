@@ -878,3 +878,40 @@ def should_send_notification(db_path):
         log.error(f"[COMMON] Error checking notification schedule: {e}")
         # On error, default to sending notifications
         return (True, f"Error checking schedule: {e}")
+
+
+def get_record_display_name(record, model_name=None):
+    """Return a concise identifier string for a record dictionary."""
+    record_id = record.get("id") or record.get("odoo_record_id") or "unknown"
+    odoo_id = record.get("odoo_record_id")
+
+    name = None
+    for field in ("name", "summary", "display_name", "title", "subject"):
+        if record.get(field):
+            name = record.get(field)
+            break
+
+    if name and odoo_id:
+        return f"'{name}' (local_id={record_id}, odoo_id={odoo_id})"
+    if name:
+        return f"'{name}' (id={record_id})"
+    if odoo_id:
+        return f"id={record_id}, odoo_id={odoo_id}"
+    return f"id={record_id}"
+
+
+def load_field_mapping(model_name, config_path="field_config.json"):
+    """Load Odoo-to-SQLite field mapping for a model from JSON config."""
+    current_dir = Path(__file__).parent.resolve()
+    full_path = current_dir / config_path
+    try:
+        with open(full_path, "r") as f:
+            mapping = json.load(f)
+        return mapping.get(model_name, {})
+    except Exception as e:
+        log.debug(f"[ERROR] Failed to load field mapping for '{model_name}' at {full_path}: {e}")
+        try:
+            log.debug(f"[DEBUG] Contents of {current_dir}: {os.listdir(current_dir)}")
+        except Exception as dir_err:
+            log.debug(f"[ERROR] Failed to list contents of {current_dir}: {dir_err}")
+        return {}
