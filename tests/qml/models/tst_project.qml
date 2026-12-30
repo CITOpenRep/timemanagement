@@ -21,6 +21,7 @@ Item {
         function clearTestData() {
             var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
             db.transaction(function (tx) {
+                tx.executeSql("DELETE FROM account_analytic_line_app WHERE account_id = 999 OR id >= 90000");
                 tx.executeSql("DELETE FROM project_project_app WHERE account_id = 999 OR id >= 90000");
                 tx.executeSql("DELETE FROM project_update_app WHERE account_id = 999 OR id >= 90000");
             });
@@ -172,6 +173,22 @@ Item {
 
             var projects = ProjectModel.getProjectsForAccount(999);
             compare(projects.length, 2);
+        }
+
+        function test_getProjectsSpentHours() {
+            var db = Sql.LocalStorage.openDatabaseSync(DBCommon.NAME, DBCommon.VERSION, DBCommon.DISPLAY_NAME, DBCommon.SIZE);
+            db.transaction(function (tx) {
+                tx.executeSql("INSERT INTO project_project_app (id, odoo_record_id, name, account_id) VALUES (?, ?, ?, ?)", [90100, 90100, "Project Gamma", 999]);
+                tx.executeSql(
+                    "INSERT INTO account_analytic_line_app (id, account_id, project_id, task_id, unit_amount, record_date, status, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    [90031, 999, 90100, 0, 5.0, "2026-10-13", "saved", 10]
+                );
+            });
+
+            var projectsSummary = ProjectModel.get_projects_spent_hours(999, "2026-10-01", "2026-10-31", 10);
+            verify(projectsSummary.length >= 1);
+            compare(projectsSummary[0].name, "Project Gamma");
+            compare(projectsSummary[0].total, 5.0);
         }
     }
 }

@@ -28,7 +28,7 @@ import QtQuick.Layouts 1.11
 import QtGraphicalEffects 1.0
 import Qt.labs.settings 1.0
 import "../../../models/constants.js" as AppConst
-import QtQuick.LocalStorage 2.7 as Sql
+import "../../../models/database.js" as DBCommon
 import ".."
 import "../../../models/accounts.js" as Accounts
 import "../../../models/global.js" as Global
@@ -79,7 +79,7 @@ Item {
 
     // TODO: Move it to Utils
     function getQuadrantHoursFromAllInstances(accountId, startDate, endDate, userId) {
-        var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
+        var db = DBCommon.openDatabase();
         var quadrantHours = {
             1: 0.0,
             2: 0.0,

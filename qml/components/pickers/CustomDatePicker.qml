@@ -59,14 +59,6 @@ Item {
                 PopupUtils.close(quickDialog);
             }
 
-            function formatDateToDMY(dateStr) {
-                var date = new Date(dateStr);
-                var dd = String(date.getDate()).padStart(2, '0');
-                var mm = String(date.getMonth() + 1).padStart(2, '0'); // Months are 0-indexed
-                var yyyy = date.getFullYear();
-                return dd + '-' + mm + '-' + yyyy;
-            }
-
             ColumnLayout {
                 width: parent.width
                 spacing: units.gu(2)

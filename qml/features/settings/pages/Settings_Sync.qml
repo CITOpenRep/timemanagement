@@ -23,7 +23,7 @@
  */
 
 import QtQuick 2.7
-import QtQuick.LocalStorage 2.7 as Sql
+import "../../../../models/database.js" as DBCommon
 import Lomiri.Components 1.3
 import Lomiri.Components.Themes.Ambiance 1.3
 import "../../../components"
@@ -71,34 +71,12 @@ Page {
     ]
 
     function _readSetting(key, fallback) {
-        try {
-            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-            var result = fallback;
-            db.transaction(function (tx) {
-                tx.executeSql("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)");
-                var rs = tx.executeSql("SELECT value FROM app_settings WHERE key = ?", [key]);
-                if (rs.rows.length > 0 && rs.rows.item(0).value !== null && rs.rows.item(0).value !== undefined) {
-                    result = String(rs.rows.item(0).value);
-                }
-            });
-            return result;
-        } catch (e) {
-            return fallback;
-        }
+        return String(DBCommon.getSetting(key, fallback));
     }
 
     function _writeSetting(key, value, triggerDueNow) {
-        try {
-            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-            db.transaction(function (tx) {
-                tx.executeSql("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)");
-                tx.executeSql("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", [key, String(value)]);
-            });
-            if (typeof mainView !== "undefined" && mainView && typeof mainView.triggerAutoSync === "function") {
-                mainView.triggerAutoSync(!!triggerDueNow);
-            }
-        } catch (e) {
-            console.warn("Error saving sync setting:", key, e);
+        if (DBCommon.setSetting(key, value) && typeof mainView !== "undefined" && mainView && typeof mainView.triggerAutoSync === "function") {
+            mainView.triggerAutoSync(!!triggerDueNow);
         }
     }
 

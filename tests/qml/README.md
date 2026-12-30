@@ -35,7 +35,6 @@ tests/
 │   │   ├── tst_constants.qml      # Test suite for constants and quadrant color configuration
 │   │   ├── tst_dashboard_user_filter.qml # Test suite for dashboard user filter state, models, and queries
 │   │   ├── tst_logger.qml         # Test suite for logger levels, formatting, and PII sanitization
-│   │   ├── tst_main.qml           # Test suite for Main.js date helpers, name resolvers, and spent hours queries
 │   │   ├── tst_notifications.qml  # Test suite for notifications creation, read status, and sync notifications
 │   │   ├── tst_project.qml        # Test suite for project details, offline cache, favorites, and project updates
 │   │   ├── tst_task.qml           # Test suite for task model filters, assignee parsing, date status, and CRUD
@@ -62,7 +61,6 @@ tests/
 │   ├── tst_daterangeselector.qml  # Test suite for DateRangeSelector date bounds and range pick
 │   ├── tst_dayselector.qml        # Test suite for DaySelector day selection signals
 │   ├── tst_ehower.qml             # Test suite for EHower 2x2 priority matrix layout and quadrant hours
-│   ├── tst_ehowerindicator.qml    # Test suite for EHowerIndicator quadrant key normalization and quadrant colors
 │   ├── tst_filterableheadercontents.qml # Test suite for FilterableHeaderContents filter state integration
 │   ├── tst_formdrafthandler.qml   # Test suite for FormDraftHandler draft autosave, change tracking, and unsaved changes
 │   ├── tst_headeractionbutton.qml # Test suite for HeaderActionButton active filter indicator dot

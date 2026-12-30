@@ -226,5 +226,51 @@ Item {
                 verify(stageNames.indexOf("Cancelled") !== -1);
             });
         }
+
+        function test_settingsHelpers() {
+            var testKey = "tst_db_setting_key";
+            var missingKey = "tst_db_missing_key";
+
+            var db = DBCommon.openDatabase();
+            db.transaction(function(tx) {
+                tx.executeSql("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)");
+                tx.executeSql("DELETE FROM app_settings WHERE key IN (?, ?)", [testKey, missingKey]);
+            });
+
+            compare(DBCommon.getSetting(missingKey), "");
+            compare(DBCommon.getSetting(missingKey, "fallback_val"), "fallback_val");
+
+            verify(DBCommon.setSetting(testKey, "hello"));
+            compare(DBCommon.getSetting(testKey, "fallback_val"), "hello");
+
+            verify(DBCommon.setSetting(testKey, 42));
+            compare(DBCommon.getSetting(testKey, "0"), "42");
+
+            db.transaction(function(tx) {
+                tx.executeSql("DELETE FROM app_settings WHERE key = ?", [testKey]);
+            });
+        }
+
+        function test_resolveLocalIdFromOdooId() {
+            var tableName = "tst_db_resolve_id";
+            var db = DBCommon.openDatabase();
+            db.transaction(function(tx) {
+                tx.executeSql("DROP TABLE IF EXISTS " + tableName);
+                tx.executeSql("CREATE TABLE " + tableName + " (id INTEGER PRIMARY KEY, odoo_record_id INTEGER, account_id INTEGER, status TEXT)");
+                tx.executeSql("INSERT INTO " + tableName + " (id, odoo_record_id, account_id, status) VALUES (10, 500, 2, 'active')");
+                tx.executeSql("INSERT INTO " + tableName + " (id, odoo_record_id, account_id, status) VALUES (11, 501, 2, 'deleted')");
+                tx.executeSql("INSERT INTO " + tableName + " (id, odoo_record_id, account_id, status) VALUES (12, NULL, 0, NULL)");
+            });
+
+            compare(DBCommon.resolveLocalIdFromOdooId(tableName, 500, 2, true), 10);
+            compare(DBCommon.resolveLocalIdFromOdooId(tableName, 501, 2, true), -1);
+            compare(DBCommon.resolveLocalIdFromOdooId(tableName, 501, 2, false), 11);
+            compare(DBCommon.resolveLocalIdFromOdooId(tableName, 12, 0, true), 12);
+            compare(DBCommon.resolveLocalIdFromOdooId(tableName, 999, 2, true), -1);
+
+            db.transaction(function(tx) {
+                tx.executeSql("DROP TABLE IF EXISTS " + tableName);
+            });
+        }
     }
 }

@@ -113,14 +113,6 @@ Rectangle {
         }
     }
 
-    // Function to set filters dynamically
-    function setFilters(filters) {
-        filterModel = filters;
-        if (filters.length > 0) {
-            currentFilter = filters[0].filterKey;
-        }
-    }
-
     // Add function to toggle search visibility
     function toggleSearchVisibility() {
         showSearchBox = !showSearchBox;

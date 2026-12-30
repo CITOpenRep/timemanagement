@@ -666,15 +666,6 @@ Item {
         };
     }
 
-    function _metaLine(mime, sz, createdStr) {
-        var parts = [];
-        if (mime)
-            parts.push(mime);
-        if (createdStr)
-            parts.push(createdStr);
-        return parts.join(" • ");
-    }
-
     function _metaLineLabel(mime, sz) {
         var label = "Document";
         if (mime.indexOf("image/") === 0) label = "Image";
@@ -684,21 +675,6 @@ Item {
         else if (mime.indexOf("spreadsheet") !== -1 || mime.indexOf("excel") !== -1 || mime.indexOf("sheet") !== -1) label = "Spreadsheet";
 
         return label;
-    }
-
-    function _fmtSize(bytes) {
-        if (typeof bytes !== "number")
-            return bytes;
-        var thresh = 1024.0;
-        if (bytes < thresh)
-            return bytes + " B";
-        var units = ["KB", "MB", "GB", "TB"];
-        var u = -1;
-        do {
-            bytes /= thresh;
-            ++u;
-        } while (bytes >= thresh && u < units.length - 1)
-        return bytes.toFixed(1) + " " + units[u];
     }
 
     function _iconBoxColor(mime) {

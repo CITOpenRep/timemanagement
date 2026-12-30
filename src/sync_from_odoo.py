@@ -37,6 +37,8 @@ from common import (
     save_cached_model_schema,
     invalidate_cached_model_schema,
     ensure_sync_schema,
+    get_record_display_name,
+    load_field_mapping,
 )
 from pathlib import Path
 import os
@@ -67,66 +69,6 @@ def get_table_columns(db_path, table_name):
 
 def clear_table_columns_cache():
     get_table_columns.cache_clear()
-
-
-def get_record_display_name(record, model_name=None):
-    """
-    Get a human-readable display name for a record based on its model type.
-    
-    Args:
-        record (dict): The record dictionary containing fields
-        model_name (str): Optional model name to determine which fields to use
-        
-    Returns:
-        str: A human-readable identifier string like "'Task Name' (id=123)"
-    """
-    record_id = record.get('id') or record.get('odoo_record_id') or 'unknown'
-    
-    # Try common name fields in order of preference
-    name_fields = ['name', 'summary', 'display_name', 'title', 'subject']
-    name = None
-    
-    for field in name_fields:
-        if record.get(field):
-            name = record.get(field)
-            break
-    
-    # Build the display string
-    if name:
-        return f"'{name}' (id={record_id})"
-    else:
-        return f"id={record_id}"
-
-
-def load_field_mapping(model_name, config_path="field_config.json"):
-    """
-    Load field mapping configuration for a specific Odoo model.
-    
-    Args:
-        model_name (str): Name of the Odoo model to load mapping for
-        config_path (str): Path to the field configuration JSON file
-        
-    Returns:
-        dict: Field mapping dictionary where keys are Odoo field names 
-              and values are SQLite field names. Returns empty dict on error.
-    """
-    try:
-        current_dir = Path(__file__).parent.resolve()
-        full_path = current_dir / config_path
-        with open(full_path, "r") as f:
-            mapping = json.load(f)
-        return mapping.get(model_name, {})
-    except Exception as e:
-        log.debug(
-            f"[ERROR] Failed to load field mapping for '{model_name}' at {full_path}: {e}"
-        )
-        # List all files in the directory
-        try:
-            files = os.listdir(current_dir)
-            log.debug(f"[DEBUG] Contents of {current_dir}: {files}")
-        except Exception as dir_err:
-            log.debug(f"[ERROR] Failed to list contents of {current_dir}: {dir_err}")
-        return {}
 
 
 def should_update_local(odoo_write_date: str, local_last_modified: str) -> bool:

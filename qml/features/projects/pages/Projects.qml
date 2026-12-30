@@ -303,17 +303,10 @@ Page {
             );
         }
         
-        // Restore WorkItemSelector selections
-        function normalizeIdForRestore(value) {
-            if (value === null || value === undefined) return -1;
-            var num = parseInt(value);
-            return isNaN(num) ? -1 : num;
-        }
-        
         if (draftData.accountId !== undefined || draftData.parentId !== undefined || draftData.assigneeId !== undefined) {
-            var accountId = normalizeIdForRestore(draftData.accountId);
-            var parentId = normalizeIdForRestore(draftData.parentId);
-            var assigneeId = normalizeIdForRestore(draftData.assigneeId);
+            var accountId = Utils.normalizeId(draftData.accountId);
+            var parentId = Utils.normalizeId(draftData.parentId);
+            var assigneeId = Utils.normalizeId(draftData.assigneeId);
             
             workItem.deferredLoadExistingRecordSet(accountId, parentId, -1, -1, -1, assigneeId);
         }
@@ -347,17 +340,10 @@ Page {
             );
         }
         
-        // Restore WorkItemSelector to original selections
-        function normalizeIdForRestore(value) {
-            if (value === null || value === undefined) return -1;
-            var num = parseInt(value);
-            return isNaN(num) ? -1 : num;
-        }
-        
         if (originalData.accountId !== undefined || originalData.parentId !== undefined || originalData.assigneeId !== undefined) {
-            var accountId = normalizeIdForRestore(originalData.accountId);
-            var parentId = normalizeIdForRestore(originalData.parentId);
-            var assigneeId = normalizeIdForRestore(originalData.assigneeId);
+            var accountId = Utils.normalizeId(originalData.accountId);
+            var parentId = Utils.normalizeId(originalData.parentId);
+            var assigneeId = Utils.normalizeId(originalData.assigneeId);
             
             workItem.deferredLoadExistingRecordSet(accountId, parentId, -1, -1, -1, assigneeId);
         }

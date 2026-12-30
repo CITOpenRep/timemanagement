@@ -1091,29 +1091,8 @@ Page {
         isSyncingMissingRecord = true;
         syncFailedForRecord = false;
 
-        if (typeof mainView !== "undefined" && mainView.backend_bridge) {
-            mainView.backend_bridge.call("backend.resolve_qml_db_path", ["ubtms"], function (dbPath) {
-                var targetDb = dbPath || "app_settings.db";
-                var accountId = Accounts.getDefaultRemoteAccountId();
-                mainView.backend_bridge.call("backend.start_sync_in_background", [targetDb, accountId, "fast"], function (res) {
-                    Logger.info("Tasks", "On-demand sync initiated for missing task: " + res);
-                });
-            });
-        }
-    }
-
-    function triggerQuietBackgroundSync() {
-        if (typeof mainView !== "undefined" && mainView.backend_bridge) {
-            pendingQuietRefresh = true;
-            mainView.backend_bridge.call("backend.resolve_qml_db_path", ["ubtms"], function (dbPath) {
-                var targetDb = dbPath || "app_settings.db";
-                var accountId = (currentTask && currentTask.account_id > 0)
-                    ? currentTask.account_id
-                    : (accountid > 0 ? accountid : Accounts.getDefaultRemoteAccountId());
-                mainView.backend_bridge.call("backend.start_sync_in_background", [targetDb, accountId, "fast"], function (res) {
-                    Logger.debug("Tasks", "Quiet background refresh initiated for task notification: " + res);
-                });
-            });
+        if (typeof mainView !== "undefined" && mainView && mainView.startupManager) {
+            mainView.startupManager.triggerQuietBackgroundSync(mainView.backend_bridge, -1, "Tasks", "On-demand sync initiated for missing task:");
         }
     }
 
@@ -1157,7 +1136,11 @@ Page {
                     isOdooRecordId = false; // Now we have the local id
                     isSyncingMissingRecord = false;
                     syncFailedForRecord = false;
-                    triggerQuietBackgroundSync();
+                    pendingQuietRefresh = true;
+                    if (typeof mainView !== "undefined" && mainView && mainView.startupManager) {
+                        var syncAccountId = (currentTask && currentTask.account_id > 0) ? currentTask.account_id : accountid;
+                        mainView.startupManager.triggerQuietBackgroundSync(mainView.backend_bridge, syncAccountId, "Tasks", "Quiet background refresh initiated for task notification:");
+                    }
                 } else {
                     handleMissingOdooTask(recordid);
                     return;

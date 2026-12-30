@@ -1,6 +1,7 @@
 import QtQuick 2.6
-import QtQuick.LocalStorage 2.7 as Sql
 import Lomiri.Components 1.3
+import "../../models/database.js" as DBCommon
+import "../../models/accounts.js" as Accounts
 import "../../models/draft_manager.js" as DraftManager
 import "../../models/notifications.js" as Notifications
 import "../../models/logger.js" as Logger
@@ -358,7 +359,7 @@ Item {
     }
 
     function _collectSyncConfig(nowMs) {
-        var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
+        var db = DBCommon.openDatabase();
         var autoSyncEnabled = "true";
         var syncIntervalMinutes = 15;
         var startupSyncScope = "all";
@@ -697,47 +698,30 @@ Item {
     }
 
     function getSavedColorScheme() {
-        try {
-            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-            var schemeName = "";
-            db.transaction(function (tx) {
-                tx.executeSql("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)");
-                var result = tx.executeSql("SELECT value FROM app_settings WHERE key = ?", ["color_scheme"]);
-                if (result.rows.length > 0) {
-                    schemeName = result.rows.item(0).value;
-                }
-            });
-            return schemeName;
-        } catch (e) {
-            return "";
-        }
+        return String(DBCommon.getSetting("color_scheme", ""));
     }
 
     function getSavedThemePreference() {
-        try {
-            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-            var themeName = "";
-            db.transaction(function (tx) {
-                tx.executeSql("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)");
-                var result = tx.executeSql("SELECT value FROM app_settings WHERE key = ?", ["theme_preference"]);
-                if (result.rows.length > 0) {
-                    themeName = result.rows.item(0).value;
-                }
-            });
-            return themeName;
-        } catch (e) {
-            return "";
-        }
+        return String(DBCommon.getSetting("theme_preference", ""));
     }
 
     function saveThemePreference(themeName) {
-        try {
-            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-            db.transaction(function (tx) {
-                tx.executeSql("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)");
-                tx.executeSql("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", ["theme_preference", themeName]);
+        DBCommon.setSetting("theme_preference", themeName);
+    }
+
+    function triggerQuietBackgroundSync(bridge, accountId, logTag, message) {
+        var activeBridge = bridge || backendBridge;
+        if (!activeBridge)
+            return;
+
+        activeBridge.call("backend.resolve_qml_db_path", ["ubtms"], function (dbPath) {
+            var targetDb = dbPath || "app_settings.db";
+            var acctId = (accountId && accountId > 0) ? accountId : Accounts.getDefaultRemoteAccountId();
+            activeBridge.call("backend.start_sync_in_background", [targetDb, acctId, "fast"], function (res) {
+                if (logTag) {
+                    Logger.debug(logTag, (message || "Quiet background sync initiated:") + " " + res);
+                }
             });
-        } catch (e) {
-        }
+        });
     }
 }

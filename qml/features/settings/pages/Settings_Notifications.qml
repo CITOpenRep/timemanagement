@@ -24,7 +24,7 @@
 
 import QtQuick 2.7
 import QtQuick.Controls 2.2
-import QtQuick.LocalStorage 2.7 as Sql
+import "../../../../models/database.js" as DBCommon
 import Lomiri.Components 1.3
 import Lomiri.Components.Themes.Ambiance 1.3
 import "../../../components"
@@ -52,44 +52,11 @@ Page {
             "notification_active_end": "18:00",
             "notification_working_days": "1,2,3,4,5"
         };
-
-        try {
-            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-            var result = defaultValues[key] || "";
-
-            db.transaction(function (tx) {
-                // Create settings table if it doesn't exist
-                tx.executeSql('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)');
-
-                var rs = tx.executeSql('SELECT value FROM app_settings WHERE key = ?', [key]);
-                if (rs.rows.length > 0) {
-                    result = rs.rows.item(0).value;
-                }
-            });
-
-            return result;
-        } catch (e) {
-            console.warn("Error reading setting:", e);
-            return defaultValues[key] || "";
-        }
+        return String(DBCommon.getSetting(key, defaultValues[key] || ""));
     }
 
     function saveAutoSyncSetting(key, value) {
-        try {
-            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-
-            db.transaction(function (tx) {
-                // Create settings table if it doesn't exist
-                tx.executeSql('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)');
-
-                // Save setting (INSERT OR REPLACE)
-                tx.executeSql('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)', [key, value]);
-            });
-
-            //console.log("Setting saved:", key, "=", value);
-        } catch (e) {
-            console.warn("Error saving setting:", e);
-        }
+        DBCommon.setSetting(key, value);
     }
 
     // --- State properties (mutable, refreshed on page load) ---

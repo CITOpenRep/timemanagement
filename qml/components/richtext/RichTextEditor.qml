@@ -19,7 +19,7 @@ import QtQuick 2.7
 import QtQuick.Window 2.2
 import Lomiri.Components 1.3
 import QtWebEngine 1.5
-import QtQuick.LocalStorage 2.7 as Sql
+import "../../../models/database.js" as DBCommon
 import "../system"
 import ".."
 import "js/html-sanitizer.js" as HtmlSanitizer
@@ -94,20 +94,7 @@ Item {
     property bool isVoiceInputEnabled: true
 
     function checkVoiceInputEnabled() {
-        try {
-            var db = Sql.LocalStorage.openDatabaseSync("myDatabase", "1.0", "My Database", 1000000);
-            var result = true;
-            db.transaction(function (tx) {
-                tx.executeSql('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)');
-                var rs = tx.executeSql('SELECT value FROM app_settings WHERE key = "voice_input_enabled"');
-                if (rs.rows.length > 0) {
-                    result = rs.rows.item(0).value === "true";
-                }
-            });
-            isVoiceInputEnabled = result;
-        } catch (e) {
-            console.warn("Error reading voice_input_enabled:", e);
-        }
+        isVoiceInputEnabled = String(DBCommon.getSetting("voice_input_enabled", "true")) === "true";
     }
 
     Component.onCompleted: {

@@ -115,8 +115,4 @@ Item {
             }
         });
     }
-
-    function showSystemNotification(title, message) {
-        notificationSystem.showNotificationMessage(title, message);
-    }
 }
